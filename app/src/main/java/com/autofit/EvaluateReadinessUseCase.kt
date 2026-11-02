@@ -1,0 +1,88 @@
+package com.autofit.domain.readiness
+
+import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.ReadinessAssessment
+import com.autofit.domain.model.ReadinessInput
+import com.autofit.domain.model.ReadinessLevel
+
+/**
+ * Pure Kotlin use case that evaluates same-day training readiness from
+ * Health Connect RHR trends and logged RIR.
+ *
+ * This class has ZERO Android dependencies by design — it takes plain data
+ * in, returns plain data out. Health Connect reads/permissions happen in
+ * the data layer; this class only does the math, which keeps it trivially
+ * unit-testable and reusable regardless of data source.
+ *
+ * Fusion strategy: both signals (RHR deviation, RIR delta) are scored on a
+ * 0-2 scale (0 = fresh, 1 = moderate, 2 = fatigued) and the WORSE of the two
+ * scores wins. This is a deliberately conservative, safety-first fusion —
+ * a single strong fatigue signal is enough to hold back progression even
+ * if the other signal looks fine.
+ */
+class EvaluateReadinessUseCase {
+
+    operator fun invoke(input: ReadinessInput): ReadinessAssessment {
+        val rirScore = scoreFromRir(input.actualRir, input.targetRir)
+        val rirDelta = input.actualRir - input.targetRir
+
+        // Fallback path: no wearable/RHR data. Must not crash — degrade gracefully.
+        if (input.sevenDayRhrBaseline.isEmpty() || input.todayRhr == null) {
+            val level = levelFromScore(rirScore)
+            return ReadinessAssessment(
+                level = level,
+                rhrDeviationPercent = null,
+                rirDelta = rirDelta,
+                usedFallback = true,
+                reasoning = "No Health Connect RHR data available. Readiness based on " +
+                    "RIR only: logged ${input.actualRir} vs target ${input.targetRir} " +
+                    "(delta ${"%.1f".format(rirDelta)})."
+            )
+        }
+
+        val baselineAvg = input.sevenDayRhrBaseline.average().toFloat()
+        val deviationPercent = ((input.todayRhr - baselineAvg) / baselineAvg) * 100f
+        val rhrScore = scoreFromRhrDeviation(deviationPercent)
+
+        val combinedScore = maxOf(rhrScore, rirScore)
+        val level = levelFromScore(combinedScore)
+
+        val drivingSignal = if (rhrScore >= rirScore) "RHR" else "RIR"
+        val reasoning = "RHR ${"%.1f".format(deviationPercent)}% vs 7-day baseline " +
+            "(${"%.0f".format(baselineAvg)} bpm); RIR delta ${"%.1f".format(rirDelta)}. " +
+            "Driving signal: $drivingSignal."
+
+        return ReadinessAssessment(
+            level = level,
+            rhrDeviationPercent = deviationPercent,
+            rirDelta = rirDelta,
+            usedFallback = false,
+            reasoning = reasoning
+        )
+    }
+
+    /** 0 = met/exceeded target RIR (fresh), 1 = slightly under, 2 = significantly under (fatigued). */
+    private fun scoreFromRir(actualRir: Float, targetRir: Float): Int {
+        val delta = actualRir - targetRir
+        return when {
+            delta >= 0f -> 0
+            delta >= AutoFitConstants.RIR_FATIGUE_DELTA -> 1
+            else -> 2
+        }
+    }
+
+    /** 0 = normal, 1 = moderate elevation, 2 = high elevation vs 7-day baseline. */
+    private fun scoreFromRhrDeviation(deviationPercent: Float): Int {
+        return when {
+            deviationPercent <= AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT -> 0
+            deviationPercent <= AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT -> 1
+            else -> 2
+        }
+    }
+
+    private fun levelFromScore(score: Int): ReadinessLevel = when (score) {
+        0 -> ReadinessLevel.GREEN
+        1 -> ReadinessLevel.YELLOW
+        else -> ReadinessLevel.RED
+    }
+}

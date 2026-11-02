@@ -1,0 +1,54 @@
+package com.autofit.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.autofit.data.local.entity.WorkoutLogEntity
+import com.autofit.data.local.entity.WorkoutWithPerformances
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WorkoutLogDao {
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(workout: WorkoutLogEntity): Long
+
+    @Update
+    suspend fun update(workout: WorkoutLogEntity)
+
+    @Query("SELECT * FROM workout_logs WHERE id = :id")
+    suspend fun getById(id: Long): WorkoutLogEntity?
+
+    @Query("SELECT * FROM workout_logs ORDER BY startedAtMillis DESC")
+    fun observeAll(): Flow<List<WorkoutLogEntity>>
+
+    /**
+     * TOKEN PRUNING ENFORCEMENT POINT.
+     *
+     * The Cloud AI payload builder must call this — and ONLY this — when
+     * assembling workout history context. It intentionally cannot return
+     * more than [limit] workouts; there is no "get everything" equivalent
+     * in this DAO by design, so the full-history payload mistake described
+     * in the spec's Cost & Latency Optimization section is structurally
+     * harder to make.
+     *
+     * Only COMPLETED workouts are eligible (completedAtMillis IS NOT NULL) —
+     * an in-progress session has nothing useful to send the AI yet.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM workout_logs
+        WHERE completedAtMillis IS NOT NULL
+        ORDER BY completedAtMillis DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getRecentCompletedWorkoutsWithPerformances(limit: Int = 2): List<WorkoutWithPerformances>
+
+    @Query("DELETE FROM workout_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

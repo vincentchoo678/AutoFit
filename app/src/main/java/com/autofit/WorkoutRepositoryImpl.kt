@@ -1,0 +1,101 @@
+package com.autofit.data.repository
+
+import com.autofit.data.local.dao.ExercisePerformanceDao
+import com.autofit.data.local.dao.MasterExerciseDao
+import com.autofit.data.local.dao.WorkoutLogDao
+import com.autofit.data.local.entity.ExercisePerformanceEntity
+import com.autofit.data.local.entity.WorkoutLogEntity
+import com.autofit.data.mapper.toPerformanceLog
+import com.autofit.data.mapper.toSummary
+import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.repository.ReadinessRepository
+import com.autofit.domain.repository.WorkoutRepository
+
+/**
+ * Depends on [ReadinessRepository] (the domain interface) rather than
+ * reaching into ReadinessHistoryDao directly. This is still a repository
+ * depending on another repository — not textbook Clean Architecture, where
+ * that kind of cross-feature combination would live in a dedicated
+ * application-level use case sitting above both repositories. It's a
+ * deliberate, documented trade-off for FYP scope: it keeps
+ * "give me a ready-to-use PerformanceLog" a single call site instead of
+ * pushing that assembly into every ViewModel that needs it. If you later
+ * add more cross-repository combinations, promote this into a proper
+ * `PrepareOverloadInputUseCase(workoutRepo, readinessRepo)` instead.
+ */
+class WorkoutRepositoryImpl(
+    private val workoutLogDao: WorkoutLogDao,
+    private val exercisePerformanceDao: ExercisePerformanceDao,
+    private val masterExerciseDao: MasterExerciseDao,
+    private val readinessRepository: ReadinessRepository
+) : WorkoutRepository {
+
+    override suspend fun startWorkout(routineDayName: String): Long {
+        return workoutLogDao.insert(
+            WorkoutLogEntity(
+                routineDayName = routineDayName,
+                startedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    override suspend fun completeWorkout(workoutId: Long) {
+        val workout = workoutLogDao.getById(workoutId) ?: return
+        workoutLogDao.update(workout.copy(completedAtMillis = System.currentTimeMillis()))
+    }
+
+    override suspend fun logSet(
+        workoutId: Long,
+        exerciseId: Long,
+        setNumber: Int,
+        weightKg: Float,
+        reps: Int,
+        rirAchieved: Float
+    ) {
+        exercisePerformanceDao.insert(
+            ExercisePerformanceEntity(
+                workoutLogId = workoutId,
+                exerciseId = exerciseId,
+                setNumber = setNumber,
+                weightKg = weightKg,
+                reps = reps,
+                rirAchieved = rirAchieved,
+                timestampMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    override suspend fun buildPerformanceLogForExercise(
+        exerciseId: Long,
+        exerciseName: String,
+        targetRir: Float,
+        experienceLevel: ExperienceLevel
+    ): PerformanceLog? {
+        val lastPerformance = exercisePerformanceDao.getLastPerformanceForExercise(exerciseId)
+            ?: return null
+
+        val streak = readinessRepository.getConsecutiveRedFlagsStreak()
+
+        return lastPerformance.toPerformanceLog(
+            exerciseName = exerciseName,
+            targetRir = targetRir,
+            experienceLevel = experienceLevel,
+            consecutiveRedFlags = streak
+        )
+    }
+
+    override suspend fun getRecentCompletedWorkouts(limit: Int): List<CompletedWorkoutSummary> {
+        val workouts = workoutLogDao.getRecentCompletedWorkoutsWithPerformances(limit)
+
+        // Batch-resolve every distinct exerciseId referenced across these
+        // workouts in one pass, rather than one DB hit per set row.
+        val exerciseIds = workouts.flatMap { it.performances.map { p -> p.exerciseId } }.distinct()
+        val namesById = exerciseIds.associateWith { id ->
+            masterExerciseDao.getById(id)?.name ?: "Unknown Exercise"
+        }
+
+        return workouts.map { it.toSummary(namesById) }
+    }
+}

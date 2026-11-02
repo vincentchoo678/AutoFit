@@ -1,0 +1,27 @@
+package com.autofit.domain.model
+
+/**
+ * Why a Cloud AI operation failed. HALLUCINATED_EXERCISE is its own
+ * category (not just INVALID_RESPONSE) because the UI/caller should treat
+ * it differently — e.g. "regenerate" is a sensible retry for a
+ * hallucination, whereas NETWORK failures might prompt a connectivity
+ * check instead.
+ */
+enum class AiFailureReason {
+    NETWORK,
+    INVALID_RESPONSE,
+    HALLUCINATED_EXERCISE,
+    UNKNOWN
+}
+
+/**
+ * Result wrapper for any Cloud AI operation. Used across both domain
+ * (repository interfaces) and data (AiClient implementation) layers — it's
+ * a plain generic type with no Android/network dependencies, so sharing it
+ * doesn't violate layering direction (data depends on domain, not the
+ * reverse).
+ */
+sealed class AiOutcome<out T> {
+    data class Success<T>(val data: T) : AiOutcome<T>()
+    data class Failure(val reason: AiFailureReason, val message: String) : AiOutcome<Nothing>()
+}
