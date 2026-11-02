@@ -24,6 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.Duration
 
 /**
  * Direct client-side implementation calling the Anthropic Messages API.
@@ -52,7 +53,13 @@ import java.io.IOException
  * never leaves a server you control.
  */
 class ClaudeAiClient(
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(Duration.ofSeconds(15))
+        .writeTimeout(Duration.ofSeconds(30))
+        // Routine generation is a long LLM response; the 10s default cuts it off.
+        .readTimeout(Duration.ofSeconds(90))
+        .callTimeout(Duration.ofSeconds(120))
+        .build(),
     private val apiKey: String = BuildConfig.CLAUDE_API_KEY,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : AiClient {
@@ -185,7 +192,7 @@ class ClaudeAiClient(
             {"routineName": string, "days": [{"dayName": string, "exercises": [{"exerciseName": string, "sets": int, "repRangeLow": int, "repRangeHigh": int, "targetRir": float}]}]}
 
             Rules:
-            - Only use exerciseName values that are well-known, standard gym exercise names (e.g. "Barbell Bench Press", "Dumbbell Row", "Barbell Squat"). Do not invent or rename exercises.
+            - The request includes "allowedExercises". Every exerciseName you output MUST be copied exactly, character for character, from that list. Never output a name that is not in it, and never rename, pluralise or add equipment words to a name. If you cannot fill a slot from the list, use fewer exercises rather than inventing one.
             - Use the provided profile metadata and recent workout summary to inform exercise selection, volume, and progression — do not ignore them.
             - Output raw JSON only. Any text outside the JSON object will cause a parsing failure.
         """.trimIndent()

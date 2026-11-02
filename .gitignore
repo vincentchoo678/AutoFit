@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+build-log.txt
+test-log.txt

@@ -37,7 +37,8 @@ data class CompressedWorkoutDto(
 @Serializable
 data class RoutineGenerationRequestPayload(
     val profile: ProfileMetadataDto,
-    val recentWorkouts: List<CompressedWorkoutDto>
+    val recentWorkouts: List<CompressedWorkoutDto>,
+    val allowedExercises: List<String>
 )
 
 // ---- Response (what the Cloud AI must return, schema-enforced via system prompt) ----

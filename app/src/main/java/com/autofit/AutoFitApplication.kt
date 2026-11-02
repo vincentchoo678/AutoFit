@@ -78,7 +78,10 @@ class AutoFitApplication : Application() {
     private val aiClient by lazy { ClaudeAiClient() }
 
     private val routinePayloadBuilder by lazy {
-        RoutinePayloadBuilder(workoutRepository = workoutRepository)
+        RoutinePayloadBuilder(
+            workoutRepository = workoutRepository,
+            masterExerciseRepository = masterExerciseRepository
+        )
     }
 
     private val validateExerciseName by lazy {

@@ -7,6 +7,7 @@ import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.WorkoutRepository
+import com.autofit.domain.repository.MasterExerciseRepository
 
 /**
  * TOKEN PRUNING RULE, fully enforced here in two layers:
@@ -26,7 +27,9 @@ import com.autofit.domain.repository.WorkoutRepository
  * deliberately rather than bypassing it with a raw history dump elsewhere.
  */
 class RoutinePayloadBuilder(
-    private val workoutRepository: WorkoutRepository
+    private val workoutRepository: WorkoutRepository,
+    private val masterExerciseRepository: MasterExerciseRepository
+
 ) {
 
     suspend fun buildRoutineGenerationPayload(
@@ -34,10 +37,12 @@ class RoutinePayloadBuilder(
         recentWorkoutLimit: Int = 2
     ): RoutineGenerationRequestPayload {
         val recentWorkouts = workoutRepository.getRecentCompletedWorkouts(limit = recentWorkoutLimit)
+        val allowed = masterExerciseRepository.getAll().map { it.name }
 
         return RoutineGenerationRequestPayload(
             profile = profile.toDto(),
-            recentWorkouts = recentWorkouts.map { it.toCompressedDto() }
+            recentWorkouts = recentWorkouts.map { it.toCompressedDto() },
+            allowedExercises = allowed
         )
     }
 }
