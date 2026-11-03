@@ -9,11 +9,13 @@ import com.autofit.data.local.AppDatabase
 import com.autofit.data.repository.CloudAiRepositoryImpl
 import com.autofit.data.repository.MasterExerciseRepositoryImpl
 import com.autofit.data.repository.ReadinessRepositoryImpl
+import com.autofit.data.repository.RoutineRepositoryImpl
 import com.autofit.data.repository.WorkoutRepositoryImpl
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.RhrDataSource
+import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.validation.ValidateExerciseNameUseCase
 import com.autofit.domain.validation.ValidateGeneratedRoutineUseCase
@@ -70,6 +72,10 @@ class AutoFitApplication : Application() {
         MasterExerciseRepositoryImpl(
             masterExerciseDao = database.masterExerciseDao()
         )
+    }
+
+    val routineRepository: RoutineRepository by lazy {
+        RoutineRepositoryImpl(savedRoutineDao = database.savedRoutineDao())
     }
 
     // --- Cloud AI layer ---

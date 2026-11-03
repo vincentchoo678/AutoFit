@@ -8,6 +8,7 @@ import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
+import com.autofit.domain.repository.RoutineRepository
 import com.autofit.presentation.workout.PlannedExercise
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,39 +18,54 @@ import kotlinx.coroutines.launch
 
 data class RoutineUiState(
     val isLoading: Boolean = false,
+    /** False until Room has answered once, so we show a spinner instead of flashing the Generate button. */
+    val hasLoadedSavedRoutine: Boolean = false,
     val routine: GeneratedRoutine? = null,
     val selectedDayIndex: Int = 0,
     val errorMessage: String? = null,
-    /**
-     * One-shot navigation payload: set by [RoutineViewModel.prepareWorkout]
-     * once the selected day's exercises have been resolved to real
-     * [com.autofit.domain.model.MasterExercise] objects. The Composable
-     * observes this, navigates, then calls [RoutineViewModel.onNavigatedToWorkout]
-     * to clear it — this is the StateFlow equivalent of a one-time event,
-     * kept consistent with the rest of the app's "no Channel/SharedFlow"
-     * StateFlow-only style.
-     */
+    /** One-shot navigation payload; see prepareWorkout / onNavigatedToWorkout. */
     val plannedExercisesForWorkout: List<PlannedExercise>? = null,
     val selectedDayName: String = ""
 )
 
 class RoutineViewModel(
     private val cloudAiRepository: CloudAiRepository,
-    private val masterExerciseRepository: MasterExerciseRepository
+    private val masterExerciseRepository: MasterExerciseRepository,
+    private val routineRepository: RoutineRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RoutineUiState())
     val uiState: StateFlow<RoutineUiState> = _uiState.asStateFlow()
 
+    init {
+        // The saved routine in Room is the single source of truth for what the screen shows.
+        viewModelScope.launch {
+            routineRepository.observeActiveRoutine().collect { saved ->
+                _uiState.update { state ->
+                    val lastIndex = ((saved?.days?.size ?: 1) - 1).coerceAtLeast(0)
+                    state.copy(
+                        routine = saved,
+                        hasLoadedSavedRoutine = true,
+                        selectedDayIndex = state.selectedDayIndex.coerceIn(0, lastIndex)
+                    )
+                }
+            }
+        }
+    }
+
     fun generateRoutine(profile: UserProfile) {
+        // Guards against double taps: every call here costs an API request.
+        if (_uiState.value.isLoading) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
             when (val outcome = cloudAiRepository.generateRoutine(profile)) {
                 is AiOutcome.Success -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, routine = outcome.data, selectedDayIndex = 0)
-                    }
+                    // Already guardrail-validated. Replaces the old routine only on success,
+                    // so a failed regenerate never wipes the user's current plan.
+                    routineRepository.saveAsActive(outcome.data)
+                    _uiState.update { it.copy(isLoading = false, selectedDayIndex = 0) }
                 }
                 is AiOutcome.Failure -> {
                     _uiState.update { it.copy(isLoading = false, errorMessage = outcome.message) }
@@ -62,15 +78,6 @@ class RoutineViewModel(
         _uiState.update { it.copy(selectedDayIndex = index) }
     }
 
-    /**
-     * Resolves the currently selected day's exercises into [PlannedExercise]
-     * (real [com.autofit.domain.model.MasterExercise] objects, not just
-     * names) and stages them for the Workout screen. Every name here
-     * SHOULD resolve successfully, since [CloudAiRepository.generateRoutine]
-     * already rejected the whole routine if any exercise failed the
-     * hallucination guardrail — the defensive check below is a second
-     * safety net, not the primary guardrail.
-     */
     fun prepareWorkout() {
         viewModelScope.launch {
             val state = _uiState.value
@@ -107,18 +114,18 @@ class RoutineViewModel(
         }
     }
 
-    /** Call after navigating away, to reset the one-shot payload so it doesn't re-fire on recomposition. */
     fun onNavigatedToWorkout() {
         _uiState.update { it.copy(plannedExercisesForWorkout = null) }
     }
 
     class Factory(
         private val cloudAiRepository: CloudAiRepository,
-        private val masterExerciseRepository: MasterExerciseRepository
+        private val masterExerciseRepository: MasterExerciseRepository,
+        private val routineRepository: RoutineRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RoutineViewModel(cloudAiRepository, masterExerciseRepository) as T
+            return RoutineViewModel(cloudAiRepository, masterExerciseRepository, routineRepository) as T
         }
     }
 }

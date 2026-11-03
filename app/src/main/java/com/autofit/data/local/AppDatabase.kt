@@ -5,18 +5,21 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.autofit.data.local.converter.AutoFitTypeConverters
 import com.autofit.data.local.dao.ExercisePerformanceDao
 import com.autofit.data.local.dao.ExerciseSwapCacheDao
 import com.autofit.data.local.dao.MasterExerciseDao
 import com.autofit.data.local.dao.ReadinessHistoryDao
+import com.autofit.data.local.dao.SavedRoutineDao
 import com.autofit.data.local.dao.WorkoutLogDao
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.ExerciseSwapCacheEntity
 import com.autofit.data.local.entity.MasterExerciseEntity
 import com.autofit.data.local.entity.MasterExerciseSeedData
 import com.autofit.data.local.entity.ReadinessHistoryEntity
+import com.autofit.data.local.entity.SavedRoutineEntity
 import com.autofit.data.local.entity.WorkoutLogEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -34,9 +37,10 @@ import kotlinx.coroutines.launch
         ExercisePerformanceEntity::class,
         ReadinessHistoryEntity::class,
         MasterExerciseEntity::class,
-        ExerciseSwapCacheEntity::class
+        ExerciseSwapCacheEntity::class,
+        SavedRoutineEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -47,9 +51,23 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun readinessHistoryDao(): ReadinessHistoryDao
     abstract fun masterExerciseDao(): MasterExerciseDao
     abstract fun exerciseSwapCacheDao(): ExerciseSwapCacheDao
+    abstract fun savedRoutineDao(): SavedRoutineDao
 
     companion object {
         private const val DATABASE_NAME = "autofit.db"
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `saved_routines` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`routineName` TEXT NOT NULL, " +
+                        "`routineJson` TEXT NOT NULL, " +
+                        "`isActive` INTEGER NOT NULL, " +
+                        "`createdAtMillis` INTEGER NOT NULL)"
+                )
+            }
+        }
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -72,6 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,6 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +40,7 @@ fun RoutineSelectionScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showRegenerateDialog by remember { mutableStateOf(false) }
 
     // One-shot navigation: fires once when prepareWorkout() populates the
     // payload, then immediately clears it via onNavigatedToWorkout() so it
@@ -57,7 +62,7 @@ fun RoutineSelectionScreen(
         val routine = uiState.routine
 
         when {
-            uiState.isLoading -> {
+            uiState.isLoading || !uiState.hasLoadedSavedRoutine -> {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -104,10 +109,27 @@ fun RoutineSelectionScreen(
                 Button(onClick = { viewModel.prepareWorkout() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Start Workout")
                 }
-                TextButton(onClick = { viewModel.generateRoutine(userProfile) }) {
+                TextButton(onClick = { showRegenerateDialog = true }) {
                     Text("Regenerate")
                 }
             }
+        }
+
+        if (showRegenerateDialog) {
+            AlertDialog(
+                onDismissRequest = { showRegenerateDialog = false },
+                title = { Text("Regenerate routine?") },
+                text = { Text("This replaces your current routine and uses one AI request.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showRegenerateDialog = false
+                        viewModel.generateRoutine(userProfile)
+                    }) { Text("Regenerate") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRegenerateDialog = false }) { Text("Cancel") }
+                }
+            )
         }
 
         uiState.errorMessage?.let {

@@ -110,7 +110,8 @@ fun AutoFitNavHost(
             val viewModel: RoutineViewModel = viewModel(
                 factory = RoutineViewModel.Factory(
                     cloudAiRepository = application.cloudAiRepository,
-                    masterExerciseRepository = application.masterExerciseRepository
+                    masterExerciseRepository = application.masterExerciseRepository,
+                    routineRepository = application.routineRepository
                 )
             )
 
