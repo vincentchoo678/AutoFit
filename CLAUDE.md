@@ -11,7 +11,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - The cloud AI must NEVER do arithmetic, autoregulation, load prescription or readiness decisions.
 - If a change would move math into the cloud path, or route natural-language work through local math, stop and ask.
 
-## 2. Layering (Clean Architecture + MVVM + Repository)
+## 2. Layering (Clean Architecture + MVVM + Repository)~
 
 - `domain/`: pure Kotlin only. NO android.*, androidx.*, Room, OkHttp or Health Connect imports.
   Contains models, use cases, repository INTERFACES, validators.

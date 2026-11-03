@@ -38,4 +38,12 @@ interface MasterExerciseDao {
 
     @Query("SELECT COUNT(*) FROM master_exercises")
     suspend fun count(): Int
+
+    /** Updates an existing row IN PLACE (by name) so its id, and the workout history using it, are preserved. */
+    @Query(
+        """UPDATE master_exercises
+           SET primaryMuscleGroup = :muscle, equipmentType = :type, requiredEquipment = :required, isCompound = :compound
+           WHERE name = :name COLLATE NOCASE"""
+    )
+    suspend fun updateByName(name: String, muscle: String, type: String, required: String, compound: Boolean)
 }

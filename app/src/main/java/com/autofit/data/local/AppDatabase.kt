@@ -13,13 +13,14 @@ import com.autofit.data.local.dao.ExerciseSwapCacheDao
 import com.autofit.data.local.dao.MasterExerciseDao
 import com.autofit.data.local.dao.ReadinessHistoryDao
 import com.autofit.data.local.dao.SavedRoutineDao
+import com.autofit.data.local.dao.UserProfileDao
 import com.autofit.data.local.dao.WorkoutLogDao
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.ExerciseSwapCacheEntity
 import com.autofit.data.local.entity.MasterExerciseEntity
-import com.autofit.data.local.entity.MasterExerciseSeedData
 import com.autofit.data.local.entity.ReadinessHistoryEntity
 import com.autofit.data.local.entity.SavedRoutineEntity
+import com.autofit.data.local.entity.UserProfileEntity
 import com.autofit.data.local.entity.WorkoutLogEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -38,9 +39,10 @@ import kotlinx.coroutines.launch
         ReadinessHistoryEntity::class,
         MasterExerciseEntity::class,
         ExerciseSwapCacheEntity::class,
-        SavedRoutineEntity::class
+        SavedRoutineEntity::class,
+        UserProfileEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -52,6 +54,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun masterExerciseDao(): MasterExerciseDao
     abstract fun exerciseSwapCacheDao(): ExerciseSwapCacheDao
     abstract fun savedRoutineDao(): SavedRoutineDao
+    abstract fun userProfileDao(): UserProfileDao
 
     companion object {
         private const val DATABASE_NAME = "autofit.db"
@@ -66,6 +69,32 @@ abstract class AppDatabase : RoomDatabase() {
                         "`isActive` INTEGER NOT NULL, " +
                         "`createdAtMillis` INTEGER NOT NULL)"
                 )
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `user_profile` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`experienceLevel` TEXT NOT NULL, " +
+                        "`primaryGoal` TEXT NOT NULL, " +
+                        "`daysPerWeek` INTEGER NOT NULL, " +
+                        "`equipmentAccess` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing rows get '' (bodyweight) here; MasterExerciseSeeder then tags them by name
+                // at start-up. Columns are ADDED, never rebuilt, so exercise ids are preserved.
+                db.execSQL("ALTER TABLE `master_exercises` ADD COLUMN `requiredEquipment` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `trainingLocation` TEXT NOT NULL DEFAULT 'GYM'")
+                // Old rows store the retired preset format; clearing them sends the user through the
+                // new setup screen once. Intentional.
+                db.execSQL("DELETE FROM `user_profile`")
             }
         }
 
@@ -90,16 +119,16 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }
     }
 
     /**
-     * Pre-populates the Master Exercise List exactly once, on first database
-     * creation (not on every app launch). This is the "pre-populated local
-     * list for AI hallucination validation" requirement from the spec.
+     * Pre-populates the Master Exercise List on first database creation. This is the
+     * "pre-populated local list for AI hallucination validation" requirement from the spec.
+     * Upgraded installs are kept in sync by the start-up call in AutoFitApplication.onCreate.
      */
     private class AutoFitDatabaseCallback(
         private val applicationScope: CoroutineScope
@@ -109,7 +138,7 @@ abstract class AppDatabase : RoomDatabase() {
             super.onCreate(db)
             INSTANCE?.let { database ->
                 applicationScope.launch {
-                    database.masterExerciseDao().insertAll(MasterExerciseSeedData.seedExercises)
+                    MasterExerciseSeeder.sync(database.masterExerciseDao())
                 }
             }
         }

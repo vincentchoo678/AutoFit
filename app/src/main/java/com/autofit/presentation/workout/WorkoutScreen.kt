@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -30,52 +32,79 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.presentation.common.BackTopAppBar
 
 @Composable
 fun WorkoutScreen(
     viewModel: WorkoutViewModel,
     onWorkoutComplete: () -> Unit,
+    onLeave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showLeaveDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.isCompleted) {
         if (uiState.isCompleted) onWorkoutComplete()
     }
 
-    if (uiState.isLoading) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        return
+    // The system back gesture gets the same confirmation as the top-bar arrow: leaving
+    // abandons the session, so it must never happen by accident.
+    BackHandler(enabled = !uiState.isCompleted) { showLeaveDialog = true }
+
+    if (showLeaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showLeaveDialog = false },
+            text = {
+                Text("Leave workout? Sets you've logged are kept, but you won't be able to resume this session.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLeaveDialog = false
+                    onLeave()
+                }) { Text("Leave") }
+            },
+            dismissButton = { TextButton(onClick = { showLeaveDialog = false }) { Text("Stay") } }
+        )
     }
 
-    Column(modifier.fillMaxSize().padding(16.dp)) {
-        Text(uiState.routineDayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
+    Column(modifier.fillMaxSize()) {
+        BackTopAppBar(title = "Workout", onBack = { showLeaveDialog = true })
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            itemsIndexed(uiState.exercises) { index, exerciseState ->
-                ExerciseCard(
-                    state = exerciseState,
-                    onLogSet = { weight, reps, rir -> viewModel.logSet(index, weight, reps, rir) },
-                    onSwap = { viewModel.swapExercise(index) }
-                )
+        if (uiState.isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
             }
+            return@Column
         }
 
-        Button(
-            onClick = { viewModel.completeWorkout() },
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-        ) {
-            Text("Finish Workout")
-        }
+        Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+            Text(uiState.routineDayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
 
-        uiState.errorMessage?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                itemsIndexed(uiState.exercises) { index, exerciseState ->
+                    ExerciseCard(
+                        state = exerciseState,
+                        onLogSet = { weight, reps, rir -> viewModel.logSet(index, weight, reps, rir) },
+                        onSwap = { viewModel.swapExercise(index) }
+                    )
+                }
+            }
+
+            Button(
+                onClick = { viewModel.completeWorkout() },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+            ) {
+                Text("Finish Workout")
+            }
+
+            uiState.errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

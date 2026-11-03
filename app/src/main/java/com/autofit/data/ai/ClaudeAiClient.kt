@@ -132,7 +132,7 @@ class ClaudeAiClient(
                         AiFailureReason.INVALID_RESPONSE,
                         "The AI's reply was cut off because it was too long. Please try again."
                     )
-                }~
+                }
 
                 val textBlock = extractTextBlock(rawBody)
                     ?: return@withContext AiOutcome.Failure(

@@ -1,28 +1,37 @@
 package com.autofit.presentation.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.autofit.AutoFitApplication
 import com.autofit.domain.model.ExperienceLevel
-import com.autofit.domain.model.TrainingGoal
 import com.autofit.domain.model.UserProfile
+import com.autofit.presentation.profile.ProfileSetupScreen
+import com.autofit.presentation.profile.ProfileViewModel
 import com.autofit.presentation.readiness.ReadinessScreen
 import com.autofit.presentation.readiness.ReadinessViewModel
 import com.autofit.presentation.routine.RoutineSelectionScreen
@@ -30,26 +39,31 @@ import com.autofit.presentation.routine.RoutineViewModel
 import com.autofit.presentation.workout.PlannedExercise
 import com.autofit.presentation.workout.WorkoutScreen
 import com.autofit.presentation.workout.WorkoutViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private object AutoFitRoutes {
+    const val GATE = "gate"
+    const val PROFILE = "profile"
     const val READINESS = "readiness"
     const val ROUTINE_SELECTION = "routine_selection"
     const val WORKOUT = "workout"
+
+    const val ARG_AUTO_REGENERATE = "autoRegenerate"
+    /** Optional arg, so plain navigate(ROUTINE_SELECTION) still matches with autoRegenerate = false. */
+    const val ROUTINE_SELECTION_PATTERN = "$ROUTINE_SELECTION?$ARG_AUTO_REGENERATE={$ARG_AUTO_REGENERATE}"
+    fun routineSelection(autoRegenerate: Boolean) = "$ROUTINE_SELECTION?$ARG_AUTO_REGENERATE=$autoRegenerate"
+
+    /** savedStateHandle key marking autoRegenerate as consumed (survives recomposition and process death). */
+    const val KEY_AUTO_REGENERATE_CONSUMED = "autoRegenerateConsumed"
 }
 
-/**
- * FYP-scope placeholder: there's no onboarding/profile-editing screen yet,
- * so this hardcoded profile stands in for "the logged-in user's settings."
- * Swap this for a real profile source (DataStore, a Room ProfileEntity,
- * whatever you land on) when you build that screen — every consumer here
- * takes UserProfile as a parameter already, so nothing else needs to change.
- */
-private val PLACEHOLDER_USER_PROFILE = UserProfile(
-    experienceLevel = ExperienceLevel.BEGINNER,
-    primaryGoal = TrainingGoal.HYPERTROPHY,
-    daysPerWeek = 4,
-    equipmentAccess = listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight")
-)
+/** Separates "Room hasn't answered yet" from "no profile saved", so the gate never flashes the wrong screen. */
+private sealed interface ProfileLoadState {
+    data object Loading : ProfileLoadState
+    data object Missing : ProfileLoadState
+    data class Loaded(val profile: UserProfile) : ProfileLoadState
+}
 
 /** Carries the resolved workout payload from Routine Selection to Workout Execution — see the class doc comment below for why this isn't passed as a nav argument. */
 private data class PendingWorkout(
@@ -82,11 +96,60 @@ fun AutoFitNavHost(
     val application = LocalContext.current.applicationContext as AutoFitApplication
     var pendingWorkout by remember { mutableStateOf<PendingWorkout?>(null) }
 
+    val profileFlow = remember {
+        application.profileRepository.observeProfile().map { profile ->
+            if (profile == null) ProfileLoadState.Missing else ProfileLoadState.Loaded(profile)
+        }
+    }
+    val profileState by profileFlow.collectAsStateWithLifecycle(initialValue = ProfileLoadState.Loading)
+
     NavHost(
         navController = navController,
-        startDestination = AutoFitRoutes.READINESS,
+        startDestination = AutoFitRoutes.GATE,
         modifier = modifier
     ) {
+        // Lightweight gate: decides first-run setup vs. the normal home screen, then removes itself.
+        composable(AutoFitRoutes.GATE) {
+            val state = profileState
+            if (state is ProfileLoadState.Loading) {
+                CenteredSpinner()
+            } else {
+                LaunchedEffect(state is ProfileLoadState.Missing) {
+                    val target = if (state is ProfileLoadState.Missing) AutoFitRoutes.PROFILE else AutoFitRoutes.READINESS
+                    navController.navigate(target) {
+                        // Clearing the gate means system back from first-run setup exits the app.
+                        popUpTo(AutoFitRoutes.GATE) { inclusive = true }
+                    }
+                }
+            }
+        }
+
+        composable(AutoFitRoutes.PROFILE) {
+            val viewModel: ProfileViewModel = viewModel(
+                factory = ProfileViewModel.Factory(
+                    profileRepository = application.profileRepository,
+                    routineRepository = application.routineRepository
+                )
+            )
+
+            ProfileSetupScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = { wasEditing, regenerateRoutine ->
+                    if (wasEditing) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(AutoFitRoutes.READINESS) {
+                            popUpTo(AutoFitRoutes.PROFILE) { inclusive = true }
+                        }
+                    }
+                    if (regenerateRoutine) {
+                        navController.navigate(AutoFitRoutes.routineSelection(autoRegenerate = true))
+                    }
+                }
+            )
+        }
+
         composable(AutoFitRoutes.READINESS) {
             val viewModel: ReadinessViewModel = viewModel(
                 factory = ReadinessViewModel.Factory(
@@ -96,6 +159,12 @@ fun AutoFitNavHost(
             )
 
             Column {
+                TextButton(
+                    onClick = { navController.navigate(AutoFitRoutes.PROFILE) },
+                    modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)
+                ) {
+                    Text("Profile")
+                }
                 ReadinessScreen(viewModel = viewModel, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { navController.navigate(AutoFitRoutes.ROUTINE_SELECTION) },
@@ -106,7 +175,22 @@ fun AutoFitNavHost(
             }
         }
 
-        composable(AutoFitRoutes.ROUTINE_SELECTION) {
+        composable(
+            route = AutoFitRoutes.ROUTINE_SELECTION_PATTERN,
+            arguments = listOf(
+                navArgument(AutoFitRoutes.ARG_AUTO_REGENERATE) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            // Every route past the gate implies a saved profile; the spinner covers only a transient state.
+            val profile = (profileState as? ProfileLoadState.Loaded)?.profile
+            if (profile == null) {
+                CenteredSpinner()
+                return@composable
+            }
+
             val viewModel: RoutineViewModel = viewModel(
                 factory = RoutineViewModel.Factory(
                     cloudAiRepository = application.cloudAiRepository,
@@ -115,14 +199,29 @@ fun AutoFitNavHost(
                 )
             )
 
+            // Consumed once: the flag lives in savedStateHandle so returning from the workout,
+            // recomposing, or process death never fires a second (billed) AI request.
+            val autoRegenerate = backStackEntry.arguments?.getBoolean(AutoFitRoutes.ARG_AUTO_REGENERATE) == true
+            LaunchedEffect(backStackEntry) {
+                val handle = backStackEntry.savedStateHandle
+                if (autoRegenerate && handle.get<Boolean>(AutoFitRoutes.KEY_AUTO_REGENERATE_CONSUMED) != true) {
+                    handle[AutoFitRoutes.KEY_AUTO_REGENERATE_CONSUMED] = true
+                    // Read straight from Room: the observed profileState may not have re-emitted the
+                    // just-saved profile yet, and generating for the old one would defeat the prompt.
+                    val freshProfile = application.profileRepository.observeProfile().first() ?: profile
+                    viewModel.generateRoutine(freshProfile)
+                }
+            }
+
             RoutineSelectionScreen(
                 viewModel = viewModel,
-                userProfile = PLACEHOLDER_USER_PROFILE,
+                userProfile = profile,
+                onBack = { navController.popBackStack() },
                 onStartWorkout = { dayName, plannedExercises ->
                     pendingWorkout = PendingWorkout(
                         routineDayName = dayName,
                         plannedExercises = plannedExercises,
-                        experienceLevel = PLACEHOLDER_USER_PROFILE.experienceLevel
+                        experienceLevel = profile.experienceLevel
                     )
                     navController.navigate(AutoFitRoutes.WORKOUT)
                 }
@@ -157,9 +256,20 @@ fun AutoFitNavHost(
                     onWorkoutComplete = {
                         pendingWorkout = null
                         navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false)
-                    }
+                    },
+                    // pendingWorkout is deliberately NOT cleared here: clearing it would make this
+                    // exiting destination hit its null branch and pop all the way to Readiness.
+                    // The next "Start Workout" overwrites it anyway.
+                    onLeave = { navController.popBackStack() }
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CenteredSpinner() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
     }
 }

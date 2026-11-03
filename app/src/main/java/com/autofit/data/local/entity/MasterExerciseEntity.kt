@@ -1,5 +1,6 @@
 package com.autofit.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -20,55 +21,134 @@ data class MasterExerciseEntity(
     val name: String,
     val primaryMuscleGroup: String,
     val equipmentType: String,
-    val isCompound: Boolean
+    val isCompound: Boolean,
+    /**
+     * Comma-separated Equipment tokens (see data/mapper/EquipmentMappers.kt); empty = bodyweight.
+     * The SQL default must stay '' to match MIGRATION_3_4's ADD COLUMN.
+     */
+    @ColumnInfo(defaultValue = "''") val requiredEquipment: String = ""
 )
 
 /**
- * Seed data inserted once via [com.autofit.data.local.AppDatabase]'s
- * RoomDatabase.Callback on first creation. Names here are the canonical
- * strings the Cloud AI's swap/generation responses will be checked against
- * — keep this list and the AI system prompt's allowed-exercise vocabulary
- * in sync when you build the Cloud AI layer.
+ * The canonical exercise library, synced into Room by
+ * [com.autofit.data.local.MasterExerciseSeeder] (insert new names, update existing rows by name).
+ * Names here are the strings Cloud AI responses are validated against. The first 27 names
+ * shipped in version 1 and must never change: workout history references their row IDs.
  */
 object MasterExerciseSeedData {
+
+    private fun ex(name: String, muscle: String, type: String, required: String, compound: Boolean) =
+        MasterExerciseEntity(
+            name = name,
+            primaryMuscleGroup = muscle,
+            equipmentType = type,
+            isCompound = compound,
+            requiredEquipment = required
+        )
+
+    private const val BW = "" // bodyweight: no equipment required
+
     val seedExercises: List<MasterExerciseEntity> = listOf(
-        // Chest
-        MasterExerciseEntity(name = "Barbell Bench Press", primaryMuscleGroup = "Chest", equipmentType = "Barbell", isCompound = true),
-        MasterExerciseEntity(name = "Dumbbell Bench Press", primaryMuscleGroup = "Chest", equipmentType = "Dumbbell", isCompound = true),
-        MasterExerciseEntity(name = "Incline Dumbbell Press", primaryMuscleGroup = "Chest", equipmentType = "Dumbbell", isCompound = true),
-        MasterExerciseEntity(name = "Push-Up", primaryMuscleGroup = "Chest", equipmentType = "Bodyweight", isCompound = true),
-        MasterExerciseEntity(name = "Cable Fly", primaryMuscleGroup = "Chest", equipmentType = "Cable", isCompound = false),
+        // ---- Original 27 (names fixed) ----
+        ex("Barbell Bench Press", "Chest", "Barbell", "BARBELL,BENCH", true),
+        ex("Dumbbell Bench Press", "Chest", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Incline Dumbbell Press", "Chest", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Push-Up", "Chest", "Bodyweight", BW, true),
+        ex("Cable Fly", "Chest", "Cable", "CABLE_STATION", false),
+        ex("Barbell Row", "Back", "Barbell", "BARBELL", true),
+        ex("Lat Pulldown", "Back", "Cable", "CABLE_STATION", true),
+        ex("Pull-Up", "Back", "Bodyweight", "PULL_UP_BAR", true),
+        ex("Seated Cable Row", "Back", "Cable", "CABLE_STATION", true),
+        ex("Deadlift", "Back", "Barbell", "BARBELL", true),
+        ex("Barbell Squat", "Legs", "Barbell", "BARBELL", true),
+        ex("Leg Press", "Legs", "Machine", "MACHINES", true),
+        ex("Romanian Deadlift", "Legs", "Barbell", "BARBELL", true),
+        ex("Walking Lunge", "Legs", "Dumbbell", "DUMBBELLS", true),
+        ex("Leg Extension", "Legs", "Machine", "MACHINES", false),
+        ex("Leg Curl", "Legs", "Machine", "MACHINES", false),
+        ex("Overhead Press", "Shoulders", "Barbell", "BARBELL", true),
+        ex("Dumbbell Shoulder Press", "Shoulders", "Dumbbell", "DUMBBELLS", true),
+        ex("Lateral Raise", "Shoulders", "Dumbbell", "DUMBBELLS", false),
+        ex("Face Pull", "Shoulders", "Cable", "CABLE_STATION", false),
+        ex("Barbell Curl", "Arms", "Barbell", "BARBELL", false),
+        ex("Dumbbell Curl", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Triceps Pushdown", "Arms", "Cable", "CABLE_STATION", false),
+        ex("Close-Grip Bench Press", "Arms", "Barbell", "BARBELL,BENCH", true),
+        ex("Plank", "Core", "Bodyweight", BW, false),
+        ex("Hanging Leg Raise", "Core", "Bodyweight", "PULL_UP_BAR", false),
+        ex("Cable Crunch", "Core", "Cable", "CABLE_STATION", false),
 
-        // Back
-        MasterExerciseEntity(name = "Barbell Row", primaryMuscleGroup = "Back", equipmentType = "Barbell", isCompound = true),
-        MasterExerciseEntity(name = "Lat Pulldown", primaryMuscleGroup = "Back", equipmentType = "Cable", isCompound = true),
-        MasterExerciseEntity(name = "Pull-Up", primaryMuscleGroup = "Back", equipmentType = "Bodyweight", isCompound = true),
-        MasterExerciseEntity(name = "Seated Cable Row", primaryMuscleGroup = "Back", equipmentType = "Cable", isCompound = true),
-        MasterExerciseEntity(name = "Deadlift", primaryMuscleGroup = "Back", equipmentType = "Barbell", isCompound = true),
+        // ---- Bodyweight ----
+        ex("Bodyweight Squat", "Legs", "Bodyweight", BW, true),
+        ex("Reverse Lunge", "Legs", "Bodyweight", BW, true),
+        ex("Bulgarian Split Squat", "Legs", "Bodyweight", BW, true),
+        ex("Glute Bridge", "Legs", "Bodyweight", BW, true),
+        ex("Single-Leg Glute Bridge", "Legs", "Bodyweight", BW, false),
+        ex("Standing Calf Raise", "Legs", "Bodyweight", BW, false),
+        ex("Pike Push-Up", "Shoulders", "Bodyweight", BW, true),
+        ex("Diamond Push-Up", "Arms", "Bodyweight", BW, true),
+        ex("Decline Push-Up", "Chest", "Bodyweight", BW, true),
+        ex("Superman", "Back", "Bodyweight", BW, false),
+        ex("Dead Bug", "Core", "Bodyweight", BW, false),
+        ex("Bicycle Crunch", "Core", "Bodyweight", BW, false),
+        ex("Mountain Climber", "Core", "Bodyweight", BW, false),
+        ex("Side Plank", "Core", "Bodyweight", BW, false),
+        ex("Lying Leg Raise", "Core", "Bodyweight", BW, false),
+        ex("Bench Dip", "Arms", "Bodyweight", "BENCH", true),
 
-        // Legs
-        MasterExerciseEntity(name = "Barbell Squat", primaryMuscleGroup = "Legs", equipmentType = "Barbell", isCompound = true),
-        MasterExerciseEntity(name = "Leg Press", primaryMuscleGroup = "Legs", equipmentType = "Machine", isCompound = true),
-        MasterExerciseEntity(name = "Romanian Deadlift", primaryMuscleGroup = "Legs", equipmentType = "Barbell", isCompound = true),
-        MasterExerciseEntity(name = "Walking Lunge", primaryMuscleGroup = "Legs", equipmentType = "Dumbbell", isCompound = true),
-        MasterExerciseEntity(name = "Leg Extension", primaryMuscleGroup = "Legs", equipmentType = "Machine", isCompound = false),
-        MasterExerciseEntity(name = "Leg Curl", primaryMuscleGroup = "Legs", equipmentType = "Machine", isCompound = false),
+        // ---- Dumbbells ----
+        ex("Dumbbell Row", "Back", "Dumbbell", "DUMBBELLS", true),
+        ex("Goblet Squat", "Legs", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Romanian Deadlift", "Legs", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Floor Press", "Chest", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Fly", "Chest", "Dumbbell", "DUMBBELLS,BENCH", false),
+        ex("Hammer Curl", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Overhead Triceps Extension", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Rear Delt Fly", "Shoulders", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Shrug", "Shoulders", "Dumbbell", "DUMBBELLS", false),
+        ex("Arnold Press", "Shoulders", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Calf Raise", "Legs", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Bulgarian Split Squat", "Legs", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Dumbbell Step-Up", "Legs", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Dumbbell Hip Thrust", "Legs", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Incline Dumbbell Curl", "Arms", "Dumbbell", "DUMBBELLS,BENCH", false),
+        ex("Dumbbell Skull Crusher", "Arms", "Dumbbell", "DUMBBELLS,BENCH", false),
 
-        // Shoulders
-        MasterExerciseEntity(name = "Overhead Press", primaryMuscleGroup = "Shoulders", equipmentType = "Barbell", isCompound = true),
-        MasterExerciseEntity(name = "Dumbbell Shoulder Press", primaryMuscleGroup = "Shoulders", equipmentType = "Dumbbell", isCompound = true),
-        MasterExerciseEntity(name = "Lateral Raise", primaryMuscleGroup = "Shoulders", equipmentType = "Dumbbell", isCompound = false),
-        MasterExerciseEntity(name = "Face Pull", primaryMuscleGroup = "Shoulders", equipmentType = "Cable", isCompound = false),
+        // ---- Pull-up bar ----
+        ex("Chin-Up", "Back", "Bodyweight", "PULL_UP_BAR", true),
+        ex("Hanging Knee Raise", "Core", "Bodyweight", "PULL_UP_BAR", false),
 
-        // Arms
-        MasterExerciseEntity(name = "Barbell Curl", primaryMuscleGroup = "Arms", equipmentType = "Barbell", isCompound = false),
-        MasterExerciseEntity(name = "Dumbbell Curl", primaryMuscleGroup = "Arms", equipmentType = "Dumbbell", isCompound = false),
-        MasterExerciseEntity(name = "Triceps Pushdown", primaryMuscleGroup = "Arms", equipmentType = "Cable", isCompound = false),
-        MasterExerciseEntity(name = "Close-Grip Bench Press", primaryMuscleGroup = "Arms", equipmentType = "Barbell", isCompound = true),
+        // ---- Barbell ----
+        ex("Incline Barbell Bench Press", "Chest", "Barbell", "BARBELL,BENCH", true),
+        ex("Front Squat", "Legs", "Barbell", "BARBELL", true),
+        ex("Barbell Hip Thrust", "Legs", "Barbell", "BARBELL,BENCH", true),
+        ex("Lying Barbell Triceps Extension", "Arms", "Barbell", "BARBELL,BENCH", false),
 
-        // Core
-        MasterExerciseEntity(name = "Plank", primaryMuscleGroup = "Core", equipmentType = "Bodyweight", isCompound = false),
-        MasterExerciseEntity(name = "Hanging Leg Raise", primaryMuscleGroup = "Core", equipmentType = "Bodyweight", isCompound = false),
-        MasterExerciseEntity(name = "Cable Crunch", primaryMuscleGroup = "Core", equipmentType = "Cable", isCompound = false)
+        // ---- Resistance bands ----
+        ex("Band Pull-Apart", "Shoulders", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Row", "Back", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Chest Press", "Chest", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Biceps Curl", "Arms", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Triceps Pushdown", "Arms", "Band", "RESISTANCE_BANDS", false),
+
+        // ---- Kettlebell ----
+        ex("Kettlebell Swing", "Legs", "Kettlebell", "KETTLEBELL", true),
+        ex("Kettlebell Goblet Squat", "Legs", "Kettlebell", "KETTLEBELL", true),
+        ex("Kettlebell Overhead Press", "Shoulders", "Kettlebell", "KETTLEBELL", true),
+
+        // ---- Machines ----
+        ex("Machine Chest Press", "Chest", "Machine", "MACHINES", true),
+        ex("Pec Deck", "Chest", "Machine", "MACHINES", false),
+        ex("Machine Shoulder Press", "Shoulders", "Machine", "MACHINES", true),
+        ex("Machine Row", "Back", "Machine", "MACHINES", true),
+        ex("Hack Squat", "Legs", "Machine", "MACHINES", true),
+        ex("Seated Calf Raise", "Legs", "Machine", "MACHINES", false),
+
+        // ---- Cable ----
+        ex("Cable Lateral Raise", "Shoulders", "Cable", "CABLE_STATION", false),
+        ex("Cable Curl", "Arms", "Cable", "CABLE_STATION", false),
+        ex("Overhead Cable Triceps Extension", "Arms", "Cable", "CABLE_STATION", false),
+        ex("Straight-Arm Pulldown", "Back", "Cable", "CABLE_STATION", false),
+        ex("Cable Pull-Through", "Legs", "Cable", "CABLE_STATION", true)
     )
 }

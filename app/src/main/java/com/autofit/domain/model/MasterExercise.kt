@@ -9,6 +9,12 @@ data class MasterExercise(
     val id: Long,
     val name: String,
     val primaryMuscleGroup: String,
+    /** Display label only (e.g. "Dumbbell"); availability is decided by [requiredEquipment]. */
     val equipmentType: String,
-    val isCompound: Boolean
+    val isCompound: Boolean,
+    /** Everything the exercise needs; empty = bodyweight, always available. */
+    val requiredEquipment: Set<Equipment>
 )
+
+/** True only if the user has EVERY piece of equipment the exercise requires. */
+fun MasterExercise.isAvailableWith(owned: Set<Equipment>): Boolean = requiredEquipment.all { it in owned }

@@ -30,15 +30,31 @@ class CloudAiRepositoryImpl(
 
         // Hallucination guardrail — fail-closed on the whole routine.
         val validation = validateGeneratedRoutine(routine)
-        return if (validation.isFullyValid) {
-            AiOutcome.Success(routine)
-        } else {
-            AiOutcome.Failure(
+        if (!validation.isFullyValid) {
+            return AiOutcome.Failure(
                 AiFailureReason.HALLUCINATED_EXERCISE,
                 "Generated routine contained unrecognized exercises: " +
                     validation.rejectedExerciseNames.joinToString()
             )
         }
+
+        // Equipment guardrail, also fail-closed: a REAL exercise the user can't perform (e.g. a
+        // cable move for a home user) is rejected with the whole routine, never dropped or swapped.
+        val allowed = payload.allowedExercises.map { it.lowercase() }.toSet()
+        val outsideEquipment = routine.days
+            .flatMap { it.exercises }
+            .map { it.exerciseName }
+            .filter { it.lowercase() !in allowed }
+            .distinct()
+        if (outsideEquipment.isNotEmpty()) {
+            return AiOutcome.Failure(
+                AiFailureReason.HALLUCINATED_EXERCISE,
+                "Generated routine used exercises outside your available equipment: " +
+                    outsideEquipment.joinToString()
+            )
+        }
+
+        return AiOutcome.Success(routine)
     }
 
     override suspend fun getExerciseSwap(originalExercise: MasterExercise): AiOutcome<MasterExercise> {

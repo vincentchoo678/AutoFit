@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.model.UserProfile
+import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.workout.PlannedExercise
 
 @Composable
@@ -37,6 +38,7 @@ fun RoutineSelectionScreen(
     viewModel: RoutineViewModel,
     userProfile: UserProfile,
     onStartWorkout: (routineDayName: String, plannedExercises: List<PlannedExercise>) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,87 +55,90 @@ fun RoutineSelectionScreen(
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Your Routine", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(modifier.fillMaxSize()) {
+        BackTopAppBar(title = "Routine", onBack = onBack)
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Your Routine", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        val routine = uiState.routine
+            val routine = uiState.routine
 
-        when {
-            uiState.isLoading || !uiState.hasLoadedSavedRoutine -> {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-
-            routine == null -> {
-                Text(
-                    "Generate a personalized routine based on your profile and recent training.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Button(
-                    onClick = { viewModel.generateRoutine(userProfile) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Generate Routine")
-                }
-            }
-
-            else -> {
-                Text(routine.routineName, style = MaterialTheme.typography.titleLarge)
-
-                ScrollableTabRow(selectedTabIndex = uiState.selectedDayIndex) {
-                    routine.days.forEachIndexed { index, day ->
-                        Tab(
-                            selected = index == uiState.selectedDayIndex,
-                            onClick = { viewModel.selectDay(index) },
-                            text = { Text(day.dayName) }
-                        )
+            when {
+                uiState.isLoading || !uiState.hasLoadedSavedRoutine -> {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
                 }
 
-                val selectedDay = routine.days.getOrNull(uiState.selectedDayIndex)
-                if (selectedDay != null) {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
+                routine == null -> {
+                    Text(
+                        "Generate a personalized routine based on your profile and recent training.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Button(
+                        onClick = { viewModel.generateRoutine(userProfile) },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        items(selectedDay.exercises) { exercise ->
-                            RoutineExerciseRow(exercise)
+                        Text("Generate Routine")
+                    }
+                }
+
+                else -> {
+                    Text(routine.routineName, style = MaterialTheme.typography.titleLarge)
+
+                    ScrollableTabRow(selectedTabIndex = uiState.selectedDayIndex) {
+                        routine.days.forEachIndexed { index, day ->
+                            Tab(
+                                selected = index == uiState.selectedDayIndex,
+                                onClick = { viewModel.selectDay(index) },
+                                text = { Text(day.dayName) }
+                            )
                         }
                     }
-                }
 
-                Button(onClick = { viewModel.prepareWorkout() }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Start Workout")
-                }
-                TextButton(onClick = { showRegenerateDialog = true }) {
-                    Text("Regenerate")
+                    val selectedDay = routine.days.getOrNull(uiState.selectedDayIndex)
+                    if (selectedDay != null) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(selectedDay.exercises) { exercise ->
+                                RoutineExerciseRow(exercise)
+                            }
+                        }
+                    }
+
+                    Button(onClick = { viewModel.prepareWorkout() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Start Workout")
+                    }
+                    TextButton(onClick = { showRegenerateDialog = true }) {
+                        Text("Regenerate")
+                    }
                 }
             }
-        }
 
-        if (showRegenerateDialog) {
-            AlertDialog(
-                onDismissRequest = { showRegenerateDialog = false },
-                title = { Text("Regenerate routine?") },
-                text = { Text("This replaces your current routine and uses one AI request.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showRegenerateDialog = false
-                        viewModel.generateRoutine(userProfile)
-                    }) { Text("Regenerate") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRegenerateDialog = false }) { Text("Cancel") }
-                }
-            )
-        }
+            if (showRegenerateDialog) {
+                AlertDialog(
+                    onDismissRequest = { showRegenerateDialog = false },
+                    title = { Text("Regenerate routine?") },
+                    text = { Text("This replaces your current routine and uses one AI request.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showRegenerateDialog = false
+                            viewModel.generateRoutine(userProfile)
+                        }) { Text("Regenerate") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRegenerateDialog = false }) { Text("Cancel") }
+                    }
+                )
+            }
 
-        uiState.errorMessage?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            uiState.errorMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

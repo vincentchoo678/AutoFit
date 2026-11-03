@@ -6,13 +6,16 @@ import com.autofit.data.ai.ExerciseSwapEngine
 import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.healthconnect.HealthConnectManager
 import com.autofit.data.local.AppDatabase
+import com.autofit.data.local.MasterExerciseSeeder
 import com.autofit.data.repository.CloudAiRepositoryImpl
 import com.autofit.data.repository.MasterExerciseRepositoryImpl
+import com.autofit.data.repository.ProfileRepositoryImpl
 import com.autofit.data.repository.ReadinessRepositoryImpl
 import com.autofit.data.repository.RoutineRepositoryImpl
 import com.autofit.data.repository.WorkoutRepositoryImpl
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
+import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.RhrDataSource
 import com.autofit.domain.repository.RoutineRepository
@@ -22,6 +25,7 @@ import com.autofit.domain.validation.ValidateGeneratedRoutineUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Register this in AndroidManifest.xml:
@@ -38,8 +42,8 @@ class AutoFitApplication : Application() {
 
     /**
      * Long-lived scope tied to the application's process lifetime.
-     * Used ONLY for AppDatabase's one-time Master Exercise List seed
-     * insert (see AutoFitDatabaseCallback.onCreate). Do not reuse this
+     * Used ONLY for Master Exercise List seeding/sync (AutoFitDatabaseCallback.onCreate
+     * and the start-up MasterExerciseSeeder.sync in onCreate below). Do not reuse this
      * scope for repository calls or UI-triggered work — those should use
      * viewModelScope or a scope tied to a narrower lifecycle.
      */
@@ -76,6 +80,10 @@ class AutoFitApplication : Application() {
 
     val routineRepository: RoutineRepository by lazy {
         RoutineRepositoryImpl(savedRoutineDao = database.savedRoutineDao())
+    }
+
+    val profileRepository: ProfileRepository by lazy {
+        ProfileRepositoryImpl(userProfileDao = database.userProfileDao())
     }
 
     // --- Cloud AI layer ---
@@ -117,5 +125,10 @@ class AutoFitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Runs every start (not just first install) so upgraded installs receive new library
+        // exercises and requiredEquipment tags. Idempotent and id-preserving; see MasterExerciseSeeder.
+        applicationScope.launch {
+            MasterExerciseSeeder.sync(database.masterExerciseDao())
+        }
     }
 }

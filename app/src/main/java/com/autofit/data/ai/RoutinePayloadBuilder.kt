@@ -4,8 +4,10 @@ import com.autofit.data.ai.dto.CompressedExerciseDto
 import com.autofit.data.ai.dto.CompressedWorkoutDto
 import com.autofit.data.ai.dto.ProfileMetadataDto
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
+import com.autofit.data.mapper.toDbToken
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.UserProfile
+import com.autofit.domain.model.isAvailableWith
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.repository.MasterExerciseRepository
 
@@ -37,7 +39,12 @@ class RoutinePayloadBuilder(
         recentWorkoutLimit: Int = 2
     ): RoutineGenerationRequestPayload {
         val recentWorkouts = workoutRepository.getRecentCompletedWorkouts(limit = recentWorkoutLimit)
-        val allowed = masterExerciseRepository.getAll().map { it.name }
+        // Only offer exercises whose requirements the user FULLY has. CloudAiRepositoryImpl
+        // re-checks the response against this same list (fail-closed), after the master-list guardrail.
+        val owned = profile.availableEquipment
+        val allowed = masterExerciseRepository.getAll()
+            .filter { it.isAvailableWith(owned) }
+            .map { it.name }
 
         return RoutineGenerationRequestPayload(
             profile = profile.toDto(),
@@ -51,7 +58,8 @@ private fun UserProfile.toDto(): ProfileMetadataDto = ProfileMetadataDto(
     experienceLevel = experienceLevel.name,
     goal = primaryGoal.name,
     daysPerWeek = daysPerWeek,
-    equipmentAccess = equipmentAccess
+    // Field name kept for the AI contract; now carries the user's effective equipment tokens.
+    equipmentAccess = availableEquipment.sortedBy { it.ordinal }.map { it.toDbToken() }
 )
 
 private fun CompletedWorkoutSummary.toCompressedDto(): CompressedWorkoutDto {
