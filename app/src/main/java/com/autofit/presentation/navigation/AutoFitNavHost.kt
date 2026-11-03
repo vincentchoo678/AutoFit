@@ -39,6 +39,8 @@ import com.autofit.presentation.routine.RoutineViewModel
 import com.autofit.presentation.workout.PlannedExercise
 import com.autofit.presentation.workout.VibratorRestAlert
 import com.autofit.presentation.workout.WorkoutScreen
+import com.autofit.presentation.workout.WorkoutSummaryScreen
+import com.autofit.presentation.workout.WorkoutSummaryViewModel
 import com.autofit.presentation.workout.WorkoutViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,6 +51,10 @@ private object AutoFitRoutes {
     const val READINESS = "readiness"
     const val ROUTINE_SELECTION = "routine_selection"
     const val WORKOUT = "workout"
+
+    const val ARG_WORKOUT_ID = "workoutId"
+    const val WORKOUT_SUMMARY_PATTERN = "workout_summary/{$ARG_WORKOUT_ID}"
+    fun workoutSummary(workoutId: Long) = "workout_summary/$workoutId"
 
     const val ARG_AUTO_REGENERATE = "autoRegenerate"
     /** Optional arg, so plain navigate(ROUTINE_SELECTION) still matches with autoRegenerate = false. */
@@ -155,7 +161,8 @@ fun AutoFitNavHost(
             val viewModel: ReadinessViewModel = viewModel(
                 factory = ReadinessViewModel.Factory(
                     rhrDataSource = application.rhrDataSource,
-                    readinessRepository = application.readinessRepository
+                    readinessRepository = application.readinessRepository,
+                    workoutRepository = application.workoutRepository
                 )
             )
 
@@ -255,9 +262,12 @@ fun AutoFitNavHost(
 
                 WorkoutScreen(
                     viewModel = viewModel,
-                    onWorkoutComplete = {
-                        pendingWorkout = null
-                        navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false)
+                    onWorkoutComplete = { workoutId ->
+                        // pendingWorkout is NOT cleared here: this route would hit its null branch
+                        // and bounce to Readiness mid-transition. The summary route clears it.
+                        navController.navigate(AutoFitRoutes.workoutSummary(workoutId)) {
+                            popUpTo(AutoFitRoutes.WORKOUT) { inclusive = true }
+                        }
                     },
                     // pendingWorkout is deliberately NOT cleared here: clearing it would make this
                     // exiting destination hit its null branch and pop all the way to Readiness.
@@ -265,6 +275,25 @@ fun AutoFitNavHost(
                     onLeave = { navController.popBackStack() }
                 )
             }
+        }
+
+        composable(
+            route = AutoFitRoutes.WORKOUT_SUMMARY_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_WORKOUT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val workoutId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_WORKOUT_ID) ?: -1L
+
+            // The finished session's staged payload is no longer needed. Cleared here, after the
+            // transition, because clearing it earlier would make the Workout route bounce.
+            LaunchedEffect(Unit) { pendingWorkout = null }
+
+            val viewModel: WorkoutSummaryViewModel = viewModel(
+                factory = WorkoutSummaryViewModel.Factory(workoutId, application.workoutRepository)
+            )
+            WorkoutSummaryScreen(
+                viewModel = viewModel,
+                onDone = { navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false) }
+            )
         }
     }
 }

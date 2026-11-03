@@ -49,6 +49,10 @@ interface WorkoutLogDao {
     )
     suspend fun getRecentCompletedWorkoutsWithPerformances(limit: Int = 2): List<WorkoutWithPerformances>
 
+    @Transaction
+    @Query("SELECT * FROM workout_logs WHERE id = :id")
+    suspend fun getWithPerformances(id: Long): WorkoutWithPerformances?
+
     @Query("DELETE FROM workout_logs WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

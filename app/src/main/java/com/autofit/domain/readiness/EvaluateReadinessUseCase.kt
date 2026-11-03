@@ -4,6 +4,7 @@ import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.workout.classifyRirDelta
 
 /**
  * Pure Kotlin use case that evaluates same-day training readiness from
@@ -63,11 +64,11 @@ class EvaluateReadinessUseCase {
 
     /** 0 = met/exceeded target RIR (fresh), 1 = slightly under, 2 = significantly under (fatigued). */
     private fun scoreFromRir(actualRir: Float, targetRir: Float): Int {
-        val delta = actualRir - targetRir
-        return when {
-            delta >= 0f -> 0
-            delta >= AutoFitConstants.RIR_FATIGUE_DELTA -> 1
-            else -> 2
+        // Single source of truth for the RIR thresholds, shared with the workout summary.
+        return when (classifyRirDelta(actualRir - targetRir)) {
+            ReadinessLevel.GREEN -> 0
+            ReadinessLevel.YELLOW -> 1
+            ReadinessLevel.RED -> 2
         }
     }
 

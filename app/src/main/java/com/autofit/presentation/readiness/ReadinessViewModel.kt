@@ -9,12 +9,18 @@ import com.autofit.domain.model.RhrReadinessSnapshot
 import com.autofit.domain.readiness.EvaluateReadinessUseCase
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.RhrDataSource
+import com.autofit.domain.repository.WorkoutRepository
+import com.autofit.domain.workout.roundToHalfRir
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 data class ReadinessUiState(
     val isLoading: Boolean = true,
@@ -30,6 +36,10 @@ data class ReadinessUiState(
     val showPermissionRequestBanner: Boolean = false,
     /** User-controlled switch: force RIR-only evaluation even if Health Connect is available. */
     val isFallbackModeEnabled: Boolean = false,
+    /** Pre-fill for the RIR steppers, from the last completed workout. Null when there is no usable data. */
+    val suggestedTargetRir: Float? = null,
+    val suggestedActualRir: Float? = null,
+    val suggestionLabel: String? = null,
     val errorMessage: String? = null
 )
 
@@ -45,6 +55,7 @@ data class ReadinessUiState(
 class ReadinessViewModel(
     private val rhrDataSource: RhrDataSource,
     private val readinessRepository: ReadinessRepository,
+    private val workoutRepository: WorkoutRepository,
     private val evaluateReadiness: EvaluateReadinessUseCase = EvaluateReadinessUseCase()
 ) : ViewModel() {
 
@@ -55,6 +66,33 @@ class ReadinessViewModel(
         viewModelScope.launch {
             refreshAvailability()
             loadTodayAssessmentIfExists()
+        }
+        refreshSuggestion()
+    }
+
+    /**
+     * Pre-fills the steppers from the last completed workout. Also called on screen resume: this
+     * ViewModel outlives a workout (the Readiness back-stack entry is kept), so without a refresh
+     * the suggestion would be stale after finishing one.
+     */
+    fun refreshSuggestion() {
+        viewModelScope.launch {
+            val summary = workoutRepository.getLastCompletedSessionSummary()
+            val sessionEffort = summary?.effort
+            // No target RIR recorded (or no workout yet) -> no suggestion; the screen keeps its 2.0 defaults.
+            if (summary == null || sessionEffort == null) {
+                _uiState.update { it.copy(suggestedTargetRir = null, suggestedActualRir = null, suggestionLabel = null) }
+            } else {
+                val date = Instant.ofEpochMilli(summary.completedAtMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                _uiState.update {
+                    it.copy(
+                        suggestedTargetRir = roundToHalfRir(sessionEffort.avgTargetRir),
+                        suggestedActualRir = roundToHalfRir(sessionEffort.avgAchievedRir),
+                        suggestionLabel = "Based on your last workout: ${summary.routineDayName}, $date"
+                    )
+                }
+            }
         }
     }
 
@@ -149,11 +187,12 @@ class ReadinessViewModel(
 
     class Factory(
         private val rhrDataSource: RhrDataSource,
-        private val readinessRepository: ReadinessRepository
+        private val readinessRepository: ReadinessRepository,
+        private val workoutRepository: WorkoutRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ReadinessViewModel(rhrDataSource, readinessRepository) as T
+            return ReadinessViewModel(rhrDataSource, readinessRepository, workoutRepository) as T
         }
     }
 }

@@ -4,6 +4,7 @@ import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.workout.WorkoutSessionSummary
 
 interface WorkoutRepository {
 
@@ -59,4 +60,10 @@ interface WorkoutRepository {
      * "only last two" constraint via the underlying DAO query.
      */
     suspend fun getRecentCompletedWorkouts(limit: Int = 2): List<CompletedWorkoutSummary>
+
+    /** Summary of one workout; null if it does not exist, is not completed, or has no sets. */
+    suspend fun getWorkoutSessionSummary(workoutId: Long): WorkoutSessionSummary?
+
+    /** Summary of the most recent completed workout, or null if there is none with sets. Local use only. */
+    suspend fun getLastCompletedSessionSummary(): WorkoutSessionSummary?
 }

@@ -6,7 +6,10 @@ import com.autofit.data.local.dao.WorkoutLogDao
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.WorkoutLogEntity
 import com.autofit.data.mapper.toPerformanceLog
+import com.autofit.data.mapper.toSessionSummary
 import com.autofit.data.mapper.toSummary
+import com.autofit.data.local.entity.WorkoutWithPerformances
+import com.autofit.domain.workout.WorkoutSessionSummary
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
@@ -111,5 +114,19 @@ class WorkoutRepositoryImpl(
         }
 
         return workouts.map { it.toSummary(namesById) }
+    }
+
+    override suspend fun getWorkoutSessionSummary(workoutId: Long): WorkoutSessionSummary? =
+        workoutLogDao.getWithPerformances(workoutId)?.let { summaryFor(it) }
+
+    override suspend fun getLastCompletedSessionSummary(): WorkoutSessionSummary? =
+        workoutLogDao.getRecentCompletedWorkoutsWithPerformances(1).firstOrNull()?.let { summaryFor(it) }
+
+    private suspend fun summaryFor(workout: WorkoutWithPerformances): WorkoutSessionSummary? {
+        // Batch-resolve names once, like getRecentCompletedWorkouts does.
+        val namesById = workout.performances.map { it.exerciseId }.distinct().associateWith { id ->
+            masterExerciseDao.getById(id)?.name ?: "Unknown Exercise"
+        }
+        return workout.toSessionSummary(namesById)
     }
 }

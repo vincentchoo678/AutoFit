@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.SolidColor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.ReadinessLevel
+import com.autofit.presentation.common.flagColor
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.formatClock
 import kotlinx.coroutines.delay
@@ -80,7 +82,7 @@ private const val W_TICK = 0.8f
 @Composable
 fun WorkoutScreen(
     viewModel: WorkoutViewModel,
-    onWorkoutComplete: () -> Unit,
+    onWorkoutComplete: (workoutId: Long) -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -101,7 +103,8 @@ fun WorkoutScreen(
     KeepScreenOn()
 
     LaunchedEffect(uiState.isCompleted) {
-        if (uiState.isCompleted) onWorkoutComplete()
+        val id = uiState.workoutId
+        if (uiState.isCompleted && id != null) onWorkoutComplete(id)
     }
     LaunchedEffect(uiState.leaveWithoutSaving) {
         if (uiState.leaveWithoutSaving) onLeave()
@@ -142,6 +145,19 @@ fun WorkoutScreen(
                 Column {
                     Text(uiState.routineDayName.ifBlank { "Workout" }, fontWeight = FontWeight.Bold)
                     if (!uiState.isLoading) {
+                        if (uiState.readinessEvaluatedToday) {
+                            Text(
+                                "Today's readiness: ${readinessWord(uiState.readinessLevel)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = uiState.readinessLevel.flagColor(),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            Text(
+                                "Readiness not checked today: keeping loads steady.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
@@ -204,6 +220,12 @@ fun WorkoutScreen(
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+private fun readinessWord(level: ReadinessLevel): String = when (level) {
+    ReadinessLevel.GREEN -> "Recovered"
+    ReadinessLevel.YELLOW -> "Moderate"
+    ReadinessLevel.RED -> "Fatigued"
 }
 
 /** Keeps the display on while the workout screen is visible and restores the previous value afterwards. */

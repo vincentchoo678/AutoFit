@@ -29,10 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.presentation.common.flagColor
 import com.autofit.data.healthconnect.HealthConnectManager
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.ReadinessLevel
@@ -43,8 +44,16 @@ fun ReadinessScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var targetRir by remember { mutableStateOf(2f) }
-    var actualRir by remember { mutableStateOf(2f) }
+    // Keyed on the suggestions so a late-arriving value is applied; edits made afterwards are kept
+    // because the key only changes when the suggestion itself changes (e.g. after a new workout).
+    var targetRir by remember(uiState.suggestedTargetRir) { mutableStateOf(uiState.suggestedTargetRir ?: 2f) }
+    var actualRir by remember(uiState.suggestedActualRir) { mutableStateOf(uiState.suggestedActualRir ?: 2f) }
+
+    // The Readiness ViewModel outlives a workout, so re-read the last session whenever we come back.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshSuggestion()
+        onPauseOrDispose { }
+    }
 
     // The system permission dialog only ever fires from here, on explicit
     // user tap — never on screen load. This IS the lazy-request behavior.
@@ -89,6 +98,7 @@ fun ReadinessScreen(
             RirInputSection(
                 targetRir = targetRir,
                 actualRir = actualRir,
+                suggestionLabel = uiState.suggestionLabel ?: "No recent workout data: adjust manually.",
                 onTargetRirChange = { targetRir = it },
                 onActualRirChange = { actualRir = it },
                 onEvaluateClick = { viewModel.evaluateTodayReadiness(targetRir, actualRir) },
@@ -149,10 +159,11 @@ private fun ReadinessStatusCard(
     reasoning: String,
     consecutiveRedFlags: Int
 ) {
-    val (color, label, icon) = when (level) {
-        ReadinessLevel.GREEN -> Triple(Color(0xFF2E7D32), "Fully Recovered", Icons.Filled.CheckCircle)
-        ReadinessLevel.YELLOW -> Triple(Color(0xFFF9A825), "Moderate Fatigue", Icons.Filled.Warning)
-        ReadinessLevel.RED -> Triple(Color(0xFFC62828), "Fatigued", Icons.Filled.Error)
+    val color = level.flagColor()
+    val (label, icon) = when (level) {
+        ReadinessLevel.GREEN -> "Fully Recovered" to Icons.Filled.CheckCircle
+        ReadinessLevel.YELLOW -> "Moderate Fatigue" to Icons.Filled.Warning
+        ReadinessLevel.RED -> "Fatigued" to Icons.Filled.Error
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.12f))) {
@@ -192,6 +203,7 @@ private fun ReadinessStatusCard(
 private fun RirInputSection(
     targetRir: Float,
     actualRir: Float,
+    suggestionLabel: String,
     onTargetRirChange: (Float) -> Unit,
     onActualRirChange: (Float) -> Unit,
     onEvaluateClick: () -> Unit,
@@ -199,7 +211,14 @@ private fun RirInputSection(
 ) {
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Session RIR", style = MaterialTheme.typography.titleMedium)
+            Column {
+                Text("Session RIR", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    suggestionLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             RirStepper(label = "Target RIR", value = targetRir, onValueChange = onTargetRirChange)
             RirStepper(label = "Actual RIR achieved", value = actualRir, onValueChange = onActualRirChange)
             Button(onClick = onEvaluateClick, modifier = Modifier.fillMaxWidth()) {

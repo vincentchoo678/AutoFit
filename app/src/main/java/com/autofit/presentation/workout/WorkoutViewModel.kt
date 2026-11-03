@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 
 /** One exercise as prescribed by the active routine day, before any performance history is applied. */
 data class PlannedExercise(
@@ -67,6 +68,10 @@ data class WorkoutUiState(
     val workoutId: Long? = null,
     val routineDayName: String = "",
     val startedAtMillis: Long = 0L,
+    /** The level that drove this session's load prescriptions. */
+    val readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW,
+    /** False when readiness wasn't checked today and [readinessLevel] is just the YELLOW default. */
+    val readinessEvaluatedToday: Boolean = false,
     val exercises: List<ActiveExerciseUiState> = emptyList(),
     val restTimer: RestTimerState? = null,
     /** Non-null while the "N sets aren't ticked" dialog is showing. */
@@ -113,7 +118,10 @@ class WorkoutViewModel(
 
     init {
         viewModelScope.launch {
-            readinessLevel = readinessRepository.getLatestAssessment()?.assessment?.level ?: ReadinessLevel.YELLOW
+            // TODAY only: an older day's GREEN must never drive load increases. No assessment today -> YELLOW.
+            val today = readinessRepository.getAssessmentForDate(LocalDate.now())
+            readinessLevel = today?.assessment?.level ?: ReadinessLevel.YELLOW
+            val evaluatedToday = today != null
 
             val startedAt = System.currentTimeMillis()
             val workoutId = workoutRepository.startWorkout(routineDayName)
@@ -125,6 +133,8 @@ class WorkoutViewModel(
                     workoutId = workoutId,
                     routineDayName = routineDayName,
                     startedAtMillis = startedAt,
+                    readinessLevel = readinessLevel,
+                    readinessEvaluatedToday = evaluatedToday,
                     exercises = exerciseStates
                 )
             }

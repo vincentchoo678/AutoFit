@@ -6,6 +6,9 @@ import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.LoggedSetSummary
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.workout.SessionSet
+import com.autofit.domain.workout.WorkoutSessionSummary
+import com.autofit.domain.workout.buildSessionSummary
 import java.time.Instant
 import java.time.ZoneId
 
@@ -29,6 +32,34 @@ fun ExercisePerformanceEntity.toPerformanceLog(
     experienceLevel = experienceLevel,
     consecutiveRedFlags = consecutiveRedFlags
 )
+
+/**
+ * Maps a COMPLETED workout into the domain session summary. Returns null when the
+ * workout is not completed or has no sets. Sets are ordered by timestamp so the
+ * "first logged" exercise order is stable.
+ */
+fun WorkoutWithPerformances.toSessionSummary(exerciseNamesById: Map<Long, String>): WorkoutSessionSummary? {
+    val completedMillis = workoutLog.completedAtMillis ?: return null
+    if (performances.isEmpty()) return null
+
+    val sets = performances.sortedWith(compareBy({ it.timestampMillis }, { it.id })).map { p ->
+        SessionSet(
+            exerciseName = exerciseNamesById[p.exerciseId] ?: "Unknown Exercise",
+            setNumber = p.setNumber,
+            weightKg = p.weightKg,
+            reps = p.reps,
+            rirAchieved = p.rirAchieved,
+            targetRir = p.targetRir
+        )
+    }
+    return buildSessionSummary(
+        workoutId = workoutLog.id,
+        routineDayName = workoutLog.routineDayName,
+        startedAtMillis = workoutLog.startedAtMillis,
+        completedAtMillis = completedMillis,
+        sets = sets
+    )
+}
 
 /**
  * Maps a workout + its sets into a domain-safe summary, resolving exercise
