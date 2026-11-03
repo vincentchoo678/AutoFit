@@ -263,8 +263,8 @@ fun AutoFitNavHost(
                 WorkoutScreen(
                     viewModel = viewModel,
                     onWorkoutComplete = { workoutId ->
-                        // pendingWorkout is NOT cleared here: this route would hit its null branch
-                        // and bounce to Readiness mid-transition. The summary route clears it.
+                        // pendingWorkout is NOT cleared here (or on summary entry): this route would hit
+                        // its null branch and bounce to Readiness mid-transition. Done clears it.
                         navController.navigate(AutoFitRoutes.workoutSummary(workoutId)) {
                             popUpTo(AutoFitRoutes.WORKOUT) { inclusive = true }
                         }
@@ -283,16 +283,17 @@ fun AutoFitNavHost(
         ) { backStackEntry ->
             val workoutId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_WORKOUT_ID) ?: -1L
 
-            // The finished session's staged payload is no longer needed. Cleared here, after the
-            // transition, because clearing it earlier would make the Workout route bounce.
-            LaunchedEffect(Unit) { pendingWorkout = null }
-
             val viewModel: WorkoutSummaryViewModel = viewModel(
                 factory = WorkoutSummaryViewModel.Factory(workoutId, application.workoutRepository)
             )
             WorkoutSummaryScreen(
                 viewModel = viewModel,
-                onDone = { navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false) }
+                onDone = {
+                    // Cleared only now, NOT when the summary appears: the Workout destination is still
+                    // composed during the enter transition, would see null and pop the summary away.
+                    pendingWorkout = null
+                    navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false)
+                }
             )
         }
     }
