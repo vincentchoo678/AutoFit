@@ -126,6 +126,14 @@ class ClaudeAiClient(
                 val rawBody = response.body?.string()
                     ?: return@withContext AiOutcome.Failure(AiFailureReason.NETWORK, "Empty response body")
 
+                val stopReason = json.parseToJsonElement(rawBody).jsonObject["stop_reason"]?.jsonPrimitive?.content
+                if (stopReason == "max_tokens") {
+                    return@withContext AiOutcome.Failure(
+                        AiFailureReason.INVALID_RESPONSE,
+                        "The AI's reply was cut off because it was too long. Please try again."
+                    )
+                }~
+
                 val textBlock = extractTextBlock(rawBody)
                     ?: return@withContext AiOutcome.Failure(
                         AiFailureReason.INVALID_RESPONSE,
@@ -176,7 +184,7 @@ class ClaudeAiClient(
         // header value can change independently of the client library.
         private const val ANTHROPIC_API_VERSION = "2023-06-01"
 
-        private const val MAX_TOKENS = 2048
+        private const val MAX_TOKENS = 4096
 
         // Model tiering: routine generation involves more complex multi-day
         // reasoning, so it gets the stronger/more expensive model. Exercise
