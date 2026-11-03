@@ -37,6 +37,7 @@ import com.autofit.presentation.readiness.ReadinessViewModel
 import com.autofit.presentation.routine.RoutineSelectionScreen
 import com.autofit.presentation.routine.RoutineViewModel
 import com.autofit.presentation.workout.PlannedExercise
+import com.autofit.presentation.workout.VibratorRestAlert
 import com.autofit.presentation.workout.WorkoutScreen
 import com.autofit.presentation.workout.WorkoutViewModel
 import kotlinx.coroutines.flow.first
@@ -247,7 +248,8 @@ fun AutoFitNavHost(
                         experienceLevel = workout.experienceLevel,
                         workoutRepository = application.workoutRepository,
                         readinessRepository = application.readinessRepository,
-                        cloudAiRepository = application.cloudAiRepository
+                        cloudAiRepository = application.cloudAiRepository,
+                        restAlert = VibratorRestAlert(application)
                     )
                 )
 

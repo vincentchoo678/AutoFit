@@ -10,6 +10,7 @@ import com.autofit.data.mapper.toSummary
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 
@@ -52,8 +53,11 @@ class WorkoutRepositoryImpl(
         setNumber: Int,
         weightKg: Float,
         reps: Int,
-        rirAchieved: Float
+        rirAchieved: Float,
+        targetRir: Float
     ) {
+        // Delete-then-insert keeps logging idempotent for the same set number.
+        exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
         exercisePerformanceDao.insert(
             ExercisePerformanceEntity(
                 workoutLogId = workoutId,
@@ -62,10 +66,20 @@ class WorkoutRepositoryImpl(
                 weightKg = weightKg,
                 reps = reps,
                 rirAchieved = rirAchieved,
-                timestampMillis = System.currentTimeMillis()
+                timestampMillis = System.currentTimeMillis(),
+                targetRir = targetRir
             )
         )
     }
+
+    override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) {
+        exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
+    }
+
+    override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> =
+        exercisePerformanceDao.getPreviousSessionSets(exerciseId, excludeWorkoutId).map {
+            PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved)
+        }
 
     override suspend fun buildPerformanceLogForExercise(
         exerciseId: Long,

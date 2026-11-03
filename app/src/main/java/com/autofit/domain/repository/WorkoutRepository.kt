@@ -3,6 +3,7 @@ package com.autofit.domain.repository
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.PreviousSet
 
 interface WorkoutRepository {
 
@@ -12,15 +13,25 @@ interface WorkoutRepository {
     /** Marks a workout as completed (sets completedAtMillis to now). No-op if the id doesn't exist. */
     suspend fun completeWorkout(workoutId: Long)
 
-    /** Logs a single completed set within an in-progress or completed workout. */
+    /**
+     * Logs a single completed set. Idempotent per (workoutId, exerciseId, setNumber):
+     * any existing row is replaced, so a double tap can never create duplicates.
+     */
     suspend fun logSet(
         workoutId: Long,
         exerciseId: Long,
         setNumber: Int,
         weightKg: Float,
         reps: Int,
-        rirAchieved: Float
+        rirAchieved: Float,
+        targetRir: Float
     )
+
+    /** Removes a previously logged set (untick). */
+    suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int)
+
+    /** Sets of the latest COMPLETED workout (not [excludeWorkoutId]) containing [exerciseId], by set number. */
+    suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet>
 
     /**
      * Assembles a ready-to-use [PerformanceLog] for

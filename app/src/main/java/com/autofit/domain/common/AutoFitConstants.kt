@@ -48,4 +48,11 @@ object AutoFitConstants {
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f
+
+    // ---- Workout screen: rest timer ----
+    const val REST_COMPOUND_SECONDS = 180
+    const val REST_ISOLATION_SECONDS = 90
+    const val REST_STEP_SECONDS = 15
+    const val REST_MIN_SECONDS = 15
+    const val REST_MAX_SECONDS = 600
 }

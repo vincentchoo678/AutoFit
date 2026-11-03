@@ -62,7 +62,9 @@ data class ExercisePerformanceEntity(
     val weightKg: Float,
     val reps: Int,
     val rirAchieved: Float,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    /** RIR the routine prescribed for this set. Null on rows logged before schema v5. */
+    val targetRir: Float? = null
 )
 
 /**

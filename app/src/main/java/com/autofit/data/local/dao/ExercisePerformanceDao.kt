@@ -33,6 +33,28 @@ interface ExercisePerformanceDao {
     )
     suspend fun getLastPerformanceForExercise(exerciseId: Long): ExercisePerformanceEntity?
 
+    @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND setNumber = :setNumber")
+    suspend fun deleteSet(workoutLogId: Long, exerciseId: Long, setNumber: Int)
+
+    /** Sets of the most recent COMPLETED workout (other than the current one) that contained this exercise. */
+    @Query(
+        """
+        SELECT p.* FROM exercise_performances p
+        WHERE p.exerciseId = :exerciseId
+          AND p.workoutLogId = (
+              SELECT q.workoutLogId FROM exercise_performances q
+              JOIN workout_logs w ON w.id = q.workoutLogId
+              WHERE q.exerciseId = :exerciseId
+                AND q.workoutLogId != :excludeWorkoutId
+                AND w.completedAtMillis IS NOT NULL
+              ORDER BY w.completedAtMillis DESC
+              LIMIT 1
+          )
+        ORDER BY p.setNumber ASC
+        """
+    )
+    suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
+
     @Query(
         """
         SELECT * FROM exercise_performances

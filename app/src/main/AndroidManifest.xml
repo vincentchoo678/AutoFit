@@ -4,6 +4,9 @@
     <!-- Cloud AI calls (routine generation, exercise swaps). Without this every request fails. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Short vibration when a rest timer ends. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Health Connect: resting heart rate only. Requested lazily from the Readiness screen. -->
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
 
