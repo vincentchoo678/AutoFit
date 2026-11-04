@@ -15,7 +15,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.autofit.presentation.common.ui.TextAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -58,6 +67,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setBarWeightKg(kg) }
     }
 
+    fun setRestNotifications(enabled: Boolean) {
+        viewModelScope.launch { repository.setRestNotifications(enabled) }
+    }
+
     fun setDefaultRestCompound(seconds: Int) {
         viewModelScope.launch { repository.setDefaultRestCompoundSec(seconds) }
     }
@@ -80,11 +93,27 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Re-checked every time the screen comes back (the user may change it in system settings).
+    var notificationsBlocked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        notificationsBlocked = !NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose { }
+    }
     Column(modifier.fillMaxSize()) {
         BackTopAppBar(title = "Settings", onBack = onBack)
         SettingsContent(
             settings, viewModel::setAutoWarmups, viewModel::setBarWeight, viewModel::togglePlateSelected,
-            viewModel::setDefaultRestCompound, viewModel::setDefaultRestIsolation
+            viewModel::setDefaultRestCompound, viewModel::setDefaultRestIsolation,
+            onRestNotifications = viewModel::setRestNotifications,
+            notificationsBlocked = notificationsBlocked,
+            onOpenNotificationSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
         )
     }
 }
@@ -98,7 +127,10 @@ fun SettingsContent(
     onTogglePlate: (Double) -> Unit,
     onRestCompound: (Int) -> Unit,
     onRestIsolation: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRestNotifications: (Boolean) -> Unit = {},
+    notificationsBlocked: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -147,6 +179,30 @@ fun SettingsContent(
             plusEnabled = settings.defaultRestIsolationSec < restMax
         )
         Text("Used for new sets in your next workout.", style = MaterialTheme.typography.labelMedium)
+        SectionDivider()
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Rest timer notifications", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Shows the countdown on the lock screen and in other apps, and alerts you when the rest is over.",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                if (settings.restNotifications && notificationsBlocked) {
+                    Text("Notifications off", style = MaterialTheme.typography.titleSmall, color = AutoFitColors.Fatigued)
+                    TextAction("Open notification settings", onClick = onOpenNotificationSettings)
+                }
+            }
+            Switch(
+                checked = settings.restNotifications,
+                onCheckedChange = onRestNotifications,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AutoFitColors.Ink, checkedThumbColor = AutoFitColors.OnInk,
+                    uncheckedTrackColor = AutoFitColors.Fill, uncheckedThumbColor = AutoFitColors.TextDisabled,
+                    uncheckedBorderColor = AutoFitColors.Outline
+                )
+            )
+        }
         SectionDivider()
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

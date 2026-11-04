@@ -9,7 +9,11 @@ data class AppSettings(
     val barWeightKg: Double = AutoFitConstants.DEFAULT_BAR_KG,
     val availablePlatesKg: List<Double> = AutoFitConstants.DEFAULT_PLATES_KG,
     val defaultRestCompoundSec: Int = AutoFitConstants.DEFAULT_REST_COMPOUND_SEC,
-    val defaultRestIsolationSec: Int = AutoFitConstants.DEFAULT_REST_ISOLATION_SEC
+    val defaultRestIsolationSec: Int = AutoFitConstants.DEFAULT_REST_ISOLATION_SEC,
+    /** Ongoing rest-timer notification + "Rest over" alert. Off = in-app only, no service. */
+    val restNotifications: Boolean = true,
+    /** The notification permission dialog is shown at most once per install (bookkeeping, not a preference). */
+    val notificationPermissionAsked: Boolean = false
 )
 
 interface SettingsRepository {
@@ -28,6 +32,10 @@ interface SettingsRepository {
     suspend fun setDefaultRestCompoundSec(seconds: Int)
 
     suspend fun setDefaultRestIsolationSec(seconds: Int)
+
+    suspend fun setRestNotifications(enabled: Boolean)
+
+    suspend fun markNotificationPermissionAsked()
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

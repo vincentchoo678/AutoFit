@@ -652,7 +652,8 @@ fun AutoFitNavHost(
                         profileRepository = application.profileRepository,
                         customExercises = application.customExerciseManager,
                         settingsRepository = application.settingsRepository,
-                        restAlert = VibratorRestAlert(application)
+                        restAlert = VibratorRestAlert(application),
+                        restNotifier = application.restNotifier
                     )
                 )
 

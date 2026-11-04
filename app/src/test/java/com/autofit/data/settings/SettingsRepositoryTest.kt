@@ -84,6 +84,19 @@ class SettingsRepositoryTest {
         assertEquals(300, repo.current().defaultRestIsolationSec)
     }
 
+    @Test fun restNotifications_defaultOn_andRoundTrip() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertTrue(repo.current().restNotifications)
+        assertFalse(repo.current().notificationPermissionAsked)
+
+        repo.setRestNotifications(false)
+        repo.markNotificationPermissionAsked()
+        val reloaded = SharedPreferencesSettingsRepository(prefs).current()
+        assertFalse(reloaded.restNotifications)
+        assertTrue(reloaded.notificationPermissionAsked)
+    }
+
     @Test fun anEmptyPlateListIsIgnored_soAtLeastOnePlateStays() = runBlocking {
         val repo = SharedPreferencesSettingsRepository(FakePrefs())
         repo.setAvailablePlatesKg(listOf(25.0))

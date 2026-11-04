@@ -31,6 +31,11 @@ import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.settings.AppSettings
 import com.autofit.domain.settings.SettingsRepository
 import com.autofit.domain.workout.FinishWorkoutUseCase
+import com.autofit.domain.workout.RestExercise
+import com.autofit.domain.workout.RestSnapshot
+import com.autofit.domain.workout.nextSetAfter
+import com.autofit.presentation.workout.rest.NoRestNotifier
+import com.autofit.presentation.workout.rest.RestNotifier
 import com.autofit.domain.workout.WorkoutTimes
 import com.autofit.domain.workout.validateWorkoutTimes
 import com.autofit.domain.workout.warmupsOpenAfterToggle
@@ -147,7 +152,9 @@ data class WorkoutUiState(
     val isCompleted: Boolean = false,
     val errorMessage: String? = null,
     /** Bar weight and plates for the plate calculator, read when the session starts. */
-    val settings: AppSettings = AppSettings()
+    val settings: AppSettings = AppSettings(),
+    /** One-shot: the screen should show the system notification-permission dialog (first rest of the install). */
+    val askNotificationPermission: Boolean = false
 )
 
 private data class Prescription(
@@ -175,6 +182,7 @@ class WorkoutViewModel(
     private val customExercises: CustomExerciseManager,
     private val settingsRepository: SettingsRepository,
     private val restAlert: RestAlert,
+    private val restNotifier: RestNotifier = NoRestNotifier,
     private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase()
 ) : ViewModel() {
 
@@ -214,6 +222,8 @@ class WorkoutViewModel(
     private var discarded = false
 
     init {
+        // +15s / Skip pressed on the notification (or the service ending the rest) come back through the shared holder.
+        viewModelScope.launch { restNotifier.snapshots.collect { adoptExternalRest(it) } }
         viewModelScope.launch {
             // Fresh automatic assessment (RHR + last session's RIR). No evidence at all -> YELLOW, never GREEN.
             val assessed = assessReadiness()
@@ -529,6 +539,7 @@ class WorkoutViewModel(
             return
         }
         parsed as SetInputResult.Valid
+        restNotifier.dismissAlert() // a "Rest over" alert is done with once the next set is ticked
 
         updateExercise(exerciseIndex) { ex ->
             ex.copy(
@@ -653,20 +664,78 @@ class WorkoutViewModel(
 
     private fun startRest(exerciseIndex: Int, setNumber: Int, totalSeconds: Int) {
         val endsAt = System.currentTimeMillis() + totalSeconds * 1000L
-        _uiState.update { it.copy(restTimer = RestTimerState(exerciseIndex, setNumber, endsAt, totalSeconds)) }
+        val timer = RestTimerState(exerciseIndex, setNumber, endsAt, totalSeconds)
+        _uiState.update { it.copy(restTimer = timer) }
         scheduleRestEnd(endsAt)
+        mirrorToNotification(timer)
+    }
+
+    /**
+     * The ViewModel's [RestTimerState] stays the source of truth; the notification service only mirrors it. Skipped when
+     * the setting is off or the system blocks notifications (then everything stays in-app). The permission dialog is
+     * requested lazily here, on the first rest of the install, never at app start.
+     */
+    private fun mirrorToNotification(timer: RestTimerState) {
+        viewModelScope.launch {
+            val current = settingsRepository.current()
+            if (!current.restNotifications) return@launch
+            if (!restNotifier.canNotify()) {
+                if (restNotifier.needsPermissionRequest() && !current.notificationPermissionAsked) {
+                    settingsRepository.markNotificationPermissionAsked()
+                    _uiState.update { it.copy(askNotificationPermission = true) }
+                }
+                return@launch
+            }
+            // The timer may have ended or been replaced while the settings were read.
+            if (_uiState.value.restTimer?.endsAtMillis == timer.endsAtMillis) restNotifier.publish(snapshotOf(timer))
+        }
+    }
+
+    private fun snapshotOf(timer: RestTimerState): RestSnapshot {
+        val exercises = _uiState.value.exercises.map { RestExercise(it.exercise.name, it.rows.size) }
+        val next = nextSetAfter(exercises, timer.exerciseIndex, timer.setNumber)
+        return RestSnapshot(timer.endsAtMillis, timer.totalSeconds, next?.first, next?.second)
+    }
+
+    /** The screen showed the permission dialog (or the user answered it). */
+    fun onNotificationPermissionResult() {
+        _uiState.update { it.copy(askNotificationPermission = false) }
+        // If it was granted, start mirroring the rest that is running right now.
+        _uiState.value.restTimer?.let { if (restNotifier.canNotify()) mirrorToNotification(it) }
+    }
+
+    /** Applies a change made on the notification: Skip ends our timer, +15s moves its end. */
+    private fun adoptExternalRest(external: RestSnapshot?) {
+        val timer = _uiState.value.restTimer ?: return
+        if (external == null) {
+            // Natural end also nulls the holder (after our own job fired); only an EARLY null is a Skip.
+            if (System.currentTimeMillis() < timer.endsAtMillis - 1_000L) cancelRestLocally()
+            return
+        }
+        if (external.endsAtMillis != timer.endsAtMillis) {
+            val updated = timer.copy(endsAtMillis = external.endsAtMillis, totalSeconds = external.totalSeconds)
+            _uiState.update { it.copy(restTimer = updated) }
+            scheduleRestEnd(updated.endsAtMillis)
+        }
     }
 
     private fun scheduleRestEnd(endsAtMillis: Long) {
         restJob?.cancel()
         restJob = viewModelScope.launch {
             delay((endsAtMillis - System.currentTimeMillis()).coerceAtLeast(0L))
-            restAlert.onRestFinished()
+            // In the background the notification alert vibrates instead; in the foreground it is this vibration only.
+            if (!restNotifier.willAlertInBackground()) restAlert.onRestFinished()
             _uiState.update { it.copy(restTimer = null) }
+            // The service owns the end of a mirrored rest (alert, then stop); nothing to clear here.
         }
     }
 
     private fun cancelRest() {
+        cancelRestLocally()
+        restNotifier.clear()
+    }
+
+    private fun cancelRestLocally() {
         restJob?.cancel()
         restJob = null
         _uiState.update { it.copy(restTimer = null) }
@@ -682,6 +751,7 @@ class WorkoutViewModel(
         val updated = timer.copy(totalSeconds = newTotal, endsAtMillis = timer.endsAtMillis + appliedDelta * 1000L)
         _uiState.update { it.copy(restTimer = updated) }
         scheduleRestEnd(updated.endsAtMillis)
+        if (restNotifier.isActive()) restNotifier.publish(snapshotOf(updated))
     }
 
     /** Removes rest after one set (never deletes the set). Cancels that set's timer if it is running. */
@@ -902,7 +972,8 @@ class WorkoutViewModel(
         private val profileRepository: ProfileRepository,
         private val customExercises: CustomExerciseManager,
         private val settingsRepository: SettingsRepository,
-        private val restAlert: RestAlert
+        private val restAlert: RestAlert,
+        private val restNotifier: RestNotifier
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -920,7 +991,8 @@ class WorkoutViewModel(
                 profileRepository = profileRepository,
                 customExercises = customExercises,
                 settingsRepository = settingsRepository,
-                restAlert = restAlert
+                restAlert = restAlert,
+                restNotifier = restNotifier
             ) as T
         }
     }

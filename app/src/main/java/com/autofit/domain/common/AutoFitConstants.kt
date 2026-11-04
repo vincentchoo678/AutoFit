@@ -154,6 +154,8 @@ object AutoFitConstants {
     const val REST_SETTING_MAX_SEC = 300
     /** Rest dialog and in-app timer step. The lock-screen notification keeps its own +15 s (rest-notification spec). */
     const val REST_ADJUST_STEP_SEC = 5
+    /** The rest notification keeps a single +15 s action (one tap from the lock screen). */
+    const val REST_NOTIFICATION_ADD_SEC = 15
     /** Press-and-hold repeat: first repeat after the delay, then ~8 steps per second. */
     const val REST_HOLD_DELAY_MS = 400L
     const val REST_HOLD_REPEAT_MS = 125L

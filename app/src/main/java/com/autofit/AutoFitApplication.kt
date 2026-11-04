@@ -106,6 +106,15 @@ class AutoFitApplication : Application() {
         )
     }
 
+    // --- Rest-timer notification: one shared timer state, a foreground tracker, and the notifier the ViewModel uses ---
+    val restTimerHolder = com.autofit.domain.workout.RestTimerHolder()
+
+    val appForeground = com.autofit.presentation.workout.rest.AppForeground()
+
+    val restNotifier: com.autofit.presentation.workout.rest.RestNotifier by lazy {
+        com.autofit.presentation.workout.rest.AndroidRestNotifier(this, restTimerHolder, appForeground)
+    }
+
     val historyRepository: com.autofit.domain.history.HistoryRepository by lazy {
         com.autofit.data.repository.HistoryRepositoryImpl(database.workoutLogDao(), database.masterExerciseDao())
     }
@@ -167,6 +176,12 @@ class AutoFitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.autofit.presentation.workout.rest.RestNotifications.createChannels(this)
+        registerActivityLifecycleCallbacks(appForeground)
+        // Coming back to the app clears a "Rest over" alert.
+        applicationScope.launch {
+            appForeground.inForeground.collect { if (it) restNotifier.dismissAlert() }
+        }
         // Runs every start (not just first install) so upgraded installs receive new library
         // exercises and requiredEquipment tags. Idempotent and id-preserving; see MasterExerciseSeeder.
         applicationScope.launch {

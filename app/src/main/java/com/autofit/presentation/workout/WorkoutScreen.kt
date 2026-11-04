@@ -1,7 +1,11 @@
 package com.autofit.presentation.workout
 
 import com.autofit.presentation.common.format.plural
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -182,6 +186,20 @@ fun WorkoutScreen(
     }.collectAsStateWithLifecycle(initialValue = System.currentTimeMillis())
 
     KeepScreenOn()
+
+    // First rest of the install: ask for the notification permission (lazily, never at app start).
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.onNotificationPermissionResult()
+    }
+    LaunchedEffect(uiState.askNotificationPermission) {
+        if (uiState.askNotificationPermission) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.onNotificationPermissionResult()
+            }
+        }
+    }
 
     LaunchedEffect(uiState.isCompleted) {
         val id = uiState.workoutId

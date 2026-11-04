@@ -46,6 +46,16 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setRestNotifications(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REST_NOTIFICATIONS, enabled).apply()
+        state.value = read()
+    }
+
+    override suspend fun markNotificationPermissionAsked() {
+        prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
+        state.value = read()
+    }
+
     private fun clampRestSetting(seconds: Int) =
         seconds.coerceIn(AutoFitConstants.REST_SETTING_MIN_SEC, AutoFitConstants.REST_SETTING_MAX_SEC)
 
@@ -58,7 +68,9 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
             barWeightKg = prefs.getFloat(KEY_BAR_KG, defaults.barWeightKg.toFloat()).toDouble(),
             availablePlatesKg = plates ?: defaults.availablePlatesKg,
             defaultRestCompoundSec = clampRestSetting(prefs.getInt(KEY_REST_COMPOUND, defaults.defaultRestCompoundSec)),
-            defaultRestIsolationSec = clampRestSetting(prefs.getInt(KEY_REST_ISOLATION, defaults.defaultRestIsolationSec))
+            defaultRestIsolationSec = clampRestSetting(prefs.getInt(KEY_REST_ISOLATION, defaults.defaultRestIsolationSec)),
+            restNotifications = prefs.getBoolean(KEY_REST_NOTIFICATIONS, defaults.restNotifications),
+            notificationPermissionAsked = prefs.getBoolean(KEY_NOTIF_ASKED, defaults.notificationPermissionAsked)
         )
     }
 
@@ -69,5 +81,7 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_PLATES = "available_plates_kg"
         private const val KEY_REST_COMPOUND = "default_rest_compound_sec"
         private const val KEY_REST_ISOLATION = "default_rest_isolation_sec"
+        private const val KEY_REST_NOTIFICATIONS = "rest_notifications"
+        private const val KEY_NOTIF_ASKED = "notification_permission_asked"
     }
 }
