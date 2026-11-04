@@ -1,134 +1,420 @@
 package com.autofit.presentation.today
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
+import com.autofit.data.healthconnect.HealthConnectManager
+import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.dashboard.DayFlag
+import com.autofit.domain.dashboard.Insight
+import com.autofit.domain.dashboard.RecentPr
+import com.autofit.domain.dashboard.WeekProgress
+import com.autofit.domain.history.CompletedExercise
+import com.autofit.domain.history.LoggedSet
+import com.autofit.domain.history.WeekCount
+import com.autofit.domain.measurements.MeasurementTrend
+import com.autofit.domain.measurements.MeasurementType
+import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.ReadinessLevel
-import com.autofit.domain.readiness.AssessReadinessUseCase
+import com.autofit.domain.model.RoutineDay
+import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.routine.formatRelativeDay
 import com.autofit.presentation.common.flagColor
-import com.autofit.presentation.common.ui.CardShape
+import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.FlagCard
-import com.autofit.presentation.common.ui.FlagPill
-import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.InkCard
 import com.autofit.presentation.common.ui.ScreenHeader
-import com.autofit.presentation.common.ui.SegmentedFlagBar
-import com.autofit.presentation.readiness.stateBody
+import com.autofit.presentation.common.ui.StepperButton
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.common.ui.charts.BarChart
+import com.autofit.presentation.common.ui.charts.Sparkline
+import com.autofit.presentation.history.formatSetText
+import com.autofit.presentation.measurements.LogMeasurementSheet
+import com.autofit.presentation.readiness.prescriptionHeadline
 import com.autofit.presentation.readiness.stateHeadline
 import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import com.autofit.presentation.workout.PlannedExercise
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Placeholder Today tab: today's automatic readiness flag and a way into the routine (built out in a later spec). */
-class TodayViewModel(private val assessReadiness: AssessReadinessUseCase) : ViewModel() {
-    private val _assessment = MutableStateFlow<Assessment?>(null)
-    val assessment: StateFlow<Assessment?> = _assessment.asStateFlow()
-
-    /** Assessing is free (it saves nothing), so it is simply redone whenever the tab is shown. */
-    fun refresh() {
-        viewModelScope.launch { _assessment.value = assessReadiness() }
-    }
-
-    class Factory(private val assessReadiness: AssessReadinessUseCase) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(assessReadiness) as T
-    }
-}
-
 private val OverlineFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+private val InkSecondaryText = Color(0xFFC4C4C4)
 
 @Composable
 fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenReadiness: () -> Unit,
-    onGoToRoutine: () -> Unit,
+    onStartWorkout: (dayName: String, exercises: List<PlannedExercise>) -> Unit,
+    onChooseAnotherDay: () -> Unit,
+    onOpenMeasurements: () -> Unit,
+    onOpenExercise: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val assessment by viewModel.assessment.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var logType by rememberSaveable { mutableStateOf<String?>(null) }
+
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
     }
-    TodayContent(assessment, LocalDate.now(), onOpenReadiness, onGoToRoutine, modifier)
+
+    // One-shot navigation into the workout, same pattern as the Routine screen.
+    LaunchedEffect(state.startPayload) {
+        val payload = state.startPayload
+        if (payload != null) {
+            onStartWorkout(payload.dayName, payload.exercises)
+            viewModel.onStartHandled()
+        }
+    }
+
+    // The permission dialog only ever fires from this explicit tap (lazy Health Connect permission).
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = HealthConnectManager.createPermissionRequestContract()
+    ) { _ -> viewModel.refresh() }
+
+    logType?.let { name ->
+        val type = MeasurementType.entries.firstOrNull { it.name == name }
+        if (type != null) {
+            LogMeasurementSheet(
+                type = type,
+                latest = if (type == MeasurementType.WEIGHT) state.weight.latest else null,
+                onSave = {
+                    viewModel.logMeasurement(type, it)
+                    logType = null
+                },
+                onDismiss = { logType = null }
+            )
+        }
+    }
+
+    TodayContent(
+        state = state,
+        zone = ZoneId.systemDefault(),
+        onOpenReadiness = onOpenReadiness,
+        onConnectHeartRate = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
+        onStartWorkout = viewModel::startWorkout,
+        onChooseAnotherDay = onChooseAnotherDay,
+        onOpenMeasurements = onOpenMeasurements,
+        onLogWeight = { logType = MeasurementType.WEIGHT.name },
+        onOpenExercise = onOpenExercise,
+        modifier = modifier
+    )
 }
 
+/** Stateless dashboard. Every section copes with empty data (fresh install): no NaN, no crash. */
 @Composable
 fun TodayContent(
-    assessment: Assessment?,
-    today: LocalDate,
+    state: TodayUiState,
+    zone: ZoneId,
     onOpenReadiness: () -> Unit,
-    onGoToRoutine: () -> Unit,
+    onConnectHeartRate: () -> Unit,
+    onStartWorkout: () -> Unit,
+    onChooseAnotherDay: () -> Unit,
+    onOpenMeasurements: () -> Unit,
+    onLogWeight: () -> Unit,
+    onOpenExercise: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        ScreenHeader(title = "Today", overline = today.format(OverlineFormat))
+        ScreenHeader(title = "Today", overline = state.today.format(OverlineFormat))
 
-        if (assessment == null) {
+        if (state.isLoading) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
             }
-        } else {
-            val level = assessment.level
-            FlagCard(level, Modifier.clip(CardShape).clickable(onClick = onOpenReadiness)) {
-                Text("Readiness", style = MaterialTheme.typography.labelMedium)
-                SegmentedFlagBar(level, Modifier.padding(top = 10.dp))
-                Text(
-                    stateHeadline(level),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = level.flagColor(),
-                    modifier = Modifier.padding(top = 14.dp)
-                )
-                Text(
-                    stateBody(level),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextBody,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-                Text("Tap to see why", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 12.dp))
-            }
+            return@Column
         }
 
-        PrimaryButton("Go to your routine", onClick = onGoToRoutine)
+        ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
+        UpNextSection(state, onStartWorkout, onChooseAnotherDay)
+        state.errorMessage?.let { Text(it, color = AutoFitColors.Fatigued, style = MaterialTheme.typography.bodySmall) }
+        state.week?.let { WeekSection(it, state.streakWeeks) }
+        InsightsSection(state.insights)
+        WeeklyBarsSection(state)
+        BodySection(state, onOpenMeasurements, onLogWeight)
+        RecentPrsSection(state.recentPrs, state.nowMillis, zone, onOpenExercise)
     }
 }
 
-@Preview(showBackground = true, heightDp = 600)
 @Composable
-private fun TodayPreview() {
+private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect: () -> Unit) {
+    val a = state.assessment
+    if (a == null) {
+        AppCard { Text("Checking readiness...", style = MaterialTheme.typography.bodyMedium) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlagCard(a.level) {
+            Text(stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor())
+            Text(
+                prescriptionHeadline(a.level, a.consecutiveReds),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(readinessSignalsCaption(a), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextAction("Details", onClick = onOpen)
+                if (state.healthConnect == HealthConnectAvailability.PermissionsNotGranted) {
+                    TextAction("Connect heart rate", onClick = onConnect)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnother: () -> Unit) {
+    InkCard {
+        Text("Up next", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.TextDisabled)
+        val next = state.upNext
+        if (next == null) {
+            Text("No routine yet", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk, modifier = Modifier.padding(top = 4.dp))
+            TextAction("Build one", color = AutoFitColors.OnInk, onClick = onChooseAnother)
+            return@InkCard
+        }
+        Text(next.day.dayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            next.exerciseSummary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkSecondaryText,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Text(
+            exerciseAndSetCount(next.exerciseCount, next.setCount),
+            style = MaterialTheme.typography.labelSmall,
+            color = AutoFitColors.TextDisabled,
+            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+        )
+        Button(
+            onClick = onStart,
+            shape = RoundedCornerShape(25.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AutoFitColors.OnInk, contentColor = AutoFitColors.Ink),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) { Text("Start workout", style = MaterialTheme.typography.labelLarge) }
+        TextAction("Choose another day", color = AutoFitColors.OnInk, onClick = onChooseAnother)
+    }
+}
+
+@Composable
+private fun WeekSection(week: WeekProgress, streakWeeks: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("This week", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("${week.count} of ${week.goal}", style = MaterialTheme.typography.labelMedium)
+        }
+        val letters = listOf("M", "T", "W", "T", "F", "S", "S")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            week.days.forEachIndexed { i, day -> DayCircle(letters[i], day) }
+        }
+        Text(weekCaption(streakWeeks, week.goal), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun DayCircle(letter: String, day: DayFlag) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val base = Modifier.size(32.dp).clip(CircleShape)
+        val styled = when {
+            day.done -> base.background(AutoFitColors.Ink)
+            day.isToday -> base.border(BorderStroke(1.4.dp, AutoFitColors.Ink), CircleShape)
+            else -> base.background(AutoFitColors.Fill)
+        }
+        Box(styled, contentAlignment = Alignment.Center) {
+            if (day.done) Icon(Icons.Filled.Check, contentDescription = "Workout done", tint = AutoFitColors.OnInk, modifier = Modifier.size(16.dp))
+        }
+        Text(letter, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun InsightsSection(insights: List<Insight>) {
+    if (insights.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        insights.forEach { insight ->
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(8.dp).clip(CircleShape)
+                            .background(if (insight is Insight.DeloadDue) AutoFitColors.Fatigued else AutoFitColors.Ink)
+                    )
+                    Text(insightText(insight), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyBarsSection(state: TodayUiState) {
+    if (state.weeklyBars.isEmpty()) return
+    AppCard {
+        Text("Workouts per week", style = MaterialTheme.typography.titleMedium)
+        Text("Last ${state.weeklyBars.size} weeks", style = MaterialTheme.typography.labelSmall)
+        val counts = state.weeklyBars.map { it.count }
+        BarChart(
+            values = counts,
+            labels = state.weeklyBars.map { weekLabel(it.weekStart) },
+            goal = state.goalPerWeek,
+            contentDescription = barChartDescription(counts, state.goalPerWeek),
+            modifier = Modifier.padding(top = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun BodySection(state: TodayUiState, onAll: () -> Unit, onLogWeight: () -> Unit) {
+    AppCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Body", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextAction("All", onClick = onAll)
+        }
+        val weight = state.weight
+        if (weight.latest == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Log your weight to see your trend.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitColors.Surface)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(formatMeasurement(MeasurementType.WEIGHT, weight.latest!!), style = MaterialTheme.typography.headlineMedium)
+                    // No colour on the change: up or down is not good or bad by itself.
+                    weight.change?.let {
+                        Text(
+                            formatMeasurementChange(MeasurementType.WEIGHT, it, AutoFitConstants.MEASUREMENT_TREND_DAYS),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                Sparkline(weight.points.map { it.second }, Modifier.weight(1f).padding(horizontal = 12.dp))
+                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitColors.Surface)
+            }
+        }
+        val extra = buildList {
+            state.latestBodyFat?.let { add("Body fat ${formatMeasurement(MeasurementType.BODY_FAT, it)}") }
+            state.latestWaist?.let { add("Waist ${formatMeasurement(MeasurementType.WAIST, it)}") }
+        }
+        if (extra.isNotEmpty()) {
+            Text(extra.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun RecentPrsSection(prs: List<RecentPr>, nowMillis: Long, zone: ZoneId, onOpenExercise: (Long) -> Unit) {
+    if (prs.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Recent personal bests", style = MaterialTheme.typography.titleMedium)
+        prs.forEach { pr ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenExercise(pr.exercise.exerciseId) }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(pr.exercise.name, style = MaterialTheme.typography.titleSmall)
+                    Text(formatRelativeDay(pr.finishedAt.toEpochMilli(), nowMillis, zone), style = MaterialTheme.typography.labelMedium)
+                }
+                Text(formatSetText(pr.exercise, pr.set), style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
+            }
+        }
+    }
+}
+
+// ---- Previews ----
+
+private val PreviewToday = LocalDate.of(2026, 11, 4)
+
+private fun fullState() = TodayUiState(
+    isLoading = false, today = PreviewToday,
+    assessment = Assessment(ReadinessLevel.GREEN, 1.7f, 60, 61, 0.5f, PreviewToday.minusDays(2), "Push A", 0, false, emptyList()),
+    healthConnect = HealthConnectAvailability.PermissionsNotGranted,
+    hasRoutine = true,
+    upNext = UpNext(
+        RoutineDay("Pull A", listOf(RoutineExercise("Barbell Row", 4, 6, 10, 2f))),
+        "Barbell Row, Lat Pulldown, Face Pull", 5, 16
+    ),
+    week = WeekProgress(
+        (0L..6L).map { DayFlag(PreviewToday.minusDays(2).plusDays(it), done = it == 0L || it == 1L, isToday = it == 2L) }, 2, 4
+    ),
+    streakWeeks = 3,
+    insights = listOf(Insight.WeeklyGoal(4, 4), Insight.BestImprover("Squat", 12.0)),
+    weeklyBars = (0..7).map { WeekCount(PreviewToday.minusWeeks((7 - it).toLong()), listOf(2, 3, 4, 3, 0, 4, 3, 2)[it]) },
+    goalPerWeek = 4,
+    weight = MeasurementTrend(78.4, -1.2, emptyList()),
+    latestBodyFat = 18.5,
+    recentPrs = listOf(
+        RecentPr(1, CompletedExercise(1, "Barbell Bench Press", false, emptyList()), LoggedSet(1, 105f, 8, 2f), java.time.Instant.parse("2026-11-02T10:00:00Z"))
+    ),
+    nowMillis = java.time.Instant.parse("2026-11-04T12:00:00Z").toEpochMilli()
+)
+
+@Preview(showBackground = true, heightDp = 2000)
+@Composable
+private fun TodayFullPreview() {
+    AutoFitTheme { TodayContent(fullState(), ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}) }
+}
+
+@Preview(showBackground = true, heightDp = 1100)
+@Composable
+private fun TodayFreshInstallPreview() {
     AutoFitTheme {
         TodayContent(
-            Assessment(ReadinessLevel.GREEN, 1.7f, 60, 61, 0.5f, null, null, 0, false, emptyList()),
-            LocalDate.of(2026, 11, 4), {}, {}
+            TodayUiState(
+                isLoading = false, today = PreviewToday,
+                assessment = Assessment(ReadinessLevel.YELLOW, null, null, null, null, null, null, 0, false, listOf("Not enough data yet")),
+                week = WeekProgress((0L..6L).map { DayFlag(PreviewToday.minusDays(2).plusDays(it), false, it == 2L) }, 0, 3),
+                weeklyBars = (0..7).map { WeekCount(PreviewToday.minusWeeks((7 - it).toLong()), 0) }
+            ),
+            ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}
         )
     }
 }

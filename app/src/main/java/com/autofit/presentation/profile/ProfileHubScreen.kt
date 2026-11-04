@@ -91,6 +91,7 @@ fun ProfileHubScreen(
     viewModel: ProfileHubViewModel,
     onEditProfile: () -> Unit,
     onOpenHealthConnect: () -> Unit,
+    onOpenMeasurements: () -> Unit,
     onOpenHowAi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -99,7 +100,7 @@ fun ProfileHubScreen(
         viewModel.refreshHealthConnect()
         onPauseOrDispose { }
     }
-    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenHowAi, modifier)
+    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier)
 }
 
 @Composable
@@ -108,6 +109,7 @@ fun ProfileHubContent(
     versionName: String,
     onEditProfile: () -> Unit,
     onOpenHealthConnect: () -> Unit,
+    onOpenMeasurements: () -> Unit,
     onOpenHowAi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -136,7 +138,8 @@ fun ProfileHubContent(
         Column {
             HubRow("Health Connect", state.healthConnectStatus, onOpenHealthConnect)
             SectionDivider()
-            // "Body measurements" is added by a later spec and stays hidden until then.
+            HubRow("Body measurements", null, onOpenMeasurements)
+            SectionDivider()
             HubRow("How AutoFit uses AI", null, onOpenHowAi)
         }
 
@@ -196,7 +199,7 @@ private fun ProfileHubPreview() {
                 UserProfile(ExperienceLevel.INTERMEDIATE, TrainingGoal.STRENGTH, 4, TrainingLocation.HOME, setOf(Equipment.DUMBBELLS, Equipment.BENCH)),
                 "Connected"
             ),
-            "1.0", {}, {}, {}
+            "1.0", {}, {}, {}, {}
         )
     }
 }

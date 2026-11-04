@@ -1,0 +1,64 @@
+package com.autofit.presentation.today
+
+import com.autofit.domain.dashboard.Insight
+import com.autofit.domain.measurements.MeasurementType
+import com.autofit.domain.readiness.Assessment
+import com.autofit.presentation.common.format.formatSignedDelta
+import com.autofit.presentation.common.format.formatSignedPercent
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+// Pure wording for the Today dashboard (fixed Locale, JVM-tested).
+
+/** "78.4 kg", "18.5 %", "82.0 cm". One decimal place, as entered. */
+fun formatMeasurement(type: MeasurementType, value: Double): String =
+    String.format(Locale.US, "%.1f", value) + (if (type == MeasurementType.BODY_FAT) "%" else " ${type.unit}")
+
+/** "−1.2 kg in 30 days" (real minus sign). A zero change reads "No change in 30 days". */
+fun formatMeasurementChange(type: MeasurementType, change: Double, days: Int): String {
+    val rounded = Math.round(change * 10) / 10.0
+    if (rounded == 0.0) return "No change in $days days"
+    val sign = if (rounded > 0) "+" else "−"
+    return sign + formatMeasurement(type, abs(rounded)) + " in $days days"
+}
+
+/**
+ * Which signals produced the flag, e.g. "Resting HR +1.7%, last session RIR +0.5" or
+ * "Last session RIR -1.0, heart rate not connected" or "Not enough data yet, loads held".
+ */
+fun readinessSignalsCaption(a: Assessment): String {
+    val rhr = a.rhrDeviationPct?.let { "Resting HR ${formatSignedPercent(it.toDouble())}" }
+    val rir = a.rirDelta?.let { "last session RIR ${formatSignedDelta(it.toDouble())}" }
+    return when {
+        rhr != null && rir != null -> "$rhr, $rir"
+        rhr != null -> "$rhr, no recent session"
+        rir != null -> "${rir.replaceFirstChar { it.uppercase() }}, heart rate not connected"
+        else -> "Not enough data yet, loads held"
+    }
+}
+
+/** Template sentences filled with local numbers (never generated text). */
+fun insightText(insight: Insight): String = when (insight) {
+    Insight.DeloadDue -> "Two red flags in a row: your next session is a deload."
+    is Insight.WeeklyGoal -> "Weekly goal reached: ${insight.count} of ${insight.goal} workouts."
+    is Insight.BestImprover -> "${insight.exerciseName} is up ${insight.percent.roundToInt()}% in 4 weeks."
+    is Insight.Streak -> "${insight.weeks} weeks in a row on target."
+    is Insight.Gap -> "It's been ${insight.days} days. A lighter session still counts."
+}
+
+/** "3 weeks in a row on target" or "Goal: 3 workouts a week". */
+fun weekCaption(streakWeeks: Int, goal: Int): String =
+    if (streakWeeks >= 2) "$streakWeeks weeks in a row on target"
+    else "Goal: $goal workout${if (goal == 1) "" else "s"} a week"
+
+fun exerciseAndSetCount(exercises: Int, sets: Int): String =
+    "$exercises ${if (exercises == 1) "exercise" else "exercises"}, $sets ${if (sets == 1) "set" else "sets"}"
+
+/** Label for one weekly bar: the week start as d/M. */
+fun weekLabel(day: java.time.LocalDate): String = "${day.dayOfMonth}/${day.monthValue}"
+
+/** Spoken summary of the bar chart. */
+fun barChartDescription(counts: List<Int>, goal: Int): String =
+    "Workouts per week over the last ${counts.size} weeks: ${counts.joinToString(", ")}. Goal $goal a week."
+

@@ -92,6 +92,10 @@ class AutoFitApplication : Application() {
         com.autofit.data.repository.HistoryRepositoryImpl(database.workoutLogDao(), database.masterExerciseDao())
     }
 
+    val measurementRepository: com.autofit.domain.measurements.MeasurementRepository by lazy {
+        com.autofit.data.repository.MeasurementRepositoryImpl(database.bodyMeasurementDao())
+    }
+
     val masterExerciseRepository: MasterExerciseRepository by lazy {
         MasterExerciseRepositoryImpl(
             masterExerciseDao = database.masterExerciseDao()

@@ -72,6 +72,33 @@ object AutoFitConstants {
     /** Weeks start on Monday (week helpers, charts). */
     val WEEK_START: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY
 
+    // ---- Body measurements and the Today dashboard ----
+    const val WEIGHT_MIN_KG = 20.0
+    const val WEIGHT_MAX_KG = 300.0
+    const val BODY_FAT_MIN_PERCENT = 2.0
+    const val BODY_FAT_MAX_PERCENT = 70.0
+    const val WAIST_MIN_CM = 30.0
+    const val WAIST_MAX_CM = 250.0
+
+    /** Window for the measurement change and sparkline. */
+    const val MEASUREMENT_TREND_DAYS = 30
+
+    /** "Workouts per week" chart length. */
+    const val DASHBOARD_WEEKS = 8
+
+    /** Best-improver insight looks at this many days. */
+    const val INSIGHT_IMPROVER_DAYS = 28
+
+    /** "It has been N days" insight threshold. */
+    const val INSIGHT_GAP_DAYS = 7
+
+    /** Streak insight needs at least this many weeks. */
+    const val INSIGHT_MIN_STREAK_WEEKS = 2
+
+    /** Recent personal bests window and list length. */
+    const val RECENT_PR_DAYS = 14
+    const val RECENT_PR_LIMIT = 3
+
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f

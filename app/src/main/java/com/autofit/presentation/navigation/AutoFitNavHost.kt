@@ -31,6 +31,11 @@ import com.autofit.presentation.history.HistoryScreen
 import com.autofit.presentation.history.HistoryViewModel
 import com.autofit.presentation.history.WorkoutDetailScreen
 import com.autofit.presentation.history.WorkoutDetailViewModel
+import com.autofit.domain.measurements.MeasurementType
+import com.autofit.presentation.measurements.MeasurementDetailScreen
+import com.autofit.presentation.measurements.MeasurementDetailViewModel
+import com.autofit.presentation.measurements.MeasurementsScreen
+import com.autofit.presentation.measurements.MeasurementsViewModel
 import com.autofit.presentation.profile.HowAiScreen
 import com.autofit.presentation.profile.ProfileHubScreen
 import com.autofit.presentation.profile.ProfileHubViewModel
@@ -60,6 +65,11 @@ private object AutoFitRoutes {
     const val HISTORY = "history"
     const val PROFILE_HUB = "profile_hub"
     const val HOW_AI = "how_ai"
+    const val MEASUREMENTS = "measurements"
+    const val MEASUREMENT_DETAIL = "measurement_detail"
+    const val ARG_MEASUREMENT_TYPE = "measurementType"
+    const val MEASUREMENT_DETAIL_PATTERN = "$MEASUREMENT_DETAIL/{$ARG_MEASUREMENT_TYPE}"
+    fun measurementDetail(type: String) = "$MEASUREMENT_DETAIL/$type"
 
     const val WORKOUT_DETAIL = "workout_detail"
     const val ARG_DETAIL_ID = "detailWorkoutId"
@@ -165,11 +175,29 @@ fun AutoFitNavHost(
         modifier = Modifier.weight(1f)
     ) {
         composable(AutoFitRoutes.TODAY) {
-            val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory(application.assessReadiness))
+            val viewModel: TodayViewModel = viewModel(
+                factory = TodayViewModel.Factory(
+                    assessReadiness = application.assessReadiness,
+                    rhrDataSource = application.rhrDataSource,
+                    historyRepository = application.historyRepository,
+                    routineRepository = application.routineRepository,
+                    profileRepository = application.profileRepository,
+                    measurementRepository = application.measurementRepository,
+                    masterExerciseRepository = application.masterExerciseRepository
+                )
+            )
+            val experience = (profileState as? ProfileLoadState.Loaded)?.profile?.experienceLevel
             TodayScreen(
                 viewModel = viewModel,
                 onOpenReadiness = { navController.navigate(AutoFitRoutes.READINESS) },
-                onGoToRoutine = { navigateToTab(MainTab.ROUTINE) }
+                onStartWorkout = { dayName, exercises ->
+                    // Same hand-over as the Routine screen: stage the payload, then open the workout.
+                    pendingWorkout = PendingWorkout(dayName, exercises, experience ?: ExperienceLevel.BEGINNER)
+                    navController.navigate(AutoFitRoutes.WORKOUT)
+                },
+                onChooseAnotherDay = { navigateToTab(MainTab.ROUTINE) },
+                onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
+                onOpenExercise = { navController.navigate(AutoFitRoutes.exerciseProgress(it)) }
             )
         }
 
@@ -181,6 +209,7 @@ fun AutoFitNavHost(
                 viewModel = viewModel,
                 onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
                 onOpenHealthConnect = { navController.navigate(AutoFitRoutes.READINESS) },
+                onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
                 onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) }
             )
         }
@@ -222,6 +251,30 @@ fun AutoFitNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) }
             )
+        }
+
+        composable(AutoFitRoutes.MEASUREMENTS) {
+            val viewModel: MeasurementsViewModel = viewModel(
+                factory = MeasurementsViewModel.Factory(application.measurementRepository)
+            )
+            MeasurementsScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onOpenDetail = { navController.navigate(AutoFitRoutes.measurementDetail(it.name)) }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.MEASUREMENT_DETAIL_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_MEASUREMENT_TYPE) { type = NavType.StringType })
+        ) { entry ->
+            val type = MeasurementType.entries.firstOrNull {
+                it.name == entry.arguments?.getString(AutoFitRoutes.ARG_MEASUREMENT_TYPE)
+            } ?: MeasurementType.WEIGHT
+            val viewModel: MeasurementDetailViewModel = viewModel(
+                factory = MeasurementDetailViewModel.Factory(type, application.measurementRepository)
+            )
+            MeasurementDetailScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 
         composable(AutoFitRoutes.HOW_AI) {

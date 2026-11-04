@@ -1,0 +1,244 @@
+package com.autofit.presentation.today
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.dashboard.Insight
+import com.autofit.domain.dashboard.RecentPr
+import com.autofit.domain.dashboard.WeekProgress
+import com.autofit.domain.dashboard.bestImprover
+import com.autofit.domain.dashboard.buildInsights
+import com.autofit.domain.dashboard.goalStreakWeeks
+import com.autofit.domain.dashboard.nextRoutineDay
+import com.autofit.domain.dashboard.recentPersonalBests
+import com.autofit.domain.dashboard.weekProgress
+import com.autofit.domain.history.HistoryRepository
+import com.autofit.domain.history.WeekCount
+import com.autofit.domain.history.detectPersonalRecords
+import com.autofit.domain.history.workoutsPerWeek
+import com.autofit.domain.measurements.Measurement
+import com.autofit.domain.measurements.MeasurementRepository
+import com.autofit.domain.measurements.MeasurementTrend
+import com.autofit.domain.measurements.MeasurementType
+import com.autofit.domain.measurements.measurementTrend
+import com.autofit.domain.model.GeneratedRoutine
+import com.autofit.domain.model.HealthConnectAvailability
+import com.autofit.domain.model.RoutineDay
+import com.autofit.domain.model.UserProfile
+import com.autofit.domain.readiness.AssessReadinessUseCase
+import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.repository.MasterExerciseRepository
+import com.autofit.domain.repository.ProfileRepository
+import com.autofit.domain.repository.RhrDataSource
+import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.routine.summarizeExercises
+import com.autofit.presentation.routine.resolvePlannedExercises
+import com.autofit.presentation.workout.PlannedExercise
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/** The day suggested as "Up next", with the summary lines the card shows. */
+data class UpNext(
+    val day: RoutineDay,
+    val exerciseSummary: String,
+    val exerciseCount: Int,
+    val setCount: Int
+)
+
+data class StartPayload(val dayName: String, val exercises: List<PlannedExercise>)
+
+data class TodayUiState(
+    val isLoading: Boolean = true,
+    val today: LocalDate = LocalDate.now(),
+    val assessment: Assessment? = null,
+    val healthConnect: HealthConnectAvailability = HealthConnectAvailability.PermissionsNotGranted,
+    val hasRoutine: Boolean = false,
+    val upNext: UpNext? = null,
+    val week: WeekProgress? = null,
+    val streakWeeks: Int = 0,
+    val insights: List<Insight> = emptyList(),
+    val weeklyBars: List<WeekCount> = emptyList(),
+    val goalPerWeek: Int = 3,
+    val weight: MeasurementTrend = MeasurementTrend(null, null, emptyList()),
+    val latestBodyFat: Double? = null,
+    val latestWaist: Double? = null,
+    val recentPrs: List<RecentPr> = emptyList(),
+    val nowMillis: Long = System.currentTimeMillis(),
+    /** One-shot: set when "Start workout" resolved its exercises; the screen navigates and clears it. */
+    val startPayload: StartPayload? = null,
+    val errorMessage: String? = null
+)
+
+/**
+ * Today dashboard. Everything is computed LOCALLY from Room and the pure domain helpers; nothing here calls
+ * or feeds the AI, and insights are template sentences, not generated text.
+ */
+class TodayViewModel(
+    private val assessReadiness: AssessReadinessUseCase,
+    private val rhrDataSource: RhrDataSource,
+    private val historyRepository: HistoryRepository,
+    private val routineRepository: RoutineRepository,
+    private val profileRepository: ProfileRepository,
+    private val measurementRepository: MeasurementRepository,
+    private val masterExerciseRepository: MasterExerciseRepository
+) : ViewModel() {
+
+    private val zone: ZoneId = ZoneId.systemDefault()
+    private val _state = MutableStateFlow(TodayUiState())
+    val state: StateFlow<TodayUiState> = _state.asStateFlow()
+
+    private var routine: GeneratedRoutine? = null
+    private var upNextDay: RoutineDay? = null
+
+    init {
+        viewModelScope.launch {
+            combine(
+                historyRepository.observeCompletedWorkouts(),
+                routineRepository.observeActiveRoutine(),
+                profileRepository.observeProfile(),
+                measurementRepository.observe(MeasurementType.WEIGHT),
+                measurementRepository.observeLatestAll()
+            ) { workouts, savedRoutine, profile, weights, latest ->
+                routine = savedRoutine
+                build(workouts, savedRoutine, profile, weights, latest)
+            }.collect { computed ->
+                // Keep the async parts (assessment, HC status, one-shots) that the flows do not own.
+                _state.update { old ->
+                    computed.copy(
+                        assessment = old.assessment,
+                        healthConnect = old.healthConnect,
+                        startPayload = old.startPayload,
+                        errorMessage = old.errorMessage,
+                        insights = insightsFor(old.assessment)
+                    )
+                }
+            }
+        }
+        refresh()
+    }
+
+    /** Re-assesses readiness (free; saves nothing) and re-reads Health Connect status. */
+    fun refresh() {
+        viewModelScope.launch {
+            val availability = rhrDataSource.getAvailability()
+            val assessment = assessReadiness()
+            _state.update { old ->
+                old.copy(
+                    assessment = assessment,
+                    healthConnect = availability,
+                    insights = insightsFor(assessment)
+                )
+            }
+        }
+    }
+
+    /** Everything buildInsights needs except today's assessment (which arrives separately). */
+    private class InsightBase(
+        val weekCount: Int,
+        val goal: Int,
+        val improver: com.autofit.domain.dashboard.Improver?,
+        val streakWeeks: Int,
+        val daysSinceLastWorkout: Int?
+    )
+
+    private var insightBase: InsightBase? = null
+
+    /** Deload due = saved Red session + today's Red (the assessment already combines them). */
+    private fun insightsFor(assessment: Assessment?): List<Insight> {
+        val b = insightBase ?: return emptyList()
+        return buildInsights(
+            deloadDue = assessment?.isDeload == true,
+            weekCount = b.weekCount,
+            goalPerWeek = b.goal,
+            improver = b.improver,
+            streakWeeks = b.streakWeeks,
+            daysSinceLastWorkout = b.daysSinceLastWorkout
+        )
+    }
+
+    private fun build(
+        workouts: List<com.autofit.domain.history.CompletedWorkout>,
+        savedRoutine: GeneratedRoutine?,
+        profile: UserProfile?,
+        weights: List<Measurement>,
+        latest: Map<MeasurementType, Measurement>
+    ): TodayUiState {
+        val now = Instant.now()
+        val today = LocalDate.now(zone)
+        val goal = profile?.daysPerWeek ?: 3
+        // Same date source as the History calendar (start of the workout), so circles and calendar agree.
+        val dates = workouts.map { it.startedAt.atZone(zone).toLocalDate() }
+
+        val next = nextRoutineDay(savedRoutine?.days.orEmpty(), workouts.firstOrNull()?.dayName)
+        upNextDay = next
+        val week = weekProgress(dates, today, goal)
+        val streak = goalStreakWeeks(dates, today, goal)
+        val prs = detectPersonalRecords(workouts.sortedBy { it.finishedAt })
+        val daysSince = dates.maxOrNull()?.let { ChronoUnit.DAYS.between(it, today).toInt() }
+        insightBase = InsightBase(week.count, goal, bestImprover(workouts, now), streak, daysSince)
+
+        return TodayUiState(
+            isLoading = false,
+            today = today,
+            hasRoutine = savedRoutine != null && savedRoutine.days.isNotEmpty(),
+            upNext = next?.let {
+                UpNext(it, summarizeExercises(it.exercises.map { e -> e.exerciseName }), it.exercises.size, it.exercises.sumOf { e -> e.sets })
+            },
+            week = week,
+            streakWeeks = streak,
+            weeklyBars = workoutsPerWeek(dates, today, AutoFitConstants.DASHBOARD_WEEKS),
+            goalPerWeek = goal,
+            weight = measurementTrend(weights, now),
+            latestBodyFat = latest[MeasurementType.BODY_FAT]?.value,
+            latestWaist = latest[MeasurementType.WAIST]?.value,
+            recentPrs = recentPersonalBests(workouts, prs, now),
+            nowMillis = now.toEpochMilli()
+        )
+    }
+
+    /** Same start path as the Routine preview sheet: resolve the day's exercises, then navigate. */
+    fun startWorkout() {
+        val day = upNextDay ?: return
+        viewModelScope.launch {
+            val planned = resolvePlannedExercises(day, masterExerciseRepository)
+            if (planned == null) {
+                _state.update { it.copy(errorMessage = "Some exercises in this routine couldn't be resolved. Try regenerating it.") }
+            } else {
+                _state.update { it.copy(startPayload = StartPayload(day.dayName, planned), errorMessage = null) }
+            }
+        }
+    }
+
+    fun onStartHandled() {
+        _state.update { it.copy(startPayload = null) }
+    }
+
+    fun logMeasurement(type: MeasurementType, value: Double) {
+        viewModelScope.launch { measurementRepository.add(type, value, Instant.now()) }
+    }
+
+    class Factory(
+        private val assessReadiness: AssessReadinessUseCase,
+        private val rhrDataSource: RhrDataSource,
+        private val historyRepository: HistoryRepository,
+        private val routineRepository: RoutineRepository,
+        private val profileRepository: ProfileRepository,
+        private val measurementRepository: MeasurementRepository,
+        private val masterExerciseRepository: MasterExerciseRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(
+            assessReadiness, rhrDataSource, historyRepository, routineRepository,
+            profileRepository, measurementRepository, masterExerciseRepository
+        ) as T
+    }
+}

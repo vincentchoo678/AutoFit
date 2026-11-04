@@ -137,19 +137,8 @@ class RoutineViewModel(
                 return@launch
             }
 
-            val planned = day.exercises.mapNotNull { routineExercise ->
-                val masterExercise = masterExerciseRepository.findByName(routineExercise.exerciseName)
-                    ?: return@mapNotNull null
-                PlannedExercise(
-                    exercise = masterExercise,
-                    targetSets = routineExercise.sets,
-                    repRangeLow = routineExercise.repRangeLow,
-                    repRangeHigh = routineExercise.repRangeHigh,
-                    targetRir = routineExercise.targetRir
-                )
-            }
-
-            if (planned.size != day.exercises.size) {
+            val planned = resolvePlannedExercises(day, masterExerciseRepository)
+            if (planned == null) {
                 _uiState.update {
                     it.copy(errorMessage = "Some exercises in this routine couldn't be resolved — try regenerating.")
                 }

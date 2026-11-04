@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.autofit.data.local.converter.AutoFitTypeConverters
+import com.autofit.data.local.dao.BodyMeasurementDao
 import com.autofit.data.local.dao.ExercisePerformanceDao
 import com.autofit.data.local.dao.ExerciseSwapCacheDao
 import com.autofit.data.local.dao.MasterExerciseDao
@@ -15,6 +16,7 @@ import com.autofit.data.local.dao.ReadinessHistoryDao
 import com.autofit.data.local.dao.SavedRoutineDao
 import com.autofit.data.local.dao.UserProfileDao
 import com.autofit.data.local.dao.WorkoutLogDao
+import com.autofit.data.local.entity.BodyMeasurementEntity
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.ExerciseSwapCacheEntity
 import com.autofit.data.local.entity.MasterExerciseEntity
@@ -40,9 +42,10 @@ import kotlinx.coroutines.launch
         MasterExerciseEntity::class,
         ExerciseSwapCacheEntity::class,
         SavedRoutineEntity::class,
-        UserProfileEntity::class
+        UserProfileEntity::class,
+        BodyMeasurementEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -55,6 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun exerciseSwapCacheDao(): ExerciseSwapCacheDao
     abstract fun savedRoutineDao(): SavedRoutineDao
     abstract fun userProfileDao(): UserProfileDao
+    abstract fun bodyMeasurementDao(): BodyMeasurementDao
 
     companion object {
         private const val DATABASE_NAME = "autofit.db"
@@ -105,6 +109,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // New table only: nothing existing is touched, nothing is dropped.
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `body_measurements` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`value` REAL NOT NULL, " +
+                        "`measuredAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_measurements_type_measuredAt` " +
+                        "ON `body_measurements` (`type`, `measuredAt`)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -126,7 +147,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }
