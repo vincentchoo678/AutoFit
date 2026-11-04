@@ -55,6 +55,7 @@ object AutoFitConstants {
     const val REST_STEP_SECONDS = 15
     const val REST_MIN_SECONDS = 15
     const val REST_MAX_SECONDS = 600
+    const val REST_NONE_SECONDS = 0 // "no rest after this set"
 
     // ---- Routine builder limits and defaults ----
     const val BUILDER_MAX_DAYS = 7

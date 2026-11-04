@@ -14,11 +14,32 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import com.autofit.presentation.common.HoldReorderState
+import com.autofit.presentation.common.HoldToReorderHost
+import com.autofit.presentation.common.reorderHeader
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,12 +81,23 @@ fun RoutineEditorScreen(
     var showDeleteDayDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(state.saved) { if (state.saved) onClose() }
 
     // Back (arrow and system gesture) confirms only when there is something to lose.
     val requestClose = { if (state.isDirty) showDiscardDialog = true else onClose() }
     BackHandler(enabled = !showPicker) { requestClose() }
+
+    LaunchedEffect(state.lastRemoved?.token) {
+        val removed = state.lastRemoved ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "Removed ${removed.exercise.exerciseName}",
+            actionLabel = "Undo",
+            withDismissAction = true
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove()
+    }
 
     if (state.isLoading) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -148,8 +180,16 @@ fun RoutineEditorScreen(
             windowInsets = WindowInsets(0, 0, 0, 0)
         )
 
+        HoldToReorderHost(
+            items = day?.exercises ?: emptyList(),
+            enabled = day != null,
+            title = { it.exerciseName },
+            detail = { "${it.sets} sets" },
+            onMove = viewModel::moveExerciseTo,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) { reorderState ->
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -211,20 +251,20 @@ fun RoutineEditorScreen(
                     }
                 }
 
-                itemsIndexed(day.exercises) { index, exercise ->
-                    EditorExerciseCard(
-                        exercise = exercise,
-                        muscleGroup = state.allExercises.firstOrNull { it.name.equals(exercise.exerciseName, true) }
-                            ?.primaryMuscleGroup,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < day.exercises.lastIndex,
-                        onSets = { viewModel.setSets(index, it) },
-                        onRepLow = { viewModel.setRepLow(index, it) },
-                        onRepHigh = { viewModel.setRepHigh(index, it) },
-                        onRir = { viewModel.setTargetRir(index, it) },
-                        onMove = { viewModel.moveExercise(index, it) },
-                        onRemove = { viewModel.removeExercise(index) }
-                    )
+                run {
+                    itemsIndexed(day.exercises, key = { _, e -> e.exerciseName }) { index, exercise ->
+                        EditorExerciseCard(
+                            exercise = exercise,
+                            muscleGroup = state.allExercises.firstOrNull { it.name.equals(exercise.exerciseName, true) }
+                                ?.primaryMuscleGroup,
+                            onSets = { viewModel.setSets(index, it) },
+                            onRepLow = { viewModel.setRepLow(index, it) },
+                            onRepHigh = { viewModel.setRepHigh(index, it) },
+                            onRir = { viewModel.setTargetRir(index, it) },
+                            headerModifier = Modifier.reorderHeader(reorderState, index),
+                            onRemove = { viewModel.removeExercise(index) }
+                        )
+                    }
                 }
 
                 item {
@@ -241,41 +281,73 @@ fun RoutineEditorScreen(
                 }
             }
         }
+        }
+        SnackbarHost(snackbarHostState)
     }
 }
 
+/** Swipe left deletes (with Undo). Long-press the header to pick the card up and reorder. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorExerciseCard(
     exercise: RoutineExercise,
     muscleGroup: String?,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
     onSets: (Int) -> Unit,
     onRepLow: (Int) -> Unit,
     onRepHigh: (Int) -> Unit,
     onRir: (Float) -> Unit,
-    onMove: (Int) -> Unit,
+    headerModifier: Modifier,
     onRemove: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    if (muscleGroup != null) Text(muscleGroup, style = MaterialTheme.typography.bodySmall)
-                }
-                IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
-                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
-                }
-                IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
-                    Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down")
-                }
-                IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = "Remove") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val currentOnRemove by rememberUpdatedState(onRemove)
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { target ->
+            if (target == SwipeToDismissBoxValue.EndToStart) {
+                currentOnRemove()
+                true
+            } else {
+                false
             }
-            Stepper("Sets", exercise.sets.toString(), { onSets(exercise.sets - 1) }, { onSets(exercise.sets + 1) })
-            Stepper("Reps from", exercise.repRangeLow.toString(), { onRepLow(exercise.repRangeLow - 1) }, { onRepLow(exercise.repRangeLow + 1) })
-            Stepper("Reps to", exercise.repRangeHigh.toString(), { onRepHigh(exercise.repRangeHigh - 1) }, { onRepHigh(exercise.repRangeHigh + 1) })
-            Stepper("Target RIR", "%.1f".format(exercise.targetRir), { onRir(exercise.targetRir - 0.5f) }, { onRir(exercise.targetRir + 0.5f) })
+        }
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error, RoundedCornerShape(12.dp)).padding(end = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onError)
+            }
+        }
+    ) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    // Long-press here picks the card up (see HoldToReorderHost); the swipe is on the whole card.
+                    modifier = headerModifier
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        if (muscleGroup != null) Text(muscleGroup, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Exercise options")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Remove") }, onClick = { menuOpen = false; onRemove() })
+                        }
+                    }
+                }
+                Stepper("Sets", exercise.sets.toString(), { onSets(exercise.sets - 1) }, { onSets(exercise.sets + 1) })
+                Stepper("Reps from", exercise.repRangeLow.toString(), { onRepLow(exercise.repRangeLow - 1) }, { onRepLow(exercise.repRangeLow + 1) })
+                Stepper("Reps to", exercise.repRangeHigh.toString(), { onRepHigh(exercise.repRangeHigh - 1) }, { onRepHigh(exercise.repRangeHigh + 1) })
+                Stepper("Target RIR", "%.1f".format(exercise.targetRir), { onRir(exercise.targetRir - 0.5f) }, { onRir(exercise.targetRir + 0.5f) })
+            }
         }
     }
 }

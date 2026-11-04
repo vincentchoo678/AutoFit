@@ -81,6 +81,15 @@ class WorkoutRepositoryImpl(
         exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
     }
 
+    override suspend fun deleteSetAndRenumber(workoutId: Long, exerciseId: Long, setNumber: Int) {
+        exercisePerformanceDao.deleteSetAndRenumber(workoutId, exerciseId, setNumber)
+    }
+
+    // Performances cascade (FK workoutLogId ON DELETE CASCADE), so one delete removes the whole session.
+    override suspend fun discardWorkout(workoutId: Long) {
+        workoutLogDao.deleteById(workoutId)
+    }
+
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> =
         exercisePerformanceDao.getPreviousSessionSets(exerciseId, excludeWorkoutId).map {
             PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved)

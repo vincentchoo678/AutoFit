@@ -5,13 +5,17 @@ import com.autofit.domain.workout.SetField
 
 /** One editable row of the set table. Text fields stay strings so partial typing never gets rewritten. */
 data class SetRowUiState(
+    /** Stable identity (list/swipe key): setNumber changes when an earlier set is deleted. */
+    val rowId: Long = 0L,
     val setNumber: Int,
     val kgText: String,
     val repsText: String,
     val rirText: String,
     val isDone: Boolean = false,
     val previous: PreviousSet? = null,
-    val errorField: SetField? = null
+    val errorField: SetField? = null,
+    /** Rest after THIS set; 0 = no rest. */
+    val restSeconds: Int = 0
 )
 
 /** 40.0 -> "40", 42.5 -> "42.5". */

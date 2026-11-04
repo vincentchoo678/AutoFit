@@ -5,6 +5,7 @@ import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.RoutineExercise
+import com.autofit.domain.workout.moveItem
 import kotlin.math.round
 
 // Pure, immutable routine editing for the manual builder. Every function returns a NEW value;
@@ -73,6 +74,19 @@ fun GeneratedRoutine.moveExercise(dayIndex: Int, exerciseIndex: Int, delta: Int)
             list.add(target, moved)
             day.copy(exercises = list)
         }
+    }
+
+/** Drag-reorder: moves one exercise to [toIndex] (moveItem semantics, out-of-range = no-op). */
+fun GeneratedRoutine.moveExerciseTo(dayIndex: Int, fromIndex: Int, toIndex: Int): GeneratedRoutine =
+    updateDay(dayIndex) { day -> day.copy(exercises = moveItem(day.exercises, fromIndex, toIndex)) }
+
+/** Undo for a swipe-delete: re-inserts at [index] (clamped). No-op if the day is full or the name is already there. */
+fun GeneratedRoutine.insertExerciseAt(dayIndex: Int, index: Int, exercise: RoutineExercise): GeneratedRoutine =
+    updateDay(dayIndex) { day ->
+        if (day.exercises.size >= AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY ||
+            day.exercises.any { it.exerciseName.equals(exercise.exerciseName, ignoreCase = true) }
+        ) day
+        else day.copy(exercises = day.exercises.toMutableList().also { it.add(index.coerceIn(0, it.size), exercise) })
     }
 
 fun GeneratedRoutine.updateExercise(dayIndex: Int, exerciseIndex: Int, updated: RoutineExercise): GeneratedRoutine =

@@ -70,4 +70,10 @@ interface WorkoutRepository {
 
     /** Latest completion time (millis) of a COMPLETED workout per routine day name. Re-emits after a workout finishes. */
     fun observeLastDoneByDay(): Flow<Map<String, Long>>
+
+    /** Deletes a logged set (if it was ever saved) and renumbers later saved sets of that exercise down by one, atomically. */
+    suspend fun deleteSetAndRenumber(workoutId: Long, exerciseId: Long, setNumber: Int)
+
+    /** Deletes the whole session; its performances go with it (ON DELETE CASCADE). */
+    suspend fun discardWorkout(workoutId: Long)
 }

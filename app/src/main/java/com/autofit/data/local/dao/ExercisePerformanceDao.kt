@@ -3,19 +3,20 @@ package com.autofit.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 
 @Dao
-interface ExercisePerformanceDao {
+abstract class ExercisePerformanceDao {
 
     @Insert
-    suspend fun insert(performance: ExercisePerformanceEntity): Long
+    abstract suspend fun insert(performance: ExercisePerformanceEntity): Long
 
     @Insert
-    suspend fun insertAll(performances: List<ExercisePerformanceEntity>)
+    abstract suspend fun insertAll(performances: List<ExercisePerformanceEntity>)
 
     @Query("SELECT * FROM exercise_performances WHERE workoutLogId = :workoutLogId ORDER BY setNumber ASC")
-    suspend fun getForWorkout(workoutLogId: Long): List<ExercisePerformanceEntity>
+    abstract suspend fun getForWorkout(workoutLogId: Long): List<ExercisePerformanceEntity>
 
     /**
      * The single most recent logged set for this exercise, across all
@@ -31,10 +32,10 @@ interface ExercisePerformanceDao {
         LIMIT 1
         """
     )
-    suspend fun getLastPerformanceForExercise(exerciseId: Long): ExercisePerformanceEntity?
+    abstract suspend fun getLastPerformanceForExercise(exerciseId: Long): ExercisePerformanceEntity?
 
     @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND setNumber = :setNumber")
-    suspend fun deleteSet(workoutLogId: Long, exerciseId: Long, setNumber: Int)
+    abstract suspend fun deleteSet(workoutLogId: Long, exerciseId: Long, setNumber: Int)
 
     /** Sets of the most recent COMPLETED workout (other than the current one) that contained this exercise. */
     @Query(
@@ -53,7 +54,7 @@ interface ExercisePerformanceDao {
         ORDER BY p.setNumber ASC
         """
     )
-    suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
+    abstract suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
 
     @Query(
         """
@@ -63,5 +64,18 @@ interface ExercisePerformanceDao {
         LIMIT :limit
         """
     )
-    suspend fun getRecentPerformancesForExercise(exerciseId: Long, limit: Int): List<ExercisePerformanceEntity>
+    abstract suspend fun getRecentPerformancesForExercise(exerciseId: Long, limit: Int): List<ExercisePerformanceEntity>
+
+    @Query("UPDATE exercise_performances SET setNumber = setNumber - 1 WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND setNumber > :setNumber")
+    abstract suspend fun shiftSetNumbersDown(workoutLogId: Long, exerciseId: Long, setNumber: Int)
+
+    /**
+     * Delete + renumber atomically. No UNIQUE index covers (workoutLogId, exerciseId, setNumber)
+     * (only plain indices), so the bulk UPDATE cannot hit a mid-statement collision.
+     */
+    @Transaction
+    open suspend fun deleteSetAndRenumber(workoutLogId: Long, exerciseId: Long, setNumber: Int) {
+        deleteSet(workoutLogId, exerciseId, setNumber)
+        shiftSetNumbersDown(workoutLogId, exerciseId, setNumber)
+    }
 }

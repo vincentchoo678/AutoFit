@@ -41,3 +41,18 @@ fun formatClock(totalSeconds: Long): String {
     val sec = s % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
+
+/** What tapping Finish should do. */
+sealed interface FinishOutcome {
+    /** Nothing ticked: ask, then discard the empty session. */
+    data object DiscardEmpty : FinishOutcome
+    /** Some sets ticked, [count] not: confirm before finishing. */
+    data class ConfirmUnticked(val count: Int) : FinishOutcome
+    data object FinishNow : FinishOutcome
+}
+
+fun finishOutcome(doneSets: Int, totalSets: Int): FinishOutcome = when {
+    doneSets <= 0 -> FinishOutcome.DiscardEmpty
+    doneSets < totalSets -> FinishOutcome.ConfirmUnticked(totalSets - doneSets)
+    else -> FinishOutcome.FinishNow
+}

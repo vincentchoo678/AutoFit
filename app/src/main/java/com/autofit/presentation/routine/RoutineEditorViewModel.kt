@@ -16,7 +16,8 @@ import com.autofit.domain.routine.RoutineIssue
 import com.autofit.domain.routine.addDay
 import com.autofit.domain.routine.addExercises
 import com.autofit.domain.routine.defaultRoutineExercise
-import com.autofit.domain.routine.moveExercise
+import com.autofit.domain.routine.insertExerciseAt
+import com.autofit.domain.routine.moveExerciseTo
 import com.autofit.domain.routine.removeDay
 import com.autofit.domain.routine.removeExercise
 import com.autofit.domain.routine.renameDay
@@ -28,6 +29,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** The last swipe-deleted exercise, kept so the Snackbar can offer Undo. [token] makes each deletion distinct. */
+data class RemovedExercise(val token: Long, val dayIndex: Int, val index: Int, val exercise: RoutineExercise)
 
 data class RoutineEditorUiState(
     val isLoading: Boolean = true,
@@ -41,7 +45,8 @@ data class RoutineEditorUiState(
     /** Whole library, for the picker; filtering by equipment happens in [availableEquipment] terms there. */
     val allExercises: List<MasterExercise> = emptyList(),
     val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val lastRemoved: RemovedExercise? = null
 )
 
 private fun blankRoutine() = GeneratedRoutine(
@@ -111,10 +116,25 @@ class RoutineEditorViewModel(
         edit { it.addExercises(day, masters.map(::defaultRoutineExercise)) }
     }
 
-    fun removeExercise(exerciseIndex: Int) = edit { it.removeExercise(_uiState.value.selectedDayIndex, exerciseIndex) }
+    private var removalCounter = 0L
 
-    fun moveExercise(exerciseIndex: Int, delta: Int) =
-        edit { it.moveExercise(_uiState.value.selectedDayIndex, exerciseIndex, delta) }
+    /** Swipe-delete. Draft only; the removed exercise is remembered for [undoRemove]. */
+    fun removeExercise(exerciseIndex: Int) {
+        val dayIndex = _uiState.value.selectedDayIndex
+        val exercise = _uiState.value.draft.days.getOrNull(dayIndex)?.exercises?.getOrNull(exerciseIndex) ?: return
+        edit { it.removeExercise(dayIndex, exerciseIndex) }
+        _uiState.update { it.copy(lastRemoved = RemovedExercise(++removalCounter, dayIndex, exerciseIndex, exercise)) }
+    }
+
+    /** Restores the last swipe-deleted exercise at its old index. */
+    fun undoRemove() {
+        val removed = _uiState.value.lastRemoved ?: return
+        edit { it.insertExerciseAt(removed.dayIndex, removed.index, removed.exercise) }
+        _uiState.update { it.copy(lastRemoved = null) }
+    }
+
+    fun moveExerciseTo(fromIndex: Int, toIndex: Int) =
+        edit { it.moveExerciseTo(_uiState.value.selectedDayIndex, fromIndex, toIndex) }
 
     fun setSets(exerciseIndex: Int, sets: Int) = changeExercise(exerciseIndex) {
         it.copy(sets = sets.coerceIn(AutoFitConstants.BUILDER_MIN_SETS, AutoFitConstants.BUILDER_MAX_SETS))

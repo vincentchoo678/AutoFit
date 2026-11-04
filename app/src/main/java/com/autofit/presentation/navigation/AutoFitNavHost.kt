@@ -284,6 +284,8 @@ fun AutoFitNavHost(
                         workoutRepository = application.workoutRepository,
                         readinessRepository = application.readinessRepository,
                         cloudAiRepository = application.cloudAiRepository,
+                        masterExerciseRepository = application.masterExerciseRepository,
+                        profileRepository = application.profileRepository,
                         restAlert = VibratorRestAlert(application)
                     )
                 )
@@ -297,9 +299,10 @@ fun AutoFitNavHost(
                             popUpTo(AutoFitRoutes.WORKOUT) { inclusive = true }
                         }
                     },
-                    // pendingWorkout is deliberately NOT cleared here: clearing it would make this
-                    // exiting destination hit its null branch and pop all the way to Readiness.
-                    // The next "Start Workout" overwrites it anyway.
+                    // Discard/leave: pops exactly once (the screen fires this from a one-shot effect).
+                    // pendingWorkout is deliberately NOT cleared: clearing it would make this exiting
+                    // destination hit its null branch and pop all the way to Readiness. The next
+                    // "Start workout" overwrites it anyway.
                     onLeave = { navController.popBackStack() }
                 )
             }

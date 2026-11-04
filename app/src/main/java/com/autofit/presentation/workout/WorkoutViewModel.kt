@@ -3,7 +3,9 @@ package com.autofit.presentation.workout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.AiOutcome
+import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.OverloadRecommendation
@@ -11,11 +13,21 @@ import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
 import com.autofit.domain.repository.CloudAiRepository
+import com.autofit.domain.repository.MasterExerciseRepository
+import com.autofit.domain.repository.ProfileRepository
+import com.autofit.domain.routine.defaultRoutineExercise
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.SetInputResult
+import com.autofit.domain.workout.FinishOutcome
 import com.autofit.domain.workout.adjustRestSeconds
+import com.autofit.domain.workout.finishOutcome
+import com.autofit.domain.workout.adjustSetRestSeconds
+import com.autofit.domain.workout.moveItem
+import com.autofit.domain.workout.remapTimerExerciseIndex
+import com.autofit.domain.workout.remapTimerSetNumber
+import kotlinx.coroutines.flow.first
 import com.autofit.domain.workout.defaultRestSeconds
 import com.autofit.domain.workout.parseSetInput
 import kotlinx.coroutines.Job
@@ -76,8 +88,13 @@ data class WorkoutUiState(
     val restTimer: RestTimerState? = null,
     /** Non-null while the "N sets aren't ticked" dialog is showing. */
     val untickedConfirmCount: Int? = null,
-    /** Finish pressed with zero ticked sets: leave without completing the workout. */
-    val leaveWithoutSaving: Boolean = false,
+    /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
+    val showEmptyFinishConfirm: Boolean = false,
+    /** True once the session row has been deleted; the screen then navigates away exactly once. */
+    val isDiscarded: Boolean = false,
+    /** For the Add Exercises picker (whole library + the profile's equipment). */
+    val allExercises: List<MasterExercise> = emptyList(),
+    val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
     val isCompleted: Boolean = false,
     val errorMessage: String? = null
 )
@@ -96,6 +113,8 @@ class WorkoutViewModel(
     private val workoutRepository: WorkoutRepository,
     private val readinessRepository: ReadinessRepository,
     private val cloudAiRepository: CloudAiRepository,
+    private val masterExerciseRepository: MasterExerciseRepository,
+    private val profileRepository: ProfileRepository,
     private val restAlert: RestAlert,
     private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase()
 ) : ViewModel() {
@@ -116,12 +135,22 @@ class WorkoutViewModel(
     /** Serialises log/unlog writes so a fast tick-untick can never reorder in the database. */
     private val writeMutex = Mutex()
 
+    /** Source of stable [SetRowUiState.rowId]s. */
+    private var nextRowId = 1L
+
+    /** Set when the session is discarded: every later input is ignored so nothing is written for a deleted workout. */
+    private var discarded = false
+
     init {
         viewModelScope.launch {
             // TODAY only: an older day's GREEN must never drive load increases. No assessment today -> YELLOW.
             val today = readinessRepository.getAssessmentForDate(LocalDate.now())
             readinessLevel = today?.assessment?.level ?: ReadinessLevel.YELLOW
             val evaluatedToday = today != null
+
+            // Picker data for "Add Exercises". Missing profile -> treat as everything available.
+            val allExercises = masterExerciseRepository.getAll().sortedBy { it.name.lowercase() }
+            val equipment = profileRepository.observeProfile().first()?.availableEquipment ?: Equipment.entries.toSet()
 
             val startedAt = System.currentTimeMillis()
             val workoutId = workoutRepository.startWorkout(routineDayName)
@@ -135,6 +164,8 @@ class WorkoutViewModel(
                     startedAtMillis = startedAt,
                     readinessLevel = readinessLevel,
                     readinessEvaluatedToday = evaluatedToday,
+                    allExercises = allExercises,
+                    availableEquipment = equipment,
                     exercises = exerciseStates
                 )
             }
@@ -169,6 +200,7 @@ class WorkoutViewModel(
         )
         val prescription = resolvePrescription(log)
         val previous = workoutRepository.getPreviousSessionSets(exercise.id, workoutId)
+        val restSeconds = defaultRestSeconds(exercise.isCompound)
 
         return ActiveExerciseUiState(
             exercise = exercise,
@@ -187,8 +219,8 @@ class WorkoutViewModel(
                 repRangeLow = repRangeLow,
                 targetRir = targetRir,
                 previous = previous
-            ),
-            restSeconds = defaultRestSeconds(exercise.isCompound)
+            ).map { it.copy(rowId = nextRowId++, restSeconds = restSeconds) },
+            restSeconds = restSeconds
         )
     }
 
@@ -204,6 +236,7 @@ class WorkoutViewModel(
     // ---------------------------------------------------------------- set rows
 
     fun onSetFieldChanged(exerciseIndex: Int, setNumber: Int, field: SetField, text: String) {
+        if (discarded) return
         updateRow(exerciseIndex, setNumber) { row ->
             if (row.isDone) {
                 row
@@ -219,6 +252,7 @@ class WorkoutViewModel(
     }
 
     fun onToggleSet(exerciseIndex: Int, setNumber: Int) {
+        if (discarded) return
         val state = _uiState.value
         val workoutId = state.workoutId ?: return
         val exerciseState = state.exercises.getOrNull(exerciseIndex) ?: return
@@ -232,7 +266,7 @@ class WorkoutViewModel(
                 cancelRest()
             }
             viewModelScope.launch {
-                writeMutex.withLock { workoutRepository.unlogSet(workoutId, exerciseId, setNumber) }
+                writeMutex.withLock { if (!discarded) workoutRepository.unlogSet(workoutId, exerciseId, setNumber) }
             }
             return
         }
@@ -258,10 +292,12 @@ class WorkoutViewModel(
                 }
             )
         }
-        startRest(exerciseIndex, setNumber, exerciseState.restSeconds)
+        // Rest 0 = no timer, and any running timer (another set's) is left alone.
+        if (row.restSeconds > AutoFitConstants.REST_NONE_SECONDS) startRest(exerciseIndex, setNumber, row.restSeconds)
 
         viewModelScope.launch {
             writeMutex.withLock {
+                if (discarded) return@withLock
                 workoutRepository.logSet(
                     workoutId = workoutId,
                     exerciseId = exerciseId,
@@ -276,21 +312,88 @@ class WorkoutViewModel(
     }
 
     fun onAddSet(exerciseIndex: Int) {
+        if (discarded) return
         updateExercise(exerciseIndex) { ex ->
             val last = ex.rows.lastOrNull()
             val newRow = SetRowUiState(
+                rowId = nextRowId++,
                 setNumber = ex.rows.size + 1,
                 kgText = last?.kgText ?: "",
                 repsText = last?.repsText ?: ex.repRangeLow.toString(),
-                rirText = last?.rirText ?: formatNumber(ex.targetRir)
+                rirText = last?.rirText ?: formatNumber(ex.targetRir),
+                restSeconds = ex.restSeconds
             )
             ex.copy(rows = ex.rows + newRow)
         }
     }
 
-    fun onRemoveLastSet(exerciseIndex: Int) {
-        updateExercise(exerciseIndex) { ex ->
-            if (ex.rows.size > 1 && ex.rows.last().isDone.not()) ex.copy(rows = ex.rows.dropLast(1)) else ex
+    /**
+     * Swipe-delete a set. Later rows shift down by one (ticks, text and rest kept) and the saved
+     * rows are renumbered the same way, whether or not this set was ever ticked.
+     */
+    fun onDeleteSet(exerciseIndex: Int, setNumber: Int) {
+        if (discarded) return
+        val state = _uiState.value
+        val workoutId = state.workoutId ?: return
+        val ex = state.exercises.getOrNull(exerciseIndex) ?: return
+        if (ex.rows.size <= 1 || ex.rows.none { it.setNumber == setNumber }) return
+        val exerciseId = ex.exercise.id
+
+        updateExercise(exerciseIndex) { e ->
+            e.copy(
+                rows = e.rows.filter { it.setNumber != setNumber }
+                    .map { if (it.setNumber > setNumber) it.copy(setNumber = it.setNumber - 1) else it }
+            )
+        }
+        val timer = state.restTimer
+        if (timer != null && timer.exerciseIndex == exerciseIndex) {
+            val newSet = remapTimerSetNumber(timer.setNumber, setNumber)
+            if (newSet == null) cancelRest()
+            else _uiState.update { it.copy(restTimer = it.restTimer?.copy(setNumber = newSet)) }
+        }
+        viewModelScope.launch {
+            writeMutex.withLock {
+                if (!discarded) workoutRepository.deleteSetAndRenumber(workoutId, exerciseId, setNumber)
+            }
+        }
+    }
+
+    /** Reorders exercises; ticked sets travel with their exercise and the running timer follows it. */
+    fun onMoveExercise(from: Int, to: Int) {
+        if (discarded) return
+        val state = _uiState.value
+        // A swap in flight updates by index, so don't shuffle underneath it.
+        if (state.exercises.any { it.isSwapping }) return
+        val moved = moveItem(state.exercises, from, to)
+        if (moved === state.exercises) return
+        _uiState.update { st ->
+            st.copy(
+                exercises = moved,
+                restTimer = st.restTimer?.copy(exerciseIndex = remapTimerExerciseIndex(st.restTimer.exerciseIndex, from, to))
+            )
+        }
+    }
+
+    /** Appends picked exercises for THIS session only (the saved routine is untouched). */
+    fun addExercises(masters: List<MasterExercise>) {
+        if (discarded) return
+        val workoutId = _uiState.value.workoutId ?: return
+        viewModelScope.launch {
+            for (master in masters) {
+                if (_uiState.value.exercises.any { it.exercise.id == master.id }) continue
+                val defaults = defaultRoutineExercise(master)
+                // Same rebuild a swap uses: own history, own prescription, own Previous column.
+                val fresh = buildStateFor(
+                    exercise = master,
+                    targetSets = defaults.sets,
+                    repRangeLow = defaults.repRangeLow,
+                    repRangeHigh = defaults.repRangeHigh,
+                    targetRir = defaults.targetRir,
+                    workoutId = workoutId
+                )
+                if (discarded) return@launch
+                _uiState.update { it.copy(exercises = it.exercises + fresh) }
+            }
         }
     }
 
@@ -329,9 +432,31 @@ class WorkoutViewModel(
         scheduleRestEnd(updated.endsAtMillis)
     }
 
-    /** Changes this exercise's rest time (all its dividers and future added sets), clamped to the allowed range. */
-    fun onSetRestSeconds(exerciseIndex: Int, seconds: Int) {
-        updateExercise(exerciseIndex) { it.copy(restSeconds = adjustRestSeconds(seconds, 0)) }
+    /** Removes rest after one set (never deletes the set). Cancels that set's timer if it is running. */
+    fun onRemoveRest(exerciseIndex: Int, setNumber: Int) {
+        if (discarded) return
+        updateRow(exerciseIndex, setNumber) { it.copy(restSeconds = AutoFitConstants.REST_NONE_SECONDS) }
+        val timer = _uiState.value.restTimer
+        if (timer != null && timer.exerciseIndex == exerciseIndex && timer.setNumber == setNumber) cancelRest()
+    }
+
+    /** Rest dialog stepper for ONE set. */
+    fun onAdjustSetRest(exerciseIndex: Int, setNumber: Int, deltaSeconds: Int) {
+        if (discarded) return
+        updateRow(exerciseIndex, setNumber) { it.copy(restSeconds = adjustSetRestSeconds(it.restSeconds, deltaSeconds)) }
+    }
+
+    /** Copies this set's rest to every not-done set and makes it the exercise default for new sets. */
+    fun onApplyRestToAll(exerciseIndex: Int, setNumber: Int) {
+        if (discarded) return
+        val seconds = _uiState.value.exercises.getOrNull(exerciseIndex)
+            ?.rows?.firstOrNull { it.setNumber == setNumber }?.restSeconds ?: return
+        updateExercise(exerciseIndex) { ex ->
+            ex.copy(
+                restSeconds = seconds,
+                rows = ex.rows.map { if (it.isDone) it else it.copy(restSeconds = seconds) }
+            )
+        }
     }
 
     // -------------------------------------------------------------------- swap
@@ -345,6 +470,7 @@ class WorkoutViewModel(
      * should never inherit the old exercise's target weight.
      */
     fun swapExercise(exerciseIndex: Int) {
+        if (discarded) return
         val current = _uiState.value.exercises.getOrNull(exerciseIndex) ?: return
         val workoutId = _uiState.value.workoutId ?: return
         // Logged sets belong to the old exercise, so swapping is only allowed before anything is ticked.
@@ -376,13 +502,20 @@ class WorkoutViewModel(
 
     fun onFinishClicked() {
         val rows = _uiState.value.exercises.flatMap { it.rows }
-        val done = rows.count { it.isDone }
-        val notDone = rows.size - done
-        when {
-            done == 0 -> _uiState.update { it.copy(leaveWithoutSaving = true) } // nothing trained, nothing to complete
-            notDone > 0 -> _uiState.update { it.copy(untickedConfirmCount = notDone) }
-            else -> completeWorkout()
+        when (val outcome = finishOutcome(rows.count { it.isDone }, rows.size)) {
+            FinishOutcome.DiscardEmpty -> _uiState.update { it.copy(showEmptyFinishConfirm = true) }
+            is FinishOutcome.ConfirmUnticked -> _uiState.update { it.copy(untickedConfirmCount = outcome.count) }
+            FinishOutcome.FinishNow -> completeWorkout()
         }
+    }
+
+    fun onConfirmDiscardEmpty() {
+        _uiState.update { it.copy(showEmptyFinishConfirm = false) }
+        discardWorkout()
+    }
+
+    fun onDismissEmptyFinish() {
+        _uiState.update { it.copy(showEmptyFinishConfirm = false) }
     }
 
     fun onConfirmFinish() {
@@ -394,7 +527,23 @@ class WorkoutViewModel(
         _uiState.update { it.copy(untickedConfirmCount = null) }
     }
 
+    /**
+     * Deletes the whole session. [discarded] is set FIRST so late taps are ignored; queued writes that
+     * still run (the Mutex is FIFO) see the flag and skip, then the delete itself runs last.
+     */
+    fun discardWorkout() {
+        if (discarded) return
+        discarded = true
+        cancelRest()
+        val workoutId = _uiState.value.workoutId
+        viewModelScope.launch {
+            if (workoutId != null) writeMutex.withLock { workoutRepository.discardWorkout(workoutId) }
+            _uiState.update { it.copy(isDiscarded = true) }
+        }
+    }
+
     private fun completeWorkout() {
+        if (discarded) return
         val workoutId = _uiState.value.workoutId ?: return
         viewModelScope.launch {
             // Wait for any in-flight tick/untick writes so they are not lost.
@@ -432,6 +581,8 @@ class WorkoutViewModel(
         private val workoutRepository: WorkoutRepository,
         private val readinessRepository: ReadinessRepository,
         private val cloudAiRepository: CloudAiRepository,
+        private val masterExerciseRepository: MasterExerciseRepository,
+        private val profileRepository: ProfileRepository,
         private val restAlert: RestAlert
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -443,6 +594,8 @@ class WorkoutViewModel(
                 workoutRepository = workoutRepository,
                 readinessRepository = readinessRepository,
                 cloudAiRepository = cloudAiRepository,
+                masterExerciseRepository = masterExerciseRepository,
+                profileRepository = profileRepository,
                 restAlert = restAlert
             ) as T
         }

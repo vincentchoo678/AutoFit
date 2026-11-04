@@ -25,6 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,6 +35,25 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.Card
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import com.autofit.domain.workout.formatPrevious
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.autofit.presentation.common.HoldToReorderHost
+import com.autofit.presentation.common.reorderHeader
+import kotlinx.coroutines.launch
+import com.autofit.presentation.routine.ExercisePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,6 +99,8 @@ private const val W_PREV = 1.5f
 private const val W_FIELD = 1f
 private const val W_TICK = 0.8f
 
+private enum class DiscardKind { LEAVE, CANCEL }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
@@ -87,7 +110,10 @@ fun WorkoutScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showLeaveDialog by remember { mutableStateOf(false) }
+    var discardKind by remember { mutableStateOf<DiscardKind?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     // Ticks once a second; collectAsStateWithLifecycle stops it while the screen is not visible.
     // Everything shown is derived from timestamps, so it is correct again on return.
@@ -106,27 +132,44 @@ fun WorkoutScreen(
         val id = uiState.workoutId
         if (uiState.isCompleted && id != null) onWorkoutComplete(id)
     }
-    LaunchedEffect(uiState.leaveWithoutSaving) {
-        if (uiState.leaveWithoutSaving) onLeave()
+    // One-shot: the session row is already deleted when this fires; the NavHost pops exactly once.
+    LaunchedEffect(uiState.isDiscarded) {
+        if (uiState.isDiscarded) onLeave()
     }
 
-    // The system back gesture gets the same confirmation as the top-bar arrow: leaving
-    // abandons the session, so it must never happen by accident.
-    BackHandler(enabled = !uiState.isCompleted) { showLeaveDialog = true }
+    // Leaving always means discarding: the session cannot be resumed, so nothing half-saved is kept.
+    BackHandler(enabled = !uiState.isCompleted && !uiState.isDiscarded) { discardKind = DiscardKind.LEAVE }
 
-    if (showLeaveDialog) {
+    val tickedCount = uiState.exercises.sumOf { ex -> ex.rows.count { it.isDone } }
+
+    discardKind?.let { kind ->
         AlertDialog(
-            onDismissRequest = { showLeaveDialog = false },
+            onDismissRequest = { discardKind = null },
+            title = { if (kind == DiscardKind.LEAVE) Text("Discard workout?") },
             text = {
-                Text("Leave workout? Sets you've logged are kept, but you won't be able to resume this session.")
+                when {
+                    kind == DiscardKind.CANCEL -> Text("Discard this workout? All ticked sets will be deleted.")
+                    tickedCount > 0 -> Text("$tickedCount ticked sets will be deleted.")
+                    else -> Text("This workout will be removed.")
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    showLeaveDialog = false
-                    onLeave()
-                }) { Text("Leave") }
+                    discardKind = null
+                    viewModel.discardWorkout()
+                }) { Text("Discard") }
             },
-            dismissButton = { TextButton(onClick = { showLeaveDialog = false }) { Text("Stay") } }
+            dismissButton = { TextButton(onClick = { discardKind = null }) { Text("Keep training") } }
+        )
+    }
+
+    if (uiState.showEmptyFinishConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissEmptyFinish,
+            title = { Text("No sets logged") },
+            text = { Text("You haven't ticked any sets, so there is nothing to save. Finishing will discard this workout.") },
+            confirmButton = { TextButton(onClick = viewModel::onConfirmDiscardEmpty) { Text("Discard workout") } },
+            dismissButton = { TextButton(onClick = viewModel::onDismissEmptyFinish) { Text("Keep training") } }
         )
     }
 
@@ -137,6 +180,21 @@ fun WorkoutScreen(
             confirmButton = { TextButton(onClick = viewModel::onConfirmFinish) { Text("Finish anyway") } },
             dismissButton = { TextButton(onClick = viewModel::onDismissFinishConfirm) { Text("Keep training") } }
         )
+    }
+
+    if (showPicker) {
+        ExercisePicker(
+            allExercises = uiState.allExercises,
+            availableEquipment = uiState.availableEquipment,
+            alreadyInDay = uiState.exercises.map { it.exercise.name }.toSet(),
+            onConfirm = {
+                viewModel.addExercises(it)
+                showPicker = false
+            },
+            onClose = { showPicker = false },
+            modifier = modifier
+        )
+        return
     }
 
     Column(modifier.fillMaxSize()) {
@@ -175,7 +233,7 @@ fun WorkoutScreen(
                 }
             },
             navigationIcon = {
-                IconButton(onClick = { showLeaveDialog = true }) {
+                IconButton(onClick = { discardKind = DiscardKind.LEAVE }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
@@ -194,25 +252,51 @@ fun WorkoutScreen(
             return@Column
         }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            itemsIndexed(uiState.exercises) { index, exerciseState ->
-                val timer = uiState.restTimer?.takeIf { it.exerciseIndex == index }
-                ExerciseCard(
-                    state = exerciseState,
-                    restTimer = timer,
-                    nowMillis = nowMillis,
-                    onFieldChanged = { set, field, text -> viewModel.onSetFieldChanged(index, set, field, text) },
-                    onToggle = { set -> viewModel.onToggleSet(index, set) },
-                    onAddSet = { viewModel.onAddSet(index) },
-                    onRemoveLastSet = { viewModel.onRemoveLastSet(index) },
-                    onSwap = { viewModel.swapExercise(index) },
-                    onSetRestSeconds = { viewModel.onSetRestSeconds(index, it) },
-                    onAdjustRest = viewModel::onAdjustRest,
-                    onSkipRest = viewModel::onSkipRest
-                )
+        HoldToReorderHost(
+            items = uiState.exercises,
+            // A swap updates by exercise index, so don't shuffle underneath one.
+            enabled = uiState.exercises.none { it.isSwapping },
+            title = { it.exercise.name },
+            detail = { "${it.rows.size} sets" },
+            onMove = viewModel::onMoveExercise,
+            onDropped = { to -> scope.launch { listState.animateScrollToItem(to) } },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) { reorderState ->
+            LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                itemsIndexed(uiState.exercises) { index, exerciseState ->
+                    val timer = uiState.restTimer?.takeIf { it.exerciseIndex == index }
+                    ExerciseCard(
+                        state = exerciseState,
+                        restTimer = timer,
+                        nowMillis = nowMillis,
+                        headerModifier = Modifier.reorderHeader(reorderState, index),
+                        onFieldChanged = { set, field, text -> viewModel.onSetFieldChanged(index, set, field, text) },
+                        onToggle = { set -> viewModel.onToggleSet(index, set) },
+                        onAddSet = { viewModel.onAddSet(index) },
+                        onDeleteSet = { set -> viewModel.onDeleteSet(index, set) },
+                        onRemoveRest = { set -> viewModel.onRemoveRest(index, set) },
+                        onAdjustSetRest = { set, delta -> viewModel.onAdjustSetRest(index, set, delta) },
+                        onApplyRestToAll = { set -> viewModel.onApplyRestToAll(index, set) },
+                        onSwap = { viewModel.swapExercise(index) },
+                        onAdjustRest = viewModel::onAdjustRest,
+                        onSkipRest = viewModel::onSkipRest
+                    )
+                }
+                item {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Add Exercises")
+                        }
+                        OutlinedButton(
+                            onClick = { discardKind = DiscardKind.CANCEL },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Cancel Workout", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
             }
         }
 
@@ -244,26 +328,37 @@ private fun ExerciseCard(
     state: ActiveExerciseUiState,
     restTimer: RestTimerState?,
     nowMillis: Long,
+    headerModifier: Modifier,
     onFieldChanged: (Int, SetField, String) -> Unit,
     onToggle: (Int) -> Unit,
     onAddSet: () -> Unit,
-    onRemoveLastSet: () -> Unit,
+    onDeleteSet: (Int) -> Unit,
+    onRemoveRest: (Int) -> Unit,
+    onAdjustSetRest: (Int, Int) -> Unit,
+    onApplyRestToAll: (Int) -> Unit,
     onSwap: () -> Unit,
-    onSetRestSeconds: (Int) -> Unit,
     onAdjustRest: (Int) -> Unit,
     onSkipRest: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var restDialogOpen by remember { mutableStateOf(false) }
+    var restDialogSet by remember { mutableStateOf<Int?>(null) }
     val anyDone = state.rows.any { it.isDone }
     val isBodyweight = state.exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
 
-    if (restDialogOpen) {
-        RestTimeDialog(
-            seconds = state.restSeconds,
-            onChange = onSetRestSeconds,
-            onDismiss = { restDialogOpen = false }
-        )
+    restDialogSet?.let { setNumber ->
+        val row = state.rows.firstOrNull { it.setNumber == setNumber }
+        if (row == null) {
+            restDialogSet = null
+        } else {
+            RestTimeDialog(
+                setNumber = setNumber,
+                seconds = row.restSeconds,
+                onAdjust = { delta -> onAdjustSetRest(setNumber, delta) },
+                onNoRest = { onRemoveRest(setNumber) },
+                onApplyToAll = { onApplyRestToAll(setNumber) },
+                onDismiss = { restDialogSet = null }
+            )
+        }
     }
 
     ElevatedCard(Modifier.fillMaxWidth()) {
@@ -272,7 +367,8 @@ private fun ExerciseCard(
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                // The host picks the exercise up when a long-press starts inside this header.
+                modifier = headerModifier.fillMaxWidth()
             ) {
                 Text(
                     state.exercise.name,
@@ -294,14 +390,6 @@ private fun ExerciseCard(
                             onClick = {
                                 menuOpen = false
                                 onSwap()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Remove last set") },
-                            enabled = state.rows.size > 1 && !state.rows.last().isDone,
-                            onClick = {
-                                menuOpen = false
-                                onRemoveLastSet()
                             }
                         )
                     }
@@ -327,38 +415,50 @@ private fun ExerciseCard(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
 
-            TableHeader()
+            TableHeader(isBodyweight)
 
-            state.rows.forEach { row ->
-                SetRow(
-                    row = row,
-                    onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
-                    onToggle = { onToggle(row.setNumber) }
-                )
-                val running = restTimer?.takeIf { it.setNumber == row.setNumber }
-                RestDivider(
-                    restSeconds = state.restSeconds,
-                    runningTimer = running,
-                    nowMillis = nowMillis,
-                    onClick = { restDialogOpen = true },
-                    onAdjust = onAdjustRest,
-                    onSkip = onSkipRest
-                )
+            Column(Modifier.animateContentSize()) {
+                state.rows.forEach { row ->
+                    // Keyed by rowId (setNumber changes on delete). Row and divider share one key,
+                    // so they leave together when the set is deleted.
+                    key(row.rowId) {
+                        SwipeableSetRow(
+                            row = row,
+                            canDelete = state.rows.size > 1,
+                            onDelete = { onDeleteSet(row.setNumber) },
+                            onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
+                            onToggle = { onToggle(row.setNumber) }
+                        )
+                        val running = restTimer?.takeIf { it.setNumber == row.setNumber }
+                        RestDivider(
+                            restSeconds = row.restSeconds,
+                            runningTimer = running,
+                            nowMillis = nowMillis,
+                            onClick = { restDialogSet = row.setNumber },
+                            onRemoveRest = { onRemoveRest(row.setNumber) },
+                            onAdjust = onAdjustRest,
+                            onSkip = onSkipRest
+                        )
+                    }
+                }
             }
 
             OutlinedButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth()) {
-                Text("+ Add Set (${formatClock(state.restSeconds.toLong())})")
+                Text(
+                    if (state.restSeconds == AutoFitConstants.REST_NONE_SECONDS) "+ Add Set (no rest)"
+                    else "+ Add Set (${formatClock(state.restSeconds.toLong())})"
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TableHeader() {
+private fun TableHeader(isBodyweight: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         HeaderCell("Set", W_SET)
         HeaderCell("Previous", W_PREV)
-        HeaderCell("kg", W_FIELD)
+        HeaderCell(if (isBodyweight) "+kg" else "kg", W_FIELD)
         HeaderCell("Reps", W_FIELD)
         HeaderCell("RIR", W_FIELD)
         Spacer(Modifier.weight(W_TICK))
@@ -374,6 +474,47 @@ private fun RowScope.HeaderCell(text: String, weight: Float) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+/** Swipe left deletes the set (ticked or not). Disabled when it is the exercise's only set. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableSetRow(
+    row: SetRowUiState,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onFieldChanged: (SetField, String) -> Unit,
+    onToggle: () -> Unit
+) {
+    // The lambda must see the CURRENT setNumber: it changes when an earlier set is deleted.
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { target ->
+            if (target == SwipeToDismissBoxValue.EndToStart) {
+                currentOnDelete()
+                true
+            } else {
+                false
+            }
+        }
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = canDelete,
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = "Delete set", tint = MaterialTheme.colorScheme.onError)
+            }
+        }
+    ) {
+        Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+            SetRow(row = row, onFieldChanged = onFieldChanged, onToggle = onToggle)
+        }
+    }
 }
 
 @Composable
@@ -395,7 +536,7 @@ private fun SetRow(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            row.previous?.let { "${formatNumber(it.weightKg)} kg x ${it.reps}" } ?: "-",
+            formatPrevious(row.previous),
             modifier = Modifier.weight(W_PREV),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,
@@ -470,29 +611,61 @@ private fun CompactField(
     )
 }
 
-/** Thin line with the rest time centred; while this row's timer runs it shows a live countdown and controls. */
+/**
+ * Thin line with the rest time centred. Swipe left = remove rest after this set (the set stays and the
+ * divider snaps back showing "No rest"); tap opens the rest dialog. While this row's timer runs it shows
+ * a live countdown and controls instead.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RestDivider(
     restSeconds: Int,
     runningTimer: RestTimerState?,
     nowMillis: Long,
     onClick: () -> Unit,
+    onRemoveRest: () -> Unit,
     onAdjust: (Int) -> Unit,
     onSkip: () -> Unit
 ) {
     if (runningTimer == null) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+        val hasRest = restSeconds > AutoFitConstants.REST_NONE_SECONDS
+        val currentOnRemove by rememberUpdatedState(onRemoveRest)
+        val dismissState = rememberSwipeToDismissBoxState(
+            confirmValueChange = { target ->
+                if (target == SwipeToDismissBoxValue.EndToStart) currentOnRemove()
+                false // never dismisses: it always snaps back
+            }
+        )
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = false,
+            enableDismissFromEndToStart = hasRest,
+            backgroundContent = {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.outlineVariant).padding(end = 16.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text("Remove rest", style = MaterialTheme.typography.labelSmall)
+                }
+            }
         ) {
-            HorizontalDivider(Modifier.weight(1f))
-            Text(
-                formatClock(restSeconds.toLong()),
-                modifier = Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            HorizontalDivider(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .clickable(onClick = onClick)
+                    .heightIn(min = 28.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HorizontalDivider(Modifier.weight(1f))
+                Text(
+                    if (hasRest) formatClock(restSeconds.toLong()) else "No rest",
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(Modifier.weight(1f))
+            }
         }
         return
     }
@@ -523,20 +696,39 @@ private fun RestDivider(
 }
 
 @Composable
-private fun RestTimeDialog(seconds: Int, onChange: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun RestTimeDialog(
+    setNumber: Int,
+    seconds: Int,
+    onAdjust: (Int) -> Unit,
+    onNoRest: () -> Unit,
+    onApplyToAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val step = AutoFitConstants.REST_STEP_SECONDS
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rest time") },
+        title = {
+            Text(
+                if (seconds == AutoFitConstants.REST_NONE_SECONDS) "Rest after set $setNumber: none"
+                else "Rest after set $setNumber: ${formatClock(seconds.toLong())}"
+            )
+        },
         text = {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(onClick = { onChange(seconds - step) }) { Text("-$step s") }
-                Text(formatClock(seconds.toLong()), style = MaterialTheme.typography.headlineSmall)
-                OutlinedButton(onClick = { onChange(seconds + step) }) { Text("+$step s") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = { onAdjust(-step) }) { Text("-$step s") }
+                    Text(
+                        if (seconds == AutoFitConstants.REST_NONE_SECONDS) "No rest" else formatClock(seconds.toLong()),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    OutlinedButton(onClick = { onAdjust(step) }) { Text("+$step s") }
+                }
+                OutlinedButton(onClick = onNoRest, modifier = Modifier.fillMaxWidth()) { Text("No rest") }
+                OutlinedButton(onClick = onApplyToAll, modifier = Modifier.fillMaxWidth()) { Text("Apply to all sets") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
