@@ -66,6 +66,15 @@ interface WorkoutLogDao {
     )
     fun observeLastDoneByDay(): Flow<List<LastDoneRow>>
 
+    /** Local history UI only (all completed workouts, newest first). Never use for AI payloads. */
+    @Transaction
+    @Query("SELECT * FROM workout_logs WHERE completedAtMillis IS NOT NULL ORDER BY completedAtMillis DESC")
+    fun observeCompletedWithPerformances(): Flow<List<WorkoutWithPerformances>>
+
+    @Transaction
+    @Query("SELECT * FROM workout_logs WHERE id = :id AND completedAtMillis IS NOT NULL")
+    fun observeWithPerformances(id: Long): Flow<WorkoutWithPerformances?>
+
     @Query("DELETE FROM workout_logs WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

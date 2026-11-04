@@ -88,6 +88,10 @@ class AutoFitApplication : Application() {
         com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository)
     }
 
+    val historyRepository: com.autofit.domain.history.HistoryRepository by lazy {
+        com.autofit.data.repository.HistoryRepositoryImpl(database.workoutLogDao(), database.masterExerciseDao())
+    }
+
     val masterExerciseRepository: MasterExerciseRepository by lazy {
         MasterExerciseRepositoryImpl(
             masterExerciseDao = database.masterExerciseDao()

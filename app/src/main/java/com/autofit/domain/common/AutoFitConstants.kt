@@ -65,6 +65,13 @@ object AutoFitConstants {
     /** Suggested added load (kg) once a bodyweight exercise tops its rep range. */
     const val BW_SUGGESTED_ADDED_LOAD_KG = 2.5f
 
+    // ---- History and personal records ----
+    /** Epley is unreliable for long sets, so e1RM is not computed above this many reps. */
+    const val E1RM_MAX_REPS = 15
+
+    /** Weeks start on Monday (week helpers, charts). */
+    val WEEK_START: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY
+
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f

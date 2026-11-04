@@ -1,6 +1,7 @@
 package com.autofit.presentation.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -18,12 +19,24 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.autofit.AutoFitApplication
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.UserProfile
+import com.autofit.presentation.history.ExerciseProgressScreen
+import com.autofit.presentation.history.ExerciseProgressViewModel
+import com.autofit.presentation.history.HistoryScreen
+import com.autofit.presentation.history.HistoryViewModel
+import com.autofit.presentation.history.WorkoutDetailScreen
+import com.autofit.presentation.history.WorkoutDetailViewModel
+import com.autofit.presentation.profile.HowAiScreen
+import com.autofit.presentation.profile.ProfileHubScreen
+import com.autofit.presentation.profile.ProfileHubViewModel
 import com.autofit.presentation.profile.ProfileSetupScreen
+import com.autofit.presentation.today.TodayScreen
+import com.autofit.presentation.today.TodayViewModel
 import com.autofit.presentation.profile.ProfileViewModel
 import com.autofit.presentation.readiness.ReadinessScreen
 import com.autofit.presentation.readiness.ReadinessViewModel
@@ -43,6 +56,20 @@ import kotlinx.coroutines.flow.map
 
 private object AutoFitRoutes {
     const val GATE = "gate"
+    const val TODAY = "today"
+    const val HISTORY = "history"
+    const val PROFILE_HUB = "profile_hub"
+    const val HOW_AI = "how_ai"
+
+    const val WORKOUT_DETAIL = "workout_detail"
+    const val ARG_DETAIL_ID = "detailWorkoutId"
+    const val WORKOUT_DETAIL_PATTERN = "$WORKOUT_DETAIL/{$ARG_DETAIL_ID}"
+    fun workoutDetail(id: Long) = "$WORKOUT_DETAIL/$id"
+
+    const val EXERCISE_PROGRESS = "exercise_progress"
+    const val ARG_EXERCISE_ID = "exerciseId"
+    const val EXERCISE_PROGRESS_PATTERN = "$EXERCISE_PROGRESS/{$ARG_EXERCISE_ID}"
+    fun exerciseProgress(id: Long) = "$EXERCISE_PROGRESS/$id"
     const val PROFILE = "profile"
     const val READINESS = "readiness"
     const val ROUTINE_SELECTION = "routine_selection"
@@ -118,11 +145,89 @@ fun AutoFitNavHost(
     }
     val profileState by profileFlow.collectAsStateWithLifecycle(initialValue = ProfileLoadState.Loading)
 
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val selectedTab = tabForRoute(currentRoute)
+
+    // Each tab keeps its own back stack. Back on a tab root returns to Today (the base of the stack),
+    // and back on Today exits the app.
+    fun navigateToTab(tab: MainTab) {
+        navController.navigate(tabRoute(tab)) {
+            popUpTo(AutoFitRoutes.TODAY) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Column(modifier) {
     NavHost(
         navController = navController,
         startDestination = AutoFitRoutes.GATE,
-        modifier = modifier
+        modifier = Modifier.weight(1f)
     ) {
+        composable(AutoFitRoutes.TODAY) {
+            val viewModel: TodayViewModel = viewModel(factory = TodayViewModel.Factory(application.assessReadiness))
+            TodayScreen(
+                viewModel = viewModel,
+                onOpenReadiness = { navController.navigate(AutoFitRoutes.READINESS) },
+                onGoToRoutine = { navigateToTab(MainTab.ROUTINE) }
+            )
+        }
+
+        composable(AutoFitRoutes.PROFILE_HUB) {
+            val viewModel: ProfileHubViewModel = viewModel(
+                factory = ProfileHubViewModel.Factory(application.profileRepository, application.rhrDataSource)
+            )
+            ProfileHubScreen(
+                viewModel = viewModel,
+                onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
+                onOpenHealthConnect = { navController.navigate(AutoFitRoutes.READINESS) },
+                onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) }
+            )
+        }
+
+        composable(AutoFitRoutes.HISTORY) {
+            val viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(application.historyRepository))
+            HistoryScreen(
+                viewModel = viewModel,
+                onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) },
+                onGoToRoutine = { navigateToTab(MainTab.ROUTINE) }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.WORKOUT_DETAIL_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_DETAIL_ID) { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong(AutoFitRoutes.ARG_DETAIL_ID) ?: -1L
+            val viewModel: WorkoutDetailViewModel = viewModel(
+                factory = WorkoutDetailViewModel.Factory(id, application.historyRepository)
+            )
+            WorkoutDetailScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onOpenExercise = { navController.navigate(AutoFitRoutes.exerciseProgress(it)) }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.EXERCISE_PROGRESS_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_EXERCISE_ID) { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong(AutoFitRoutes.ARG_EXERCISE_ID) ?: -1L
+            val viewModel: ExerciseProgressViewModel = viewModel(
+                factory = ExerciseProgressViewModel.Factory(id, application.historyRepository, application.masterExerciseRepository)
+            )
+            ExerciseProgressScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) }
+            )
+        }
+
+        composable(AutoFitRoutes.HOW_AI) {
+            HowAiScreen(onBack = { navController.popBackStack() })
+        }
+
         // Lightweight gate: decides first-run setup vs. the normal home screen, then removes itself.
         composable(AutoFitRoutes.GATE) {
             val state = profileState
@@ -130,7 +235,7 @@ fun AutoFitNavHost(
                 CenteredSpinner()
             } else {
                 LaunchedEffect(state is ProfileLoadState.Missing) {
-                    val target = if (state is ProfileLoadState.Missing) AutoFitRoutes.PROFILE else AutoFitRoutes.READINESS
+                    val target = if (state is ProfileLoadState.Missing) AutoFitRoutes.PROFILE else AutoFitRoutes.TODAY
                     navController.navigate(target) {
                         // Clearing the gate means system back from first-run setup exits the app.
                         popUpTo(AutoFitRoutes.GATE) { inclusive = true }
@@ -154,7 +259,7 @@ fun AutoFitNavHost(
                     if (wasEditing) {
                         navController.popBackStack()
                     } else {
-                        navController.navigate(AutoFitRoutes.READINESS) {
+                        navController.navigate(AutoFitRoutes.TODAY) {
                             popUpTo(AutoFitRoutes.PROFILE) { inclusive = true }
                         }
                     }
@@ -176,7 +281,7 @@ fun AutoFitNavHost(
             ReadinessScreen(
                 viewModel = viewModel,
                 onOpenProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
-                onChooseWorkout = { navController.navigate(AutoFitRoutes.ROUTINE_SELECTION) }
+                onChooseWorkout = { navigateToTab(MainTab.ROUTINE) }
             )
         }
 
@@ -314,7 +419,7 @@ fun AutoFitNavHost(
                 // `remember`ed state). Bounce back rather than crash on a
                 // null plannedExercises list.
                 LaunchedEffect(Unit) {
-                    navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false)
+                    navController.popBackStack(AutoFitRoutes.TODAY, inclusive = false)
                 }
             } else {
                 val viewModel: WorkoutViewModel = viewModel(
@@ -365,11 +470,39 @@ fun AutoFitNavHost(
                     // Cleared only now, NOT when the summary appears: the Workout destination is still
                     // composed during the enter transition, would see null and pop the summary away.
                     pendingWorkout = null
-                    navController.popBackStack(AutoFitRoutes.READINESS, inclusive = false)
+                    // Back to the Today tab root; the workout and summary leave the stack.
+                    navController.popBackStack(AutoFitRoutes.TODAY, inclusive = false)
                 }
             )
         }
     }
+
+    if (showsBottomBar(currentRoute)) {
+        AutoFitBottomBar(selected = selectedTab, onSelect = ::navigateToTab)
+    }
+    }
+}
+
+/** Bar visible on the four tab roots plus Workout detail, Exercise progress and How AutoFit uses AI. */
+private fun showsBottomBar(route: String?): Boolean = when (route?.substringBefore('?')?.substringBefore('/')) {
+    AutoFitRoutes.TODAY, AutoFitRoutes.ROUTINE_SELECTION, AutoFitRoutes.HISTORY, AutoFitRoutes.PROFILE_HUB,
+    AutoFitRoutes.HOW_AI, AutoFitRoutes.WORKOUT_DETAIL, AutoFitRoutes.EXERCISE_PROGRESS -> true
+    else -> false
+}
+
+private fun tabRoute(tab: MainTab): String = when (tab) {
+    MainTab.TODAY -> AutoFitRoutes.TODAY
+    MainTab.ROUTINE -> AutoFitRoutes.ROUTINE_SELECTION
+    MainTab.HISTORY -> AutoFitRoutes.HISTORY
+    MainTab.PROFILE -> AutoFitRoutes.PROFILE_HUB
+}
+
+/** Which tab a destination belongs to (detail screens belong to the tab they were opened from). */
+private fun tabForRoute(route: String?): MainTab = when (route?.substringBefore('?')?.substringBefore('/')) {
+    AutoFitRoutes.ROUTINE_SELECTION -> MainTab.ROUTINE
+    AutoFitRoutes.HISTORY, AutoFitRoutes.WORKOUT_DETAIL, AutoFitRoutes.EXERCISE_PROGRESS -> MainTab.HISTORY
+    AutoFitRoutes.PROFILE_HUB, AutoFitRoutes.HOW_AI -> MainTab.PROFILE
+    else -> MainTab.TODAY
 }
 
 @Composable
