@@ -1,0 +1,371 @@
+package com.autofit.presentation.workout
+
+import com.autofit.domain.exercise.CustomExerciseManager
+import com.autofit.domain.model.Equipment
+import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
+import com.autofit.domain.readiness.AssessReadinessUseCase
+import com.autofit.domain.settings.AppSettings
+import com.autofit.domain.swap.SuggestExerciseSwapUseCase
+import com.autofit.domain.workout.FinishWorkoutUseCase
+import com.autofit.domain.workout.LoggedSetRecord
+import com.autofit.domain.workout.SetField
+import com.autofit.domain.workout.UnfinishedWorkout
+import com.autofit.domain.workout.WorkoutTimes
+import com.autofit.presentation.workout.rest.NoRestNotifier
+import com.autofit.presentation.workout.rest.RestNotifier
+import com.autofit.testing.FakeLibrary
+import com.autofit.testing.FakeNotifier
+import com.autofit.testing.FakeProfile
+import com.autofit.testing.FakeReadiness
+import com.autofit.testing.FakeRestAlert
+import com.autofit.testing.FakeRhr
+import com.autofit.testing.FakeRoutines
+import com.autofit.testing.FakeSettings
+import com.autofit.testing.FakeSwapAi
+import com.autofit.testing.FakeSwapCache
+import com.autofit.testing.FakeWorkoutRepo
+import com.autofit.testing.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WorkoutViewModelTest {
+
+    @get:Rule val main = MainDispatcherRule()
+
+    // ---- fixtures ----
+    private val bench = MasterExercise(1, "Barbell Bench Press", "Chest", "Barbell", true, setOf(Equipment.BARBELL, Equipment.BENCH))
+    private val dumbbellPress = MasterExercise(2, "Dumbbell Bench Press", "Chest", "Dumbbell", true, setOf(Equipment.DUMBBELLS, Equipment.BENCH))
+    private val pushUp = MasterExercise(3, "Push-Up", "Chest", "Bodyweight", true, emptySet())
+    private val inclineDb = MasterExercise(4, "Incline Dumbbell Press", "Chest", "Dumbbell", true, setOf(Equipment.DUMBBELLS, Equipment.BENCH))
+    private val extra = MasterExercise(99, "Cable Fly", "Chest", "Cable", false, setOf(Equipment.CABLE_STATION))
+
+    private class Rig(
+        val workouts: FakeWorkoutRepo = FakeWorkoutRepo(),
+        val readiness: FakeReadiness = FakeReadiness(),
+        val rhr: FakeRhr = FakeRhr(),
+        val library: FakeLibrary = FakeLibrary(),
+        val cache: FakeSwapCache = FakeSwapCache(),
+        val ai: FakeSwapAi = FakeSwapAi(),
+        val settings: FakeSettings = FakeSettings(),
+        val alert: FakeRestAlert = FakeRestAlert(),
+        val notifier: RestNotifier = NoRestNotifier
+    )
+
+    private fun viewModel(rig: Rig, planned: List<PlannedExercise>, resumeId: Long? = null): WorkoutViewModel {
+        rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
+        return WorkoutViewModel(
+            routineDayName = "Push",
+            routineId = 1L,
+            resumeWorkoutId = resumeId,
+            plannedExercises = planned,
+            experienceLevel = ExperienceLevel.INTERMEDIATE,
+            workoutRepository = rig.workouts,
+            assessReadiness = AssessReadinessUseCase(rig.rhr, rig.workouts, rig.readiness),
+            finishWorkout = FinishWorkoutUseCase(rig.workouts, rig.readiness),
+            suggestSwap = SuggestExerciseSwapUseCase(rig.cache, rig.ai),
+            masterExerciseRepository = rig.library,
+            profileRepository = FakeProfile(null),
+            customExercises = CustomExerciseManager(rig.library, FakeRoutines()),
+            settingsRepository = rig.settings,
+            restAlert = rig.alert,
+            restNotifier = rig.notifier
+        )
+    }
+
+    private fun plan(ex: MasterExercise, sets: Int = 3) = PlannedExercise(ex, sets, 6, 10, 2f)
+
+    private fun WorkoutViewModel.tick(exercise: Int, set: Int, kg: String = "80") {
+        onSetFieldChanged(exercise, set, SetField.WEIGHT, kg)
+        onToggleSet(exercise, set)
+    }
+
+    // ---------------------------------------------------------------- readiness assessed once
+
+    @Test fun readiness_isAssessedExactlyOncePerSession_notOnRecollectionOrInteraction() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        assertEquals(1, rig.rhr.snapshotReads)
+        // "Rotation": a new collector of the same ViewModel, plus normal use. Nothing re-assesses.
+        vm.uiState.value
+        vm.tick(0, 1)
+        vm.onAddSet(0)
+        assertEquals(1, rig.rhr.snapshotReads)
+        assertEquals(1, rig.workouts.startedWorkouts)
+    }
+
+    // ---------------------------------------------------------------- finish
+
+    @Test fun finish_automatic_savesOneReadinessRow_andOnlyWorkingSets() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1); vm.tick(0, 2)
+        // Warm-ups appear for a heavy first compound lift; ticking them must never reach the repository.
+        val warmups = vm.uiState.value.exercises[0].warmups
+        assertTrue(warmups.isNotEmpty())
+        warmups.forEach { vm.onToggleWarmup(0, it.id) }
+
+        vm.onFinishClicked()
+        assertEquals(1, vm.uiState.value.finishSheetUnticked) // one set still unticked
+        vm.onConfirmFinish(null)
+
+        assertEquals(1, rig.readiness.saves)
+        assertEquals(listOf(1L), rig.workouts.completed)
+        assertEquals(2, rig.workouts.logSetCalls.size) // working sets only
+        assertEquals(setOf(1, 2), rig.workouts.logSetCalls.map { it.setNumber }.toSet())
+        assertTrue(vm.uiState.value.isCompleted)
+    }
+
+    private fun startOfToday() = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test fun finish_manualTimes_onAnEarlierDay_savesNoReadinessRow() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        vm.onFinishClicked()
+        val yesterday6pm = startOfToday() - 6 * 3_600_000L
+        vm.onConfirmFinish(WorkoutTimes(yesterday6pm, yesterday6pm + 3_600_000L))
+
+        assertEquals("a backdated workout files no readiness row", 0, rig.readiness.saves)
+        assertEquals(1, rig.workouts.completedBetween.size)
+        assertTrue(vm.uiState.value.isCompleted)
+    }
+
+    @Test fun finish_manualTimes_today_savesOneReadinessRow() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        vm.onFinishClicked()
+        val now = System.currentTimeMillis()
+        val start = maxOf(startOfToday(), now - 30 * 60_000L)
+        vm.onConfirmFinish(WorkoutTimes(start, now))
+
+        assertEquals(1, rig.readiness.saves)
+        assertEquals(1, rig.workouts.completedBetween.size)
+    }
+
+    @Test fun finish_invalidTimes_doNotFinish() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        vm.onFinishClicked()
+        val now = System.currentTimeMillis()
+        vm.onConfirmFinish(WorkoutTimes(now, now - 60_000L)) // ends before it starts
+
+        assertTrue(rig.workouts.completedBetween.isEmpty())
+        assertTrue(rig.workouts.completed.isEmpty())
+        assertEquals(0, rig.readiness.saves)
+        assertFalse(vm.uiState.value.isCompleted)
+        assertNotNull("the sheet stays open", vm.uiState.value.finishSheetUnticked)
+    }
+
+    // ---------------------------------------------------------------- discard
+
+    @Test fun discard_savesNothing_andDeletesTheSession() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        vm.discardWorkout()
+
+        assertEquals(listOf(1L), rig.workouts.discarded)
+        assertEquals(0, rig.readiness.saves)
+        assertTrue(rig.workouts.completed.isEmpty())
+        assertTrue(vm.uiState.value.isDiscarded)
+        // Late input after a discard is ignored.
+        vm.tick(0, 2)
+        assertEquals(1, rig.workouts.logSetCalls.size)
+    }
+
+    // ---------------------------------------------------------------- resume
+
+    @Test fun resume_rebuildsTickedSets_andAppendsExtraLoggedExercises() = runTest(main.dispatcher) {
+        val rig = Rig()
+        rig.library.all = listOf(extra)
+        rig.workouts.unfinished = UnfinishedWorkout(id = 7, dayName = "Push", routineId = 1, startedAtMillis = 1_000, setCount = 3, lastSetMillis = 5_000)
+        rig.workouts.logged = mutableListOf(
+            LoggedSetRecord(1, 1, 80f, 8, 2f, 2f, 2_000),
+            LoggedSetRecord(1, 2, 80f, 7, 1.5f, 2f, 3_000),
+            LoggedSetRecord(99, 1, 25f, 12, 2f, 2f, 4_000) // swapped/added earlier, not in the plan
+        )
+        val vm = viewModel(rig, listOf(plan(bench)), resumeId = 7)
+
+        val s = vm.uiState.value
+        assertEquals(0, rig.workouts.startedWorkouts) // the original row is reused
+        assertEquals(7L, s.workoutId)
+        assertEquals(1_000L, s.startedAtMillis)
+        assertEquals(2, s.exercises.size)
+        val bench = s.exercises[0]
+        assertEquals(listOf(true, true, false), bench.rows.map { it.isDone })
+        assertEquals("80", bench.rows[0].kgText.removeSuffix(".0"))
+        assertEquals("7", bench.rows[1].repsText)
+        val appended = s.exercises[1]
+        assertEquals(99L, appended.exercise.id)
+        assertEquals(listOf(true), appended.rows.map { it.isDone })
+        assertEquals(ExerciseOrigin.ADDED, appended.origin)
+    }
+
+    // ---------------------------------------------------------------- prescriptions
+
+    private fun log(name: String, kg: Float, reps: Int = 8) =
+        PerformanceLog(name, kg, reps, 2f, 2f, ExperienceLevel.INTERMEDIATE, 0)
+
+    @Test fun barbellPrescription_isSnappedToALoadableWeight_whileADumbbellKeepsItsRounding() = runTest(main.dispatcher) {
+        val rig = Rig()
+        // 81.25 kg cannot be loaded with the default plates and a 20 kg bar (steps of 2.5 kg).
+        rig.workouts.performanceLogs[1] = log("Barbell Bench Press", 81.25f)
+        rig.workouts.performanceLogs[2] = log("Dumbbell Bench Press", 81.25f)
+        val vm = viewModel(rig, listOf(plan(bench), plan(dumbbellPress)))
+
+        val barbell = vm.uiState.value.exercises[0]
+        val dumbbell = vm.uiState.value.exercises[1]
+        val plain = CalculateProgressiveOverloadUseCase()(log("x", 81.25f), vm.uiState.value.readinessLevel)
+        // Barbell: (kg - bar) is a whole number of 2.5 kg steps.
+        assertEquals(0.0, ((barbell.recommendedWeightKg!! - 20.0) / 2.5) % 1.0, 1e-6)
+        // Dumbbell: exactly what the unchanged overload maths produced (1.25 kg rounding kept).
+        assertEquals(plain.recommendedWeightKg, dumbbell.recommendedWeightKg!!, 0f)
+    }
+
+    @Test fun bodyweightExercise_prefillsReps_andLeavesKgBlank() = runTest(main.dispatcher) {
+        val rig = Rig()
+        rig.workouts.performanceLogs[3] = log("Push-Up", 0f, reps = 10)
+        rig.workouts.previousSets[3] = listOf(PreviousSet(1, 0f, 10, 2f))
+        val vm = viewModel(rig, listOf(plan(pushUp)))
+
+        val ex = vm.uiState.value.exercises[0]
+        assertNotNull(ex.recommendedReps)
+        assertTrue(ex.rows.all { it.repsText == ex.recommendedReps.toString() })
+        assertTrue(ex.rows.all { it.kgText.isBlank() })
+    }
+
+    // ---------------------------------------------------------------- swap
+
+    private fun swapRig() = Rig().also { it.library.all = listOf(bench, dumbbellPress, inclineDb) }
+
+    @Test fun swap_aManualPick_isNeverCached() = runTest(main.dispatcher) {
+        val rig = swapRig() // the fake AI fails, so the sheet falls back to the list
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.onSwapRequested(0)
+        vm.onSwapPickFromList()
+        vm.onSwapSelect(dumbbellPress)
+        vm.onSwapConfirm()
+
+        assertEquals("Dumbbell Bench Press", vm.uiState.value.exercises[0].exercise.name)
+        assertEquals(ExerciseOrigin.SWAPPED, vm.uiState.value.exercises[0].origin)
+        assertTrue("a manual pick is never written to the swap cache", rig.cache.saved.isEmpty())
+    }
+
+    @Test fun swap_awayFromACustomExercise_makesNoAiCall() = runTest(main.dispatcher) {
+        val custom = MasterExercise(50, "My Custom Press", "Chest", "Dumbbell", true, setOf(Equipment.DUMBBELLS), isCustom = true)
+        val rig = Rig().also { it.library.all = listOf(custom, dumbbellPress, inclineDb) }
+        val vm = viewModel(rig, listOf(plan(custom)))
+        vm.onSwapRequested(0)
+
+        assertEquals(0, rig.ai.calls)
+        assertTrue(rig.cache.saved.isEmpty())
+    }
+
+    // ---------------------------------------------------------------- rest
+
+    private fun restRig(background: Boolean = false) = Rig(notifier = FakeNotifier(background = background))
+
+    @Test fun rest_plusAndMinusFiveSeconds_changeTheEndTime() = runTest(main.dispatcher) {
+        val rig = restRig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        val timer = vm.uiState.value.restTimer!!
+        assertEquals(120, timer.totalSeconds) // compound default
+
+        vm.onAdjustRest(5)
+        assertEquals(timer.endsAtMillis + 5_000, vm.uiState.value.restTimer!!.endsAtMillis)
+        vm.onAdjustRest(-5)
+        vm.onAdjustRest(-5)
+        assertEquals(timer.endsAtMillis - 5_000, vm.uiState.value.restTimer!!.endsAtMillis)
+    }
+
+    @Test fun rest_aChangePublishedByTheNotification_isAdopted() = runTest(main.dispatcher) {
+        val notifier = FakeNotifier()
+        val vm = viewModel(Rig(notifier = notifier), listOf(plan(bench)))
+        vm.tick(0, 1)
+        val before = vm.uiState.value.restTimer!!
+        assertEquals(before.endsAtMillis, notifier.holder.snapshot.value!!.endsAtMillis) // mirrored
+
+        notifier.holder.add(15) // "+15s" on the notification (applied to the shared timer by the service)
+        assertEquals(before.endsAtMillis + 15_000, vm.uiState.value.restTimer!!.endsAtMillis)
+        assertEquals(135, vm.uiState.value.restTimer!!.totalSeconds)
+
+        notifier.holder.clear() // "Skip"
+        assertNull(vm.uiState.value.restTimer)
+    }
+
+    @Test fun rest_naturalEnd_vibratesInTheForeground() = runTest(main.dispatcher) {
+        val rig = restRig(background = false)
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        advanceTimeBy(121_000); runCurrent()
+        assertEquals(1, rig.alert.finished)
+        assertNull(vm.uiState.value.restTimer)
+    }
+
+    @Test fun rest_naturalEnd_doesNotDoubleVibrate_whenTheBackgroundAlertWillFire() = runTest(main.dispatcher) {
+        val rig = restRig(background = true)
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.tick(0, 1)
+        advanceTimeBy(121_000); runCurrent()
+        assertEquals("the notification alert vibrates instead", 0, rig.alert.finished)
+        assertNull(vm.uiState.value.restTimer)
+    }
+
+    @Test fun rest_newSessionRowsUseTheDefaultsFromSettings() = runTest(main.dispatcher) {
+        val rig = Rig(settings = FakeSettings(AppSettings(defaultRestCompoundSec = 150, defaultRestIsolationSec = 60)))
+        val vm = viewModel(rig, listOf(plan(bench), plan(extra)))
+        assertEquals(150, vm.uiState.value.exercises[0].restSeconds)
+        assertEquals(60, vm.uiState.value.exercises[1].restSeconds)
+        assertTrue(vm.uiState.value.exercises[0].rows.all { it.restSeconds == 150 })
+    }
+
+    // ---------------------------------------------------------------- warm-ups
+
+    @Test fun warmups_collapseToggles_autoCollapseAfterTheLastTick_andAreNeverCounted() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(bench)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "80") // working weight known -> warm-ups planned
+        val warmups = vm.uiState.value.exercises[0].warmups
+        assertEquals(3, warmups.size)
+        assertTrue(vm.uiState.value.exercises[0].warmupsOpen)
+
+        vm.onToggleWarmupsOpen(0)
+        assertFalse(vm.uiState.value.exercises[0].warmupsOpen)
+        vm.onToggleWarmupsOpen(0)
+        assertTrue(vm.uiState.value.exercises[0].warmupsOpen)
+
+        warmups.dropLast(1).forEach { vm.onToggleWarmup(0, it.id) }
+        assertTrue("still open until the last one", vm.uiState.value.exercises[0].warmupsOpen)
+        vm.onToggleWarmup(0, warmups.last().id)
+        assertFalse("folds itself after the last tick", vm.uiState.value.exercises[0].warmupsOpen)
+
+        // Never counted: progress and the set total only know the 3 working sets, and nothing was saved.
+        assertEquals(0 to 3, countWorkingSets(vm.uiState.value.exercises))
+        assertEquals(0f, workoutProgress(0, 3), 0f)
+        assertTrue(rig.workouts.logSetCalls.isEmpty())
+    }
+
+    @Test fun warmups_headerHidden_whenThereAreNoWarmupRows() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(pushUp)))
+        assertTrue(vm.uiState.value.exercises[0].warmups.isEmpty())
+    }
+}

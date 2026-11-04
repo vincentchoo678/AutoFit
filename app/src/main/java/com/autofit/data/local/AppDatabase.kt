@@ -149,6 +149,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Every registered migration, in order. The builder below uses exactly this list, and the instrumented
+         * migration tests use it too, so a migration that exists but is not registered fails the full-chain test.
+         */
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+        )
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -170,7 +178,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(*MIGRATIONS)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }
