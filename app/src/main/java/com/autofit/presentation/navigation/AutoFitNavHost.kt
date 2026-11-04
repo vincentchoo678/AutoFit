@@ -169,8 +169,7 @@ fun AutoFitNavHost(
             val viewModel: ReadinessViewModel = viewModel(
                 factory = ReadinessViewModel.Factory(
                     rhrDataSource = application.rhrDataSource,
-                    readinessRepository = application.readinessRepository,
-                    workoutRepository = application.workoutRepository
+                    assessReadiness = application.assessReadiness
                 )
             )
 
@@ -324,7 +323,8 @@ fun AutoFitNavHost(
                         plannedExercises = workout.plannedExercises,
                         experienceLevel = workout.experienceLevel,
                         workoutRepository = application.workoutRepository,
-                        readinessRepository = application.readinessRepository,
+                        assessReadiness = application.assessReadiness,
+                        finishWorkout = application.finishWorkout,
                         suggestSwap = application.suggestExerciseSwap,
                         masterExerciseRepository = application.masterExerciseRepository,
                         profileRepository = application.profileRepository,

@@ -86,9 +86,9 @@ private fun repsTitle(info: PrescriptionInfo): String {
     }
 }
 
-/** The "today's readiness" line under the workout header. */
-fun readinessLine(level: ReadinessLevel, evaluatedToday: Boolean): String {
-    if (!evaluatedToday) return "Not evaluated, holding loads (Yellow)"
+/** The "today's readiness" line under the workout header. [hasData] false = Yellow only because nothing was known. */
+fun readinessLine(level: ReadinessLevel, hasData: Boolean): String {
+    if (!hasData) return "Yellow, not enough data yet, holding loads"
     return when (level) {
         ReadinessLevel.GREEN -> "Green, increase load"
         ReadinessLevel.YELLOW -> "Yellow, hold loads"

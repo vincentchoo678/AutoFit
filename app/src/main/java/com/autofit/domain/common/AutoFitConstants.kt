@@ -27,6 +27,10 @@ object AutoFitConstants {
     // -1.0f <= delta < 0    -> moderate
     // delta < -1.0f         -> fatigued
 
+    // ---- Automatic readiness ----
+    /** A completed session older than this many days no longer counts as the RIR signal. */
+    const val RIR_SIGNAL_MAX_AGE_DAYS = 7
+
     // ---- Progressive Overload: Green state ----
     const val OVERLOAD_PERCENT_MIN = 2.5f
     const val OVERLOAD_PERCENT_MAX = 5.0f

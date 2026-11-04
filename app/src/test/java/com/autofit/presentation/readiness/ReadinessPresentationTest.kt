@@ -39,4 +39,22 @@ class ReadinessPresentationTest {
         assertEquals("Moderate fatigue", stateHeadline(ReadinessLevel.YELLOW))
         assertEquals("Fatigued", stateHeadline(ReadinessLevel.RED))
     }
+
+    @Test fun basedOn_rhrLine() {
+        assertEquals(
+            "Resting heart rate: +1.7% vs your 7-day average (60 bpm)",
+            rhrBasedOnText(1.7f, 60, hcReading = true)
+        )
+        assertEquals("Resting heart rate: no reading today", rhrBasedOnText(null, null, hcReading = true))
+        assertEquals("Resting heart rate: not connected", rhrBasedOnText(null, null, hcReading = false))
+    }
+
+    @Test fun basedOn_rirLine() {
+        // 2026-09-14 is a Monday
+        assertEquals(
+            "Last session effort: RIR +0.5 vs target (Mon, Push A)",
+            rirBasedOnText(0.5f, java.time.LocalDate.of(2026, 9, 14), "Push A")
+        )
+        assertEquals("No session in the last 7 days", rirBasedOnText(null, null, null))
+    }
 }

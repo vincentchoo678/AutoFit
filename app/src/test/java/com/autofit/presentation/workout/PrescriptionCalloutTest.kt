@@ -119,7 +119,7 @@ class PrescriptionCalloutTest {
         assertEquals("Green, increase load", readinessLine(ReadinessLevel.GREEN, true))
         assertEquals("Yellow, hold loads", readinessLine(ReadinessLevel.YELLOW, true))
         assertEquals("Red, reduce load", readinessLine(ReadinessLevel.RED, true))
-        assertEquals("Not evaluated, holding loads (Yellow)", readinessLine(ReadinessLevel.YELLOW, false))
+        assertEquals("Yellow, not enough data yet, holding loads", readinessLine(ReadinessLevel.YELLOW, false))
     }
 
     @Test fun progress_isTickedOverTotal() {

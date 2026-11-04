@@ -315,7 +315,7 @@ fun WorkoutBody(
         }
 
         StatusDotLine(
-            text = readinessLine(state.readinessLevel, state.readinessEvaluatedToday),
+            text = readinessLine(state.readinessLevel, state.readinessHasData),
             dotColor = state.readinessLevel.flagColor(),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
         )
@@ -887,7 +887,7 @@ private fun WorkoutPreviewHost(state: WorkoutUiState, now: Long = 1_000_000L) {
 
 private fun previewState(vararg exercises: ActiveExerciseUiState, timer: RestTimerState? = null) = WorkoutUiState(
     isLoading = false, routineDayName = "Push A", startedAtMillis = 0L, readinessLevel = ReadinessLevel.GREEN,
-    readinessEvaluatedToday = true, exercises = exercises.toList(), restTimer = timer
+    readinessHasData = true, exercises = exercises.toList(), restTimer = timer
 )
 
 @Preview(showBackground = true, heightDp = 900)

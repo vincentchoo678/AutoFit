@@ -1,33 +1,32 @@
 package com.autofit.presentation.readiness
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,13 +37,9 @@ import com.autofit.BuildConfig
 import com.autofit.data.healthconnect.DebugRhrSeeder
 import com.autofit.data.healthconnect.HealthConnectManager
 import com.autofit.data.healthconnect.SeedResult
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.launch
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
 import com.autofit.presentation.common.flagColor
@@ -61,10 +56,10 @@ import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.SegmentedFlagBar
 import com.autofit.presentation.common.ui.StatBlock
 import com.autofit.presentation.common.ui.StatusDotLine
-import com.autofit.presentation.common.ui.StepperRow
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -79,15 +74,10 @@ fun ReadinessScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Keyed on the suggestions so a late-arriving value is applied; edits made afterwards are kept
-    // because the key only changes when the suggestion itself changes (e.g. after a new workout).
-    // rememberSaveable (not remember) so a rotation does not reset what the user typed in.
-    var targetRir by rememberSaveable(uiState.suggestedTargetRir) { mutableFloatStateOf(uiState.suggestedTargetRir ?: 2f) }
-    var actualRir by rememberSaveable(uiState.suggestedActualRir) { mutableFloatStateOf(uiState.suggestedActualRir ?: 2f) }
 
-    // The Readiness ViewModel outlives a workout, so re-read the last session whenever we come back.
+    // Assessing is free (it saves nothing), so re-read whenever the screen comes back, e.g. after a workout.
     LifecycleResumeEffect(Unit) {
-        viewModel.refreshSuggestion()
+        viewModel.refresh()
         onPauseOrDispose { }
     }
 
@@ -99,15 +89,10 @@ fun ReadinessScreen(
 
     ReadinessContent(
         state = uiState,
-        targetRir = targetRir,
-        actualRir = actualRir,
         today = LocalDate.now(),
-        onTargetRirChange = { targetRir = it },
-        onActualRirChange = { actualRir = it },
         onConnectClick = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
         onSkipHealthConnect = { viewModel.enableFallbackMode(true) },
         onUseHealthConnectAgain = { viewModel.enableFallbackMode(false) },
-        onEvaluate = { viewModel.evaluateTodayReadiness(targetRir, actualRir) },
         onOpenProfile = onOpenProfile,
         onChooseWorkout = onChooseWorkout,
         // Debug builds only: the Health Connect test-data card. Null in release, so nothing is composed.
@@ -120,19 +105,14 @@ fun ReadinessScreen(
     )
 }
 
-/** Stateless: everything comes from [state] and the callbacks, so previews can drive every mockup state. */
+/** Stateless read-only "why" page: everything comes from [state], so previews can drive every state. */
 @Composable
 fun ReadinessContent(
     state: ReadinessUiState,
-    targetRir: Float,
-    actualRir: Float,
     today: LocalDate,
-    onTargetRirChange: (Float) -> Unit,
-    onActualRirChange: (Float) -> Unit,
     onConnectClick: () -> Unit,
     onSkipHealthConnect: () -> Unit,
     onUseHealthConnectAgain: () -> Unit,
-    onEvaluate: () -> Unit,
     onOpenProfile: () -> Unit,
     onChooseWorkout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -162,67 +142,34 @@ fun ReadinessContent(
             )
         }
 
-        if (state.isLoading) {
+        val assessment = state.assessment
+        if (state.isLoading || assessment == null) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
             }
         } else {
-            val level = state.readinessLevel
-            if (level == null) {
+            val level = assessment.level
+            StateCard(level, assessment)
+            StatsRow(assessment)
+            PrescriptionCard(level, assessment.consecutiveReds)
+            if (assessment.isDeload) {
                 AppCard {
-                    Text("Not evaluated yet", style = MaterialTheme.typography.titleMedium)
+                    Text(deloadVolumeTitle(), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Until you evaluate, today's workout holds your loads (Yellow).",
+                        deloadExplanation(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = AutoFitColors.TextBody,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-            } else {
-                val deload = isDeload(level, state.consecutiveRedFlags)
-                StateCard(level, state)
-                StatsRow(state, level)
-                PrescriptionCard(level, state.consecutiveRedFlags)
-                if (deload) {
-                    AppCard {
-                        Text(deloadVolumeTitle(), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            deloadExplanation(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AutoFitColors.TextBody,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
             }
 
-            RirSection(
-                targetRir = targetRir,
-                actualRir = actualRir,
-                suggestionLabel = state.suggestionLabel ?: "No recent workout data: adjust manually.",
-                onTargetRirChange = onTargetRirChange,
-                onActualRirChange = onActualRirChange
+            BasedOnCard(state, assessment)
+
+            PrimaryButton(
+                if (assessment.isDeload) "Start deload session" else "Choose today's workout",
+                onClick = onChooseWorkout
             )
-
-            state.errorMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (level == null) {
-                    PrimaryButton("Evaluate readiness", onClick = onEvaluate)
-                } else {
-                    SecondaryButton("Re-evaluate", onClick = onEvaluate)
-                    PrimaryButton(
-                        if (isDeload(level, state.consecutiveRedFlags)) "Start deload session" else "Choose today's workout",
-                        onClick = onChooseWorkout
-                    )
-                }
-                // Before evaluation the workout is still reachable (it holds loads at Yellow), as before.
-                if (level == null) {
-                    SecondaryButton("Choose today's workout", onClick = onChooseWorkout)
-                }
-            }
 
             if (state.isFallbackModeEnabled) {
                 TextAction("RIR-only mode on. Use Health Connect again", onClick = onUseHealthConnectAgain)
@@ -271,7 +218,7 @@ private fun HealthConnectCard(
 }
 
 @Composable
-private fun StateCard(level: ReadinessLevel, state: ReadinessUiState) {
+private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
     FlagCard(level) {
         SegmentedFlagBar(level)
         Text(
@@ -292,26 +239,26 @@ private fun StateCard(level: ReadinessLevel, state: ReadinessUiState) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             FlagPill(level)
-            if (level == ReadinessLevel.RED && state.consecutiveRedFlags >= 2) {
+            if (level == ReadinessLevel.RED && assessment.consecutiveReds >= 2) {
                 Text(
-                    "${state.consecutiveRedFlags} fatigued sessions in a row",
+                    "${assessment.consecutiveReds} fatigued sessions in a row",
                     style = MaterialTheme.typography.labelSmall
                 )
             }
             // No green streak caption: the app does not track one.
-            if (state.usedFallback) OutlinedPill("RIR-only mode")
+            if (assessment.rhrDeviationPct == null && assessment.rirDelta != null) OutlinedPill("RIR-only mode")
         }
     }
 }
 
 @Composable
-private fun StatsRow(state: ReadinessUiState, level: ReadinessLevel) {
+private fun StatsRow(assessment: Assessment) {
     // A value only takes a flag colour when that signal's OWN classification is Yellow/Red.
     fun tint(signal: ReadinessLevel): Color =
         if (signal == ReadinessLevel.GREEN) AutoFitColors.Ink else signal.flagColor()
 
-    val rhr = state.rhrDeviationPercent
-    val rir = state.rirDelta
+    val rhr = assessment.rhrDeviationPct
+    val rir = assessment.rirDelta
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         StatBlock(
             value = rhr?.let { formatSignedPercent(it.toDouble()) },
@@ -323,19 +270,18 @@ private fun StatsRow(state: ReadinessUiState, level: ReadinessLevel) {
             label = "RIR delta",
             valueColor = rir?.let { tint(classifyRirDelta(it)) } ?: AutoFitColors.Ink
         )
-        // Baseline is only known right after an evaluation (it is not stored), so it may be "--".
-        StatBlock(value = state.baselineBpm?.toString(), label = "Baseline bpm")
+        StatBlock(value = assessment.baselineBpm?.toString(), label = "Baseline bpm")
     }
 }
 
 @Composable
-private fun PrescriptionCard(level: ReadinessLevel, consecutiveRedFlags: Int) {
+private fun PrescriptionCard(level: ReadinessLevel, consecutiveReds: Int) {
     InkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Today's prescription", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.TextDisabled)
                 Text(
-                    prescriptionHeadline(level, consecutiveRedFlags),
+                    prescriptionHeadline(level, consecutiveReds),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
                     color = AutoFitColors.OnInk,
                     modifier = Modifier.padding(top = 4.dp)
@@ -346,39 +292,33 @@ private fun PrescriptionCard(level: ReadinessLevel, consecutiveRedFlags: Int) {
     }
 }
 
+/** "Based on": which signals produced the flag. Each row has a dot in that signal's own flag colour. */
 @Composable
-private fun RirSection(
-    targetRir: Float,
-    actualRir: Float,
-    suggestionLabel: String,
-    onTargetRirChange: (Float) -> Unit,
-    onActualRirChange: (Float) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            Text("Session RIR", style = MaterialTheme.typography.titleMedium)
-            Text(suggestionLabel, style = MaterialTheme.typography.labelSmall)
+private fun BasedOnCard(state: ReadinessUiState, assessment: Assessment) {
+    val rhr = assessment.rhrDeviationPct
+    val rir = assessment.rirDelta
+    val hcReading = state.healthConnectAvailability == HealthConnectAvailability.Available && !state.isFallbackModeEnabled
+    AppCard {
+        Text("Based on", style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusDotLine(
+                text = rhrBasedOnText(rhr, assessment.baselineBpm, hcReading),
+                dotColor = rhr?.let { classifyRhrDeviation(it).flagColor() } ?: AutoFitColors.TextDisabled,
+                textColor = AutoFitColors.TextBody
+            )
+            StatusDotLine(
+                text = rirBasedOnText(rir, assessment.lastSessionDate, assessment.lastSessionName),
+                dotColor = rir?.let { classifyRirDelta(it).flagColor() } ?: AutoFitColors.TextDisabled,
+                textColor = AutoFitColors.TextBody
+            )
+            if (!assessment.hasData) {
+                Text(NOT_ENOUGH_DATA_TEXT, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+            }
         }
-        StepperRow(
-            label = "Target",
-            valueText = String.format(Locale.US, "%.1f", targetRir),
-            onMinus = { onTargetRirChange((targetRir - 0.5f).coerceAtLeast(0f)) },
-            onPlus = { onTargetRirChange((targetRir + 0.5f).coerceAtMost(5f)) },
-            minusEnabled = targetRir > 0f,
-            plusEnabled = targetRir < 5f
-        )
-        StepperRow(
-            label = "Achieved",
-            valueText = String.format(Locale.US, "%.1f", actualRir),
-            onMinus = { onActualRirChange((actualRir - 0.5f).coerceAtLeast(0f)) },
-            onPlus = { onActualRirChange((actualRir + 0.5f).coerceAtMost(5f)) },
-            minusEnabled = actualRir > 0f,
-            plusEnabled = actualRir < 5f
-        )
     }
 }
 
-// ---- Previews: one per mockup state, fake UiState values ----
+// ---- Previews: one per state, fake UiState values ----
 
 private val PreviewDay: LocalDate = LocalDate.of(2026, 9, 17)
 
@@ -386,50 +326,53 @@ private val PreviewDay: LocalDate = LocalDate.of(2026, 9, 17)
 private fun PreviewHost(state: ReadinessUiState) {
     AutoFitTheme {
         ReadinessContent(
-            state = state, targetRir = 2f, actualRir = 2.5f, today = PreviewDay,
-            onTargetRirChange = {}, onActualRirChange = {}, onConnectClick = {}, onSkipHealthConnect = {},
-            onUseHealthConnectAgain = {}, onEvaluate = {}, onOpenProfile = {}, onChooseWorkout = {}
+            state = state, today = PreviewDay, onConnectClick = {}, onSkipHealthConnect = {},
+            onUseHealthConnectAgain = {}, onOpenProfile = {}, onChooseWorkout = {}
         )
     }
 }
 
-private val PreviewBase = ReadinessUiState(
-    isLoading = false,
-    healthConnectAvailability = HealthConnectAvailability.Available,
-    suggestionLabel = "Based on your last workout: Push A, 15 Sep 2026"
+private fun assessment(
+    level: ReadinessLevel,
+    rhr: Float? = null,
+    baseline: Int? = null,
+    rir: Float? = null,
+    reds: Int = 0
+) = Assessment(
+    level = level, rhrDeviationPct = rhr, baselineBpm = baseline, todayBpm = null, rirDelta = rir,
+    lastSessionDate = rir?.let { PreviewDay.minusDays(2) }, lastSessionName = rir?.let { "Push A" },
+    consecutiveReds = reds, isDeload = reds >= 2, reasons = emptyList()
 )
 
-@Preview(showBackground = true, heightDp = 900)
+private val PreviewBase = ReadinessUiState(isLoading = false, healthConnectAvailability = HealthConnectAvailability.Available)
+
+@Preview(showBackground = true, heightDp = 1000)
 @Composable
 private fun ReadinessGreenPreview() = PreviewHost(
-    PreviewBase.copy(
-        hasEvaluatedToday = true, readinessLevel = ReadinessLevel.GREEN,
-        rhrDeviationPercent = 1.7f, rirDelta = 0.5f, baselineBpm = 60
-    )
+    PreviewBase.copy(assessment = assessment(ReadinessLevel.GREEN, rhr = 1.7f, baseline = 60, rir = 0.5f))
 )
 
-@Preview(showBackground = true, heightDp = 1000)
+@Preview(showBackground = true, heightDp = 1100)
 @Composable
 private fun ReadinessRedDeloadPreview() = PreviewHost(
-    PreviewBase.copy(
-        hasEvaluatedToday = true, readinessLevel = ReadinessLevel.RED, consecutiveRedFlags = 2,
-        rhrDeviationPercent = 8.4f, rirDelta = -1.5f, baselineBpm = 58
-    )
+    PreviewBase.copy(assessment = assessment(ReadinessLevel.RED, rhr = 8.4f, baseline = 58, rir = -1.5f, reds = 2))
 )
 
-@Preview(showBackground = true, heightDp = 1000)
+@Preview(showBackground = true, heightDp = 1100)
 @Composable
 private fun ReadinessRirOnlyYellowPreview() = PreviewHost(
     PreviewBase.copy(
         healthConnectAvailability = HealthConnectAvailability.PermissionsNotGranted,
-        showPermissionRequestBanner = true, hasEvaluatedToday = true, readinessLevel = ReadinessLevel.YELLOW,
-        usedFallback = true, rirDelta = -0.5f
+        showPermissionRequestBanner = true,
+        assessment = assessment(ReadinessLevel.YELLOW, rir = -0.5f)
     )
 )
 
-@Preview(showBackground = true, heightDp = 800)
+@Preview(showBackground = true, heightDp = 900)
 @Composable
-private fun ReadinessNotEvaluatedPreview() = PreviewHost(PreviewBase)
+private fun ReadinessNotEnoughDataPreview() = PreviewHost(
+    PreviewBase.copy(assessment = assessment(ReadinessLevel.YELLOW))
+)
 
 // ---- Debug-only Health Connect test-data card (only composed when BuildConfig.DEBUG) ----
 
@@ -455,7 +398,7 @@ private fun DebugSeederHost(availability: HealthConnectAvailability, onChanged: 
         val outcome: SeedResult = if (action.bpm == null) seeder.clear() else seeder.seed(action.bpm)
         result = outcome.message
         busy = false
-        onChanged() // refresh Health Connect availability; the user then taps Evaluate as normal
+        onChanged() // refresh Health Connect availability; the screen re-assesses by itself
     }
 
     val launcher = rememberLauncherForActivityResult(

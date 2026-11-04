@@ -79,6 +79,15 @@ class AutoFitApplication : Application() {
         )
     }
 
+    /** Automatic readiness: gathers RHR + last-session RIR itself and never saves (see FinishWorkoutUseCase). */
+    val assessReadiness: com.autofit.domain.readiness.AssessReadinessUseCase by lazy {
+        com.autofit.domain.readiness.AssessReadinessUseCase(rhrDataSource, workoutRepository, readinessRepository)
+    }
+
+    val finishWorkout: com.autofit.domain.workout.FinishWorkoutUseCase by lazy {
+        com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository)
+    }
+
     val masterExerciseRepository: MasterExerciseRepository by lazy {
         MasterExerciseRepositoryImpl(
             masterExerciseDao = database.masterExerciseDao()

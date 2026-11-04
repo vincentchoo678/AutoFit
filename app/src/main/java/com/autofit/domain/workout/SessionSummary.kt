@@ -66,6 +66,15 @@ fun classifyRhrDeviation(deviationPercent: Float): ReadinessLevel = when {
 /** Nearest 0.5, clamped to 0..5 (the Readiness stepper range). */
 fun roundToHalfRir(value: Float): Float = ((value * 2f).roundToInt() / 2f).coerceIn(0f, 5f)
 
+/**
+ * The ONE formula for a session's RIR delta: mean of (achieved - target) over the sets that have BOTH
+ * values. Null when no set qualifies. Used by the workout summary and by automatic readiness.
+ */
+fun sessionRirDelta(sets: List<SessionSet>): Double? {
+    val deltas = sets.mapNotNull { s -> s.targetRir?.let { target -> (s.rirAchieved - target).toDouble() } }
+    return if (deltas.isEmpty()) null else deltas.average()
+}
+
 /** [sets] must already be in logged order; exercise order in the result follows first appearance. */
 fun buildSessionSummary(
     workoutId: Long,
@@ -93,7 +102,7 @@ fun buildSessionSummary(
     } else {
         val avgTarget = targeted.map { it.first }.average().toFloat()
         val avgAchieved = targeted.map { it.second }.average().toFloat()
-        val delta = avgAchieved - avgTarget
+        val delta = (sessionRirDelta(sets) ?: 0.0).toFloat()
         SessionEffort(avgTarget, avgAchieved, delta, classifyRirDelta(delta))
     }
 

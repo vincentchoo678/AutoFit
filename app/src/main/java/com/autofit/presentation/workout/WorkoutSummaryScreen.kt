@@ -25,6 +25,7 @@ import com.autofit.domain.workout.ExerciseSessionSummary
 import com.autofit.domain.workout.SessionEffort
 import com.autofit.domain.workout.WorkoutSessionSummary
 import com.autofit.presentation.common.format.formatKg
+import com.autofit.presentation.common.format.formatSignedDelta
 import com.autofit.presentation.common.format.formatVolume
 import com.autofit.presentation.common.ui.FlagPill
 import com.autofit.presentation.common.ui.HeroNumber
@@ -134,7 +135,10 @@ private fun EffortCaption(effort: SessionEffort?) {
             color = AutoFitColors.TextBody
         )
         FlagPill(effort.level, label = effortLabel(effort.level))
-        Text("This feeds tomorrow's readiness check.", style = MaterialTheme.typography.labelSmall)
+        Text(
+            "This session's effort (RIR ${formatSignedDelta(effort.delta.toDouble())} vs target) feeds your next readiness check.",
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
 

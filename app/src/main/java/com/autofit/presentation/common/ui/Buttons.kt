@@ -100,8 +100,8 @@ fun TextAction(
 private fun ButtonsPreview() {
     AutoFitTheme {
         Column(Modifier.padding(20.dp)) {
-            PrimaryButton("Evaluate readiness", {})
-            SecondaryButton("Re-evaluate", {}, Modifier.padding(top = 8.dp))
+            PrimaryButton("Choose today's workout", {})
+            SecondaryButton("Add exercises", {}, Modifier.padding(top = 8.dp))
             PrimaryButton("Disabled", {}, Modifier.padding(top = 8.dp), enabled = false)
             PrimaryButton("Connect", {}, Modifier.padding(top = 8.dp), compact = true)
             TextAction("Skip for now", {})

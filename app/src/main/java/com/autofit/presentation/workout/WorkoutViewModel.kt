@@ -22,7 +22,9 @@ import com.autofit.domain.swap.selectSwapCandidates
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.routine.defaultRoutineExercise
-import com.autofit.domain.repository.ReadinessRepository
+import com.autofit.domain.readiness.AssessReadinessUseCase
+import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.workout.FinishWorkoutUseCase
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.SetInputResult
@@ -91,8 +93,8 @@ data class WorkoutUiState(
     val startedAtMillis: Long = 0L,
     /** The level that drove this session's load prescriptions. */
     val readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW,
-    /** False when readiness wasn't checked today and [readinessLevel] is just the YELLOW default. */
-    val readinessEvaluatedToday: Boolean = false,
+    /** False only when no signal existed, so [readinessLevel] is just the YELLOW default (no evidence). */
+    val readinessHasData: Boolean = true,
     val exercises: List<ActiveExerciseUiState> = emptyList(),
     val restTimer: RestTimerState? = null,
     /** Non-null while the "N sets aren't ticked" dialog is showing. */
@@ -122,7 +124,8 @@ class WorkoutViewModel(
     private val plannedExercises: List<PlannedExercise>,
     private val experienceLevel: ExperienceLevel,
     private val workoutRepository: WorkoutRepository,
-    private val readinessRepository: ReadinessRepository,
+    private val assessReadiness: AssessReadinessUseCase,
+    private val finishWorkout: FinishWorkoutUseCase,
     private val suggestSwap: SuggestExerciseSwapUseCase,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val profileRepository: ProfileRepository,
@@ -140,6 +143,12 @@ class WorkoutViewModel(
      * would be the unsafe direction to fail in.
      */
     private var readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW
+
+    /**
+     * The automatic assessment used for every prescription of this session. Computed ONCE at session start
+     * (the ViewModel survives rotation, so recomposition never re-assesses) and saved only on Finish.
+     */
+    private var assessment: Assessment? = null
 
     private val prescribeOverload = PrescribeOverloadUseCase(calculateOverload)
 
@@ -159,10 +168,10 @@ class WorkoutViewModel(
 
     init {
         viewModelScope.launch {
-            // TODAY only: an older day's GREEN must never drive load increases. No assessment today -> YELLOW.
-            val today = readinessRepository.getAssessmentForDate(LocalDate.now())
-            readinessLevel = today?.assessment?.level ?: ReadinessLevel.YELLOW
-            val evaluatedToday = today != null
+            // Fresh automatic assessment (RHR + last session's RIR). No evidence at all -> YELLOW, never GREEN.
+            val assessed = assessReadiness()
+            assessment = assessed
+            readinessLevel = assessed.level
 
             // Picker data for "Add Exercises". Missing profile -> treat as everything available.
             val allExercises = masterExerciseRepository.getAll().sortedBy { it.name.lowercase() }
@@ -179,7 +188,7 @@ class WorkoutViewModel(
                     routineDayName = routineDayName,
                     startedAtMillis = startedAt,
                     readinessLevel = readinessLevel,
-                    readinessEvaluatedToday = evaluatedToday,
+                    readinessHasData = assessed.hasData,
                     allExercises = allExercises,
                     availableEquipment = equipment,
                     exercises = exerciseStates
@@ -216,7 +225,9 @@ class WorkoutViewModel(
         )
         val previous = workoutRepository.getPreviousSessionSets(exercise.id, workoutId)
         val isBodyweight = exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
-        val prescription = resolvePrescription(log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir)
+        // The saved streak excludes today's assessment; consecutiveReds adds it when today is Red.
+        val streakAdjusted = log?.let { l -> assessment?.let { l.copy(consecutiveRedFlags = it.consecutiveReds) } ?: l }
+        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir)
         val restSeconds = defaultRestSeconds(exercise.isCompound)
 
         return ActiveExerciseUiState(
@@ -649,7 +660,8 @@ class WorkoutViewModel(
         val workoutId = _uiState.value.workoutId ?: return
         viewModelScope.launch {
             // Wait for any in-flight tick/untick writes so they are not lost.
-            writeMutex.withLock { workoutRepository.completeWorkout(workoutId) }
+            // Completes the workout and saves the assessment used for it (one row per finished workout).
+            writeMutex.withLock { finishWorkout(workoutId, assessment) }
             cancelRest()
             _uiState.update { it.copy(isCompleted = true) }
         }
@@ -681,7 +693,8 @@ class WorkoutViewModel(
         private val plannedExercises: List<PlannedExercise>,
         private val experienceLevel: ExperienceLevel,
         private val workoutRepository: WorkoutRepository,
-        private val readinessRepository: ReadinessRepository,
+        private val assessReadiness: AssessReadinessUseCase,
+        private val finishWorkout: FinishWorkoutUseCase,
         private val suggestSwap: SuggestExerciseSwapUseCase,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val profileRepository: ProfileRepository,
@@ -694,7 +707,8 @@ class WorkoutViewModel(
                 plannedExercises = plannedExercises,
                 experienceLevel = experienceLevel,
                 workoutRepository = workoutRepository,
-                readinessRepository = readinessRepository,
+                assessReadiness = assessReadiness,
+                finishWorkout = finishWorkout,
                 suggestSwap = suggestSwap,
                 masterExerciseRepository = masterExerciseRepository,
                 profileRepository = profileRepository,
