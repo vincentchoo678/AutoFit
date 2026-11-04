@@ -1,6 +1,7 @@
 package com.autofit.presentation.workout
 
 import com.autofit.domain.model.OverloadActionType
+import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.ReadinessLevel
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -70,6 +71,47 @@ class PrescriptionCalloutTest {
         assertEquals(
             PrescriptionCallout.Flagged("Up 2.5% from 28.75 kg", reason),
             callout(info(OverloadActionType.INCREASE_LOAD, 2.5f, 28.75f, 30f))
+        )
+    }
+
+    // ---- rep-based (bodyweight) callouts ----
+
+    private fun reps(type: OverloadActionType, previous: Int, target: Int, pct: Float = 0f, top: Boolean = false) =
+        PrescriptionInfo(type, pct, 0f, 0f, OverloadBasis.REPS, previous, target, repMax = 20, topOfRange = top)
+
+    @Test fun reps_upOneAndTwo() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Up 1 rep: aim for 13 reps", reason),
+            callout(reps(OverloadActionType.INCREASE_REPS, 12, 13), bodyweight = true)
+        )
+        assertEquals(
+            PrescriptionCallout.Flagged("Up 2 reps: aim for 14 reps", reason),
+            callout(reps(OverloadActionType.INCREASE_REPS, 12, 14), bodyweight = true)
+        )
+    }
+
+    @Test fun reps_hold() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 12 reps", reason),
+            callout(reps(OverloadActionType.MAINTAIN, 12, 12), bodyweight = true)
+        )
+    }
+
+    @Test fun reps_redAndDeload() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Down to 10 reps (-15%)", reason),
+            callout(reps(OverloadActionType.REDUCE_LOAD, 12, 10, pct = -15f), bodyweight = true)
+        )
+        assertEquals(
+            PrescriptionCallout.Flagged("Deload: 10 reps (-20%)", reason),
+            callout(reps(OverloadActionType.DELOAD, 12, 10, pct = -20f), bodyweight = true)
+        )
+    }
+
+    @Test fun reps_topOfRange() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Top of your rep range: add 2.5 kg or keep at 20 reps", reason),
+            callout(reps(OverloadActionType.MAINTAIN, 20, 20, top = true), bodyweight = true)
         )
     }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- DEBUG BUILDS ONLY: lets the Readiness test-data seeder write resting heart rate records.
+         Deliberately absent from the main manifest, so release builds never ask for write access. -->
+    <uses-permission android:name="android.permission.health.WRITE_RESTING_HEART_RATE" />
+
+</manifest>

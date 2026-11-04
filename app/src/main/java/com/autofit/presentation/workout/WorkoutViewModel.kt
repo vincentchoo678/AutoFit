@@ -8,7 +8,10 @@ import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
+import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
@@ -138,6 +141,8 @@ class WorkoutViewModel(
      */
     private var readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW
 
+    private val prescribeOverload = PrescribeOverloadUseCase(calculateOverload)
+
     private var restJob: Job? = null
 
     /** Owned by the ViewModel, so rotating the screen never starts a second AI call. */
@@ -209,8 +214,9 @@ class WorkoutViewModel(
             targetRir = targetRir,
             experienceLevel = experienceLevel
         )
-        val prescription = resolvePrescription(log)
         val previous = workoutRepository.getPreviousSessionSets(exercise.id, workoutId)
+        val isBodyweight = exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
+        val prescription = resolvePrescription(log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir)
         val restSeconds = defaultRestSeconds(exercise.isCompound)
 
         return ActiveExerciseUiState(
@@ -231,7 +237,11 @@ class WorkoutViewModel(
                 repRangeLow = repRangeLow,
                 targetRir = targetRir,
                 previous = previous
-            ).map { it.copy(rowId = nextRowId++, restSeconds = restSeconds) },
+            ).map {
+                // Rep-based exercises leave "+kg" blank: the prescription is in reps.
+                val row = if (prescription.info?.basis == OverloadBasis.REPS) it.copy(kgText = "") else it
+                row.copy(rowId = nextRowId++, restSeconds = restSeconds)
+            },
             restSeconds = restSeconds
         )
     }
@@ -246,11 +256,35 @@ class WorkoutViewModel(
     }
 
     /** Null log (never performed before) -> no auto-computed weight, ask the user to set a starting point instead. */
-    private fun resolvePrescription(log: PerformanceLog?): Prescription {
-        if (log == null) {
-            return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
+    private fun resolvePrescription(
+        log: PerformanceLog?,
+        previous: List<PreviousSet>,
+        isBodyweight: Boolean,
+        repRangeLow: Int,
+        repRangeHigh: Int,
+        targetRir: Float
+    ): Prescription {
+        val recommendation: OverloadRecommendation = prescribeOverload(
+            log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel
+        ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
+
+        if (recommendation.basis == OverloadBasis.REPS) {
+            // Reps are the overload variable; weight stays blank. Numbers are shown as computed.
+            val info = PrescriptionInfo(
+                actionType = recommendation.actionType,
+                percentChange = recommendation.percentChange,
+                previousWeightKg = 0f,
+                recommendedWeightKg = 0f,
+                basis = OverloadBasis.REPS,
+                previousReps = previous.maxOf { it.reps },
+                recommendedReps = recommendation.recommendedReps,
+                repMax = repRangeHigh,
+                topOfRange = recommendation.topOfRange
+            )
+            return Prescription(null, recommendation.recommendedReps, recommendation.rationale, false, info)
         }
-        val recommendation: OverloadRecommendation = calculateOverload(log, readinessLevel)
+        // Weighted path: `log` is non-null here (the entry point only returns WEIGHT for a non-null log).
+        requireNotNull(log)
         val info = PrescriptionInfo(
             actionType = recommendation.actionType,
             percentChange = recommendation.percentChange,

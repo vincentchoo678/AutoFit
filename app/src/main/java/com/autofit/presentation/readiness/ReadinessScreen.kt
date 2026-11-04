@@ -33,7 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.AutoFitApplication
+import com.autofit.BuildConfig
+import com.autofit.data.healthconnect.DebugRhrSeeder
 import com.autofit.data.healthconnect.HealthConnectManager
+import com.autofit.data.healthconnect.SeedResult
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.workout.classifyRhrDeviation
@@ -101,6 +110,12 @@ fun ReadinessScreen(
         onEvaluate = { viewModel.evaluateTodayReadiness(targetRir, actualRir) },
         onOpenProfile = onOpenProfile,
         onChooseWorkout = onChooseWorkout,
+        // Debug builds only: the Health Connect test-data card. Null in release, so nothing is composed.
+        debugContent = if (BuildConfig.DEBUG) {
+            { DebugSeederHost(availability = uiState.healthConnectAvailability, onChanged = viewModel::onPermissionRequestHandled) }
+        } else {
+            null
+        },
         modifier = modifier
     )
 }
@@ -120,7 +135,8 @@ fun ReadinessContent(
     onEvaluate: () -> Unit,
     onOpenProfile: () -> Unit,
     onChooseWorkout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    debugContent: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -213,6 +229,8 @@ fun ReadinessContent(
             } else if (state.healthConnectAvailability == HealthConnectAvailability.Available) {
                 StatusDotLine("Health Connect syncing resting heart rate", AutoFitColors.Recovered)
             }
+
+            debugContent?.invoke()
         }
     }
 }
@@ -412,3 +430,100 @@ private fun ReadinessRirOnlyYellowPreview() = PreviewHost(
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun ReadinessNotEvaluatedPreview() = PreviewHost(PreviewBase)
+
+// ---- Debug-only Health Connect test-data card (only composed when BuildConfig.DEBUG) ----
+
+/** A tapped preset waiting for the write permission; null bpm = "Clear". */
+private data class PendingSeed(val bpm: Long?)
+
+/**
+ * Stateful host: lives outside the ViewModel on purpose (test tooling, no UiState pollution). It takes the
+ * seeder from the Application, requests write access through the same Health Connect permission contract
+ * as the Connect button, and runs the pending action once the write permission is granted.
+ */
+@Composable
+private fun DebugSeederHost(availability: HealthConnectAvailability, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val seeder = remember { (context.applicationContext as AutoFitApplication).debugRhrSeeder }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<PendingSeed?>(null) }
+
+    suspend fun run(action: PendingSeed) {
+        busy = true
+        val outcome: SeedResult = if (action.bpm == null) seeder.clear() else seeder.seed(action.bpm)
+        result = outcome.message
+        busy = false
+        onChanged() // refresh Health Connect availability; the user then taps Evaluate as normal
+    }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = HealthConnectManager.createPermissionRequestContract()
+    ) { granted ->
+        val action = pending
+        pending = null
+        if (action != null) {
+            if (DebugRhrSeeder.WRITE_PERMISSION in granted) scope.launch { run(action) }
+            else result = "Write permission not granted."
+        }
+    }
+
+    fun request(action: PendingSeed) {
+        scope.launch {
+            if (seeder.hasWritePermission()) {
+                run(action)
+            } else {
+                pending = action
+                launcher.launch(HealthConnectManager.REQUIRED_PERMISSIONS + DebugRhrSeeder.WRITE_PERMISSION)
+            }
+        }
+    }
+
+    val unavailable = availability == HealthConnectAvailability.NotInstalled ||
+        availability == HealthConnectAvailability.UpdateRequired
+    DebugSeederCard(
+        enabled = !unavailable && !busy,
+        caption = if (unavailable) "Health Connect isn't available on this device." else null,
+        resultLine = result,
+        onGreen = { request(PendingSeed(61)) },
+        onYellow = { request(PendingSeed(63)) },
+        onRed = { request(PendingSeed(65)) },
+        onClear = { request(PendingSeed(null)) }
+    )
+}
+
+/** Stateless card. The baseline is 7 days at 60 bpm, so 61/63/65 bpm = +1.7% / +5% / +8.3%. */
+@Composable
+private fun DebugSeederCard(
+    enabled: Boolean,
+    caption: String?,
+    resultLine: String?,
+    onGreen: () -> Unit,
+    onYellow: () -> Unit,
+    onRed: () -> Unit,
+    onClear: () -> Unit
+) {
+    AppCard {
+        Text("Test data (debug)", style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("Green: today 61 bpm (+1.7%)", onClick = onGreen, enabled = enabled)
+            SecondaryButton("Yellow: today 63 bpm (+5%)", onClick = onYellow, enabled = enabled)
+            SecondaryButton("Red: today 65 bpm (+8.3%)", onClick = onRed, enabled = enabled)
+            SecondaryButton("Clear", onClick = onClear, enabled = enabled)
+        }
+        (caption ?: resultLine)?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DebugSeederCardPreview() {
+    AutoFitTheme {
+        Column(Modifier.padding(20.dp)) {
+            DebugSeederCard(true, null, "Seeded 8 readings", {}, {}, {}, {})
+        }
+    }
+}

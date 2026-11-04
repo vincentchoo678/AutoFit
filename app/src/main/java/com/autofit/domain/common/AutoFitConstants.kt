@@ -45,6 +45,22 @@ object AutoFitConstants {
     /** Consecutive red flags required before a single reduction escalates to a full deload. */
     const val CONSECUTIVE_RED_FLAGS_FOR_DELOAD = 2
 
+    // ---- Progressive Overload: bodyweight (rep-based) ----
+    /** Reps added per step on a Green/Yellow-met day. */
+    const val BW_REP_STEP = 1
+
+    /** RIR surplus (achieved - target) at or above which Green adds two steps instead of one. */
+    const val BW_BONUS_REP_RIR_SURPLUS = 2.0f
+
+    /** Single Red: reps are multiplied by this (-15%). */
+    const val BW_RED_REP_FACTOR = 0.85f
+
+    /** Deload (2+ reds): reps are multiplied by this (-20%). */
+    const val BW_DELOAD_REP_FACTOR = 0.80f
+
+    /** Suggested added load (kg) once a bodyweight exercise tops its rep range. */
+    const val BW_SUGGESTED_ADDED_LOAD_KG = 2.5f
+
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f

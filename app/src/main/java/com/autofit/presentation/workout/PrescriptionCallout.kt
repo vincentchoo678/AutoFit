@@ -2,6 +2,7 @@ package com.autofit.presentation.workout
 
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.OverloadActionType
+import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.presentation.common.format.formatKg
 import java.util.Locale
@@ -16,7 +17,13 @@ data class PrescriptionInfo(
     val actionType: OverloadActionType,
     val percentChange: Float,
     val previousWeightKg: Float,
-    val recommendedWeightKg: Float
+    val recommendedWeightKg: Float,
+    /** REPS = rep-based bodyweight progression; the fields below are only meaningful then. */
+    val basis: OverloadBasis = OverloadBasis.WEIGHT,
+    val previousReps: Int = 0,
+    val recommendedReps: Int = 0,
+    val repMax: Int = 0,
+    val topOfRange: Boolean = false
 )
 
 /** Where an exercise came from in this session (presentation-only chip). */
@@ -36,6 +43,9 @@ fun buildPrescriptionCallout(
     isFirstTime: Boolean,
     isBodyweight: Boolean
 ): PrescriptionCallout {
+    if (info != null && info.basis == OverloadBasis.REPS && !isFirstTime) {
+        return PrescriptionCallout.Flagged(repsTitle(info), rationale)
+    }
     // Bodyweight with nothing to load (first time, or last time logged without added kg).
     if (isBodyweight && (isFirstTime || info == null || info.previousWeightKg == 0f)) {
         return PrescriptionCallout.Neutral("Bodyweight: log reps, +kg optional")
@@ -56,6 +66,24 @@ fun buildPrescriptionCallout(
                 "${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}% volume"
     }
     return PrescriptionCallout.Flagged(title, rationale)
+}
+
+/** Rep-based (bodyweight) callout title. Percentages come from the existing recommendation, not recomputed. */
+private fun repsTitle(info: PrescriptionInfo): String {
+    val target = info.recommendedReps
+    return when {
+        info.topOfRange ->
+            "Top of your rep range: add ${formatKg(AutoFitConstants.BW_SUGGESTED_ADDED_LOAD_KG)} kg or keep at ${info.repMax} reps"
+        info.actionType == OverloadActionType.DELOAD ->
+            "Deload: $target reps (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
+        info.actionType == OverloadActionType.REDUCE_LOAD ->
+            "Down to $target reps (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
+        target > info.previousReps -> {
+            val n = target - info.previousReps
+            "Up $n ${if (n == 1) "rep" else "reps"}: aim for $target reps"
+        }
+        else -> "Same as last time: $target reps"
+    }
 }
 
 /** The "today's readiness" line under the workout header. */

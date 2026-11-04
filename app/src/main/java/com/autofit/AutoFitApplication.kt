@@ -59,6 +59,11 @@ class AutoFitApplication : Application() {
         HealthConnectManager(applicationContext)
     }
 
+    /** Debug test tooling only; lazy, so it costs nothing unless the debug card is used. */
+    val debugRhrSeeder: com.autofit.data.healthconnect.DebugRhrSeeder by lazy {
+        com.autofit.data.healthconnect.DebugRhrSeeder(applicationContext)
+    }
+
     val readinessRepository: ReadinessRepository by lazy {
         ReadinessRepositoryImpl(
             readinessHistoryDao = database.readinessHistoryDao()

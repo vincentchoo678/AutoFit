@@ -43,6 +43,12 @@ data class PerformanceLog(
 )
 
 /**
+ * What the recommendation changes. Bodyweight exercises with no added load are overloaded through
+ * REPS (their weight is 0 kg, so a kg progression would always be 0); everything else is WEIGHT.
+ */
+enum class OverloadBasis { WEIGHT, REPS }
+
+/**
  * Output of the progressive overload calculation — a concrete, ready-to-display
  * prescription for the next session of this exercise.
  */
@@ -52,5 +58,9 @@ data class OverloadRecommendation(
     val recommendedReps: Int,
     /** Signed percent change applied to weight, e.g. +3.5f or -15f. Zero for MAINTAIN/INCREASE_REPS. */
     val percentChange: Float,
-    val rationale: String
+    val rationale: String,
+    /** WEIGHT for the classic path. For REPS, [recommendedReps] is the target and [recommendedWeightKg] is 0. */
+    val basis: OverloadBasis = OverloadBasis.WEIGHT,
+    /** REPS basis only: already at the top of the rep range, so the UI suggests adding load. */
+    val topOfRange: Boolean = false
 )
