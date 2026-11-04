@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +80,7 @@ fun SummaryContent(summary: WorkoutSessionSummary, onDone: () -> Unit, modifier:
             item {
                 ScreenHeader(
                     title = "Workout complete",
-                    subtitle = "${summary.routineDayName}, $minutes ${if (minutes == 1L) "minute" else "minutes"}",
+                    subtitle = "${summary.routineDayName}, ${plural(minutes.toInt(), "minute", "minutes")}",
                     modifier = Modifier.padding(top = 16.dp)
                 )
             }
@@ -153,7 +154,7 @@ private fun ExerciseRow(exercise: ExerciseSessionSummary) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
-            Text("${exercise.setCount} sets", style = MaterialTheme.typography.labelMedium)
+            Text(plural(exercise.setCount, "set", "sets"), style = MaterialTheme.typography.labelMedium)
         }
         Text(bestSetText(exercise.bestSet), style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
     }
@@ -161,7 +162,7 @@ private fun ExerciseRow(exercise: ExerciseSessionSummary) {
 
 /** "84.0 kg × 8"; a bodyweight set (no added kg) reads "× 20 reps". */
 internal fun bestSetText(best: BestSet): String =
-    if (best.weightKg == 0f) "× ${best.reps} reps" else "${formatKg(best.weightKg)} kg × ${best.reps}"
+    if (best.weightKg == 0f) "× ${plural(best.reps, "rep", "reps")}" else "${formatKg(best.weightKg)} kg × ${best.reps}"
 
 // ---- Preview ----
 

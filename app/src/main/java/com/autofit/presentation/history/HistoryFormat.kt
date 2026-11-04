@@ -1,5 +1,6 @@
 package com.autofit.presentation.history
 
+import com.autofit.presentation.common.format.plural
 import com.autofit.domain.history.CompletedExercise
 import com.autofit.domain.history.LoggedSet
 import com.autofit.presentation.common.format.formatKg
@@ -43,7 +44,7 @@ fun shortDate(date: LocalDate): String = date.format(ShortDate)
  * (× is U+00D7.)
  */
 fun formatSetText(exercise: CompletedExercise, set: LoggedSet): String = when {
-    exercise.isBodyweight && set.weightKg == 0f -> "${set.reps} reps"
+    exercise.isBodyweight && set.weightKg == 0f -> plural(set.reps, "rep", "reps")
     exercise.isBodyweight -> "+${formatKg(set.weightKg)} kg × ${set.reps}"
     else -> "${formatKg(set.weightKg)} kg × ${set.reps}"
 }

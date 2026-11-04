@@ -1,5 +1,6 @@
 package com.autofit.presentation.routine
 
+import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -185,7 +186,7 @@ fun RoutineEditorScreen(
             items = day?.exercises ?: emptyList(),
             enabled = day != null,
             title = { it.exerciseName },
-            detail = { "${it.sets} sets" },
+            detail = { plural(it.sets, "set", "sets") },
             onMove = viewModel::moveExerciseTo,
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { reorderState ->

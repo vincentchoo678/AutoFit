@@ -1,5 +1,6 @@
 package com.autofit.presentation.history
 
+import com.autofit.presentation.common.format.plural
 import com.autofit.domain.history.CompletedWorkout
 import com.autofit.domain.history.ExerciseSession
 import com.autofit.domain.history.PrKey
@@ -54,7 +55,7 @@ fun progressPoints(sessionsOldestFirst: List<ExerciseSession>, metric: ProgressM
 fun formatMetricValue(value: Double, metric: ProgressMetric): String = when (metric) {
     ProgressMetric.EST_1RM -> "${formatKg(value)} kg e1RM"
     ProgressMetric.TOP_WEIGHT -> "${formatKg(value)} kg"
-    ProgressMetric.REPS -> "${Math.round(value)} reps"
+    ProgressMetric.REPS -> plural(Math.round(value).toInt(), "rep", "reps")
 }
 
 fun bestOf(points: List<ProgressPoint>): Double? = points.maxOfOrNull { it.value }
@@ -73,5 +74,5 @@ fun chartDescription(points: List<ProgressPoint>, metric: ProgressMetric): Strin
     val change = changeText(points)
     return "${metric.label} from ${formatMetricValue(points.first().value, metric)} to " +
         "${formatMetricValue(points.last().value, metric)}" + (change?.let { ", $it" } ?: "") +
-        " over ${points.size} sessions."
+        " over ${plural(points.size, "session", "sessions")}."
 }

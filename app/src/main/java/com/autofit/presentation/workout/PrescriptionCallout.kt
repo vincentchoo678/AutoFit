@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import com.autofit.presentation.common.format.plural
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadBasis
@@ -73,16 +74,16 @@ private fun repsTitle(info: PrescriptionInfo): String {
     val target = info.recommendedReps
     return when {
         info.topOfRange ->
-            "Top of your rep range: add ${formatKg(AutoFitConstants.BW_SUGGESTED_ADDED_LOAD_KG)} kg or keep at ${info.repMax} reps"
+            "Top of your rep range: add ${formatKg(AutoFitConstants.BW_SUGGESTED_ADDED_LOAD_KG)} kg or keep at ${plural(info.repMax, "rep", "reps")}"
         info.actionType == OverloadActionType.DELOAD ->
-            "Deload: $target reps (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
+            "Deload: ${plural(target, "rep", "reps")} (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
         info.actionType == OverloadActionType.REDUCE_LOAD ->
-            "Down to $target reps (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
+            "Down to ${plural(target, "rep", "reps")} (${String.format(Locale.US, "%.0f", info.percentChange)}%)"
         target > info.previousReps -> {
             val n = target - info.previousReps
-            "Up $n ${if (n == 1) "rep" else "reps"}: aim for $target reps"
+            "Up ${plural(n, "rep", "reps")}: aim for ${plural(target, "rep", "reps")}"
         }
-        else -> "Same as last time: $target reps"
+        else -> "Same as last time: ${plural(target, "rep", "reps")}"
     }
 }
 
@@ -102,4 +103,4 @@ fun workoutProgress(tickedSets: Int, totalSets: Int): Float =
 
 /** "3 sets of 6-10 reps at RIR 2.0". */
 fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float): String =
-    "$sets ${if (sets == 1) "set" else "sets"} of $repLow-$repHigh reps at RIR ${String.format(Locale.US, "%.1f", rir)}"
+    "${plural(sets, "set", "sets")} of $repLow-$repHigh reps at RIR ${String.format(Locale.US, "%.1f", rir)}"

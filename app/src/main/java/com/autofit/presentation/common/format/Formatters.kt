@@ -8,6 +8,12 @@ import kotlin.math.roundToLong
 // Pure Kotlin (no Android) so these get plain-JVM tests. Locale.US everywhere: output must not
 // change with the device language (decimal comma, digit shapes).
 
+/**
+ * "1 day" / "2 days". Locale-independent (no resource plurals, no NumberFormat): the app is English-only and
+ * tests must not depend on the device language.
+ */
+fun plural(count: Int, one: String, other: String): String = "$count ${if (count == 1) one else other}"
+
 /** "84.0", "28.75": one decimal minimum, two only when the value really needs them. */
 fun formatKg(value: Double): String {
     val twoDp = (value * 100).roundToLong() / 100.0

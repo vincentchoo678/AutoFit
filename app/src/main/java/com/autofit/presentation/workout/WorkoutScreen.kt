@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -202,7 +203,12 @@ fun WorkoutScreen(
         AlertDialog(
             onDismissRequest = viewModel::onDismissFinishConfirm,
             containerColor = AutoFitColors.Surface,
-            text = { Text("$count sets aren't ticked. Unticked sets are discarded.") },
+            text = {
+                Text(
+                    "${plural(count, "set", "sets")} ${if (count == 1) "isn't" else "aren't"} ticked. " +
+                        "Unticked sets are discarded."
+                )
+            },
             confirmButton = { TextAction("Finish anyway", onClick = viewModel::onConfirmFinish) },
             dismissButton = { TextAction("Keep training", onClick = viewModel::onDismissFinishConfirm) }
         )
@@ -325,7 +331,7 @@ fun WorkoutBody(
             // A swap updates by exercise index, so don't shuffle underneath one.
             enabled = state.exercises.none { it.isSwapping },
             title = { it.exercise.name },
-            detail = { "${it.rows.size} sets" },
+            detail = { plural(it.rows.size, "set", "sets") },
             onMove = actions.onMoveExercise,
             onDropped = { to -> scope.launch { listState.animateScrollToItem(to) } },
             modifier = Modifier.weight(1f).fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.autofit.presentation.profile
 
+import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,7 +130,7 @@ fun ProfileHubContent(
                 Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     InfoLine("Experience", profile.experienceLevel.label())
                     InfoLine("Goal", profile.primaryGoal.label())
-                    InfoLine("Training days", "${profile.daysPerWeek} a week")
+                    InfoLine("Training days", "${plural(profile.daysPerWeek, "day", "days")} a week")
                     InfoLine("Equipment", equipmentText(profile))
                 }
             }

@@ -86,7 +86,7 @@ class DebugRhrSeeder(private val context: Context) {
                     )
                 }
             )
-            SeedResult.Success("Seeded ${plan.size} readings")
+            SeedResult.Success("Seeded ${plan.size} reading${if (plan.size == 1) "" else "s"}")
         } catch (e: SecurityException) {
             SeedResult.Failure("Write permission not granted.")
         } catch (e: Exception) {

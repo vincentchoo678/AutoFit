@@ -1,5 +1,6 @@
 package com.autofit.presentation.today
 
+import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -298,7 +299,7 @@ private fun WeeklyBarsSection(state: TodayUiState) {
     if (state.weeklyBars.isEmpty()) return
     AppCard {
         Text("Workouts per week", style = MaterialTheme.typography.titleMedium)
-        Text("Last ${state.weeklyBars.size} weeks", style = MaterialTheme.typography.labelSmall)
+        Text("Last ${plural(state.weeklyBars.size, "week", "weeks")}", style = MaterialTheme.typography.labelSmall)
         val counts = state.weeklyBars.map { it.count }
         BarChart(
             values = counts,

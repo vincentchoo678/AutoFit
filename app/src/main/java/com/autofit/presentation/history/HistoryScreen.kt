@@ -1,5 +1,6 @@
 package com.autofit.presentation.history
 
+import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -252,7 +253,7 @@ private fun WorkoutCard(
                 val stat = TextStyle(fontSize = 13.sp)
                 Text(formatDurationMinutes(workout.durationMinutes), style = stat)
                 if (workout.volumeKg > 0) Text("${formatVolume(workout.volumeKg)} kg", style = stat)
-                if (prCount > 0) InfoChip(if (prCount == 1) "1 PR" else "$prCount PRs", Modifier.height(24.dp))
+                if (prCount > 0) InfoChip(plural(prCount, "PR", "PRs"), Modifier.height(24.dp))
             }
 
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -1,5 +1,6 @@
 package com.autofit.presentation.routine
 
+import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -135,7 +136,7 @@ fun GenerateContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 InfoChip(profile.primaryGoal.chipLabel())
-                InfoChip("${profile.daysPerWeek} days a week")
+                InfoChip("${plural(profile.daysPerWeek, "day", "days")} a week")
                 InfoChip(if (profile.trainingLocation == TrainingLocation.GYM) "Full gym" else "Home")
                 InfoChip(profile.experienceLevel.chipLabel())
             }

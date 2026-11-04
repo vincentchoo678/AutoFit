@@ -1,5 +1,6 @@
 package com.autofit.presentation.today
 
+import com.autofit.presentation.common.format.plural
 import com.autofit.domain.dashboard.Insight
 import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.readiness.Assessment
@@ -18,9 +19,9 @@ fun formatMeasurement(type: MeasurementType, value: Double): String =
 /** "−1.2 kg in 30 days" (real minus sign). A zero change reads "No change in 30 days". */
 fun formatMeasurementChange(type: MeasurementType, change: Double, days: Int): String {
     val rounded = Math.round(change * 10) / 10.0
-    if (rounded == 0.0) return "No change in $days days"
+    if (rounded == 0.0) return "No change in ${plural(days, "day", "days")}"
     val sign = if (rounded > 0) "+" else "−"
-    return sign + formatMeasurement(type, abs(rounded)) + " in $days days"
+    return sign + formatMeasurement(type, abs(rounded)) + " in ${plural(days, "day", "days")}"
 }
 
 /**
@@ -41,24 +42,25 @@ fun readinessSignalsCaption(a: Assessment): String {
 /** Template sentences filled with local numbers (never generated text). */
 fun insightText(insight: Insight): String = when (insight) {
     Insight.DeloadDue -> "Two red flags in a row: your next session is a deload."
-    is Insight.WeeklyGoal -> "Weekly goal reached: ${insight.count} of ${insight.goal} workouts."
+    is Insight.WeeklyGoal -> "Weekly goal reached: ${insight.count} of ${plural(insight.goal, "workout", "workouts")}."
     is Insight.BestImprover -> "${insight.exerciseName} is up ${insight.percent.roundToInt()}% in 4 weeks."
-    is Insight.Streak -> "${insight.weeks} weeks in a row on target."
-    is Insight.Gap -> "It's been ${insight.days} days. A lighter session still counts."
+    is Insight.Streak -> "${plural(insight.weeks, "week", "weeks")} in a row on target."
+    is Insight.Gap -> "It's been ${plural(insight.days, "day", "days")}. A lighter session still counts."
 }
 
 /** "3 weeks in a row on target" or "Goal: 3 workouts a week". */
 fun weekCaption(streakWeeks: Int, goal: Int): String =
-    if (streakWeeks >= 2) "$streakWeeks weeks in a row on target"
-    else "Goal: $goal workout${if (goal == 1) "" else "s"} a week"
+    if (streakWeeks >= 2) "${plural(streakWeeks, "week", "weeks")} in a row on target"
+    else "Goal: ${plural(goal, "workout", "workouts")} a week"
 
 fun exerciseAndSetCount(exercises: Int, sets: Int): String =
-    "$exercises ${if (exercises == 1) "exercise" else "exercises"}, $sets ${if (sets == 1) "set" else "sets"}"
+    "${plural(exercises, "exercise", "exercises")}, ${plural(sets, "set", "sets")}"
 
 /** Label for one weekly bar: the week start as d/M. */
 fun weekLabel(day: java.time.LocalDate): String = "${day.dayOfMonth}/${day.monthValue}"
 
 /** Spoken summary of the bar chart. */
 fun barChartDescription(counts: List<Int>, goal: Int): String =
-    "Workouts per week over the last ${counts.size} weeks: ${counts.joinToString(", ")}. Goal $goal a week."
+    "Workouts per week over the last ${plural(counts.size, "week", "weeks")}: ${counts.joinToString(", ")}. " +
+        "Goal ${plural(goal, "workout", "workouts")} a week."
 

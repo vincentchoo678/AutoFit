@@ -50,4 +50,22 @@ class FormattersTest {
             Locale.setDefault(original)
         }
     }
+
+    @Test fun plural_zeroOneTwo() {
+        assertEquals("0 days", plural(0, "day", "days"))
+        assertEquals("1 day", plural(1, "day", "days"))
+        assertEquals("2 days", plural(2, "day", "days"))
+        assertEquals("1 PR", plural(1, "PR", "PRs"))
+        assertEquals("12 sets", plural(12, "set", "sets"))
+    }
+
+    @Test fun plural_ignoresDeviceLocale() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("ar", "EG")) // would use Arabic-Indic digits if a NumberFormat were involved
+            assertEquals("2 days", plural(2, "day", "days"))
+        } finally {
+            Locale.setDefault(original)
+        }
+    }
 }
