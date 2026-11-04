@@ -9,6 +9,8 @@ import com.autofit.data.mapper.toPerformanceLog
 import com.autofit.data.mapper.toSessionSummary
 import com.autofit.data.mapper.toSummary
 import com.autofit.data.local.entity.WorkoutWithPerformances
+import com.autofit.domain.workout.LoggedSetRecord
+import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.WorkoutSessionSummary
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
@@ -46,6 +48,29 @@ class WorkoutRepositoryImpl(
                 routineId = routineId
             )
         )
+    }
+
+    override suspend fun getUnfinishedWorkout(): UnfinishedWorkout? {
+        val log = workoutLogDao.getNewestUnfinished() ?: return null
+        val sets = exercisePerformanceDao.getForWorkout(log.id)
+        return UnfinishedWorkout(
+            id = log.id,
+            dayName = log.routineDayName,
+            routineId = log.routineId,
+            startedAtMillis = log.startedAtMillis,
+            setCount = sets.size,
+            lastSetMillis = sets.maxOfOrNull { it.timestampMillis }
+        )
+    }
+
+    override suspend fun getLoggedSets(workoutId: Long): List<LoggedSetRecord> =
+        exercisePerformanceDao.getForWorkout(workoutId).map {
+            LoggedSetRecord(it.exerciseId, it.setNumber, it.weightKg, it.reps, it.rirAchieved, it.targetRir, it.timestampMillis)
+        }
+
+    override suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long) {
+        val workout = workoutLogDao.getById(workoutId) ?: return
+        workoutLogDao.update(workout.copy(completedAtMillis = completedAtMillis))
     }
 
     override suspend fun completeWorkout(workoutId: Long) {

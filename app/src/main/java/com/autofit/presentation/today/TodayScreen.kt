@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,7 +78,10 @@ import com.autofit.presentation.readiness.stateHeadline
 import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.PlannedExercise
+import com.autofit.domain.workout.UnfinishedStatus
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -89,7 +93,7 @@ private val InkSecondaryText = Color(0xFFC4C4C4)
 fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenReadiness: () -> Unit,
-    onStartWorkout: (routineId: Long?, dayName: String, exercises: List<PlannedExercise>) -> Unit,
+    onStartWorkout: (StartPayload) -> Unit,
     onStartEmptyWorkout: () -> Unit,
     onChooseAnotherDay: () -> Unit,
     onOpenMeasurements: () -> Unit,
@@ -98,6 +102,7 @@ fun TodayScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var logType by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -108,7 +113,7 @@ fun TodayScreen(
     LaunchedEffect(state.startPayload) {
         val payload = state.startPayload
         if (payload != null) {
-            onStartWorkout(payload.routineId, payload.dayName, payload.exercises)
+            onStartWorkout(payload)
             viewModel.onStartHandled()
         }
     }
@@ -133,9 +138,30 @@ fun TodayScreen(
         }
     }
 
+    if (confirmDiscard) {
+        val sets = (state.unfinished as? UnfinishedStatus.Recent)?.workout?.setCount
+            ?: (state.unfinished as? UnfinishedStatus.Stale)?.workout?.setCount ?: 0
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            containerColor = AutoFitColors.Surface,
+            title = { Text("Discard this workout?") },
+            text = { Text("${setsLoggedText(sets)} will be deleted.") },
+            confirmButton = {
+                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
+                    confirmDiscard = false
+                    viewModel.discardUnfinished()
+                })
+            },
+            dismissButton = { TextAction("Keep", onClick = { confirmDiscard = false }) }
+        )
+    }
+
     TodayContent(
         state = state,
         zone = ZoneId.systemDefault(),
+        onResume = viewModel::resumeWorkout,
+        onDiscardUnfinished = { confirmDiscard = true },
+        onSaveUnfinished = viewModel::saveUnfinishedWorkout,
         onOpenReadiness = onOpenReadiness,
         onConnectHeartRate = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
         onStartWorkout = viewModel::startWorkout,
@@ -161,7 +187,10 @@ fun TodayContent(
     onOpenMeasurements: () -> Unit,
     onLogWeight: () -> Unit,
     onOpenExercise: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onResume: () -> Unit = {},
+    onDiscardUnfinished: () -> Unit = {},
+    onSaveUnfinished: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -176,6 +205,7 @@ fun TodayContent(
             return@Column
         }
 
+        UnfinishedSection(state, zone, onResume, onDiscardUnfinished, onSaveUnfinished)
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
         TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
@@ -185,6 +215,48 @@ fun TodayContent(
         WeeklyBarsSection(state)
         BodySection(state, onOpenMeasurements, onLogWeight)
         RecentPrsSection(state.recentPrs, state.nowMillis, zone, onOpenExercise)
+    }
+}
+
+/** Above readiness: an interrupted workout can be resumed (recent) or saved/discarded (older than 12 h). */
+@Composable
+private fun UnfinishedSection(
+    state: TodayUiState,
+    zone: ZoneId,
+    onResume: () -> Unit,
+    onDiscard: () -> Unit,
+    onSave: () -> Unit
+) {
+    when (val u = state.unfinished) {
+        UnfinishedStatus.None -> Unit
+
+        is UnfinishedStatus.Recent -> InkCard {
+            val started = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.workout.startedAtMillis), zone)
+            Text("Workout in progress", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk)
+            Text(
+                inProgressSubtitle(u.workout.dayName, started, u.workout.setCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSecondaryText,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
+            )
+            Button(
+                onClick = onResume,
+                shape = RoundedCornerShape(25.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AutoFitColors.OnInk, contentColor = AutoFitColors.Ink),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text("Resume", style = MaterialTheme.typography.labelLarge) }
+            TextAction("Discard", color = AutoFitColors.OnInk, onClick = onDiscard)
+        }
+
+        is UnfinishedStatus.Stale -> AppCard {
+            val started = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.workout.startedAtMillis), zone)
+            Text(staleTitle(started), style = MaterialTheme.typography.titleMedium)
+            Text(setsLoggedText(u.workout.setCount), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextAction("Save it", onClick = onSave)
+                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = onDiscard)
+            }
+        }
     }
 }
 

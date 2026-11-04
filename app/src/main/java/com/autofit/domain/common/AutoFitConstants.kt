@@ -99,6 +99,10 @@ object AutoFitConstants {
     const val RECENT_PR_DAYS = 14
     const val RECENT_PR_LIMIT = 3
 
+    // ---- Unfinished workouts ----
+    /** A workout started less than this many hours ago can be resumed; older ones are saved or discarded. */
+    const val RESUME_MAX_AGE_HOURS = 12
+
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f

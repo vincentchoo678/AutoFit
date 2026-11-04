@@ -2,6 +2,18 @@ package com.autofit.presentation.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import com.autofit.domain.workout.StartDecision
+import com.autofit.domain.workout.UnfinishedWorkout
+import com.autofit.domain.workout.startDecision
+import com.autofit.presentation.common.format.plural
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.workout.resumePlannedExercises
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -127,7 +139,9 @@ private data class PendingWorkout(
     val plannedExercises: List<PlannedExercise>,
     val experienceLevel: ExperienceLevel,
     /** Quick workout: open the Add exercises picker straight away. */
-    val openPickerOnStart: Boolean = false
+    val openPickerOnStart: Boolean = false,
+    /** Non-null = rebuild this interrupted workout instead of starting a new one. */
+    val resumeWorkoutId: Long? = null
 )
 
 /**
@@ -174,6 +188,56 @@ fun AutoFitNavHost(
         }
     }
 
+    // Only one unfinished workout can exist: starting another one first asks what to do with it.
+    val scope = rememberCoroutineScope()
+    var startConflict by remember { mutableStateOf<Pair<UnfinishedWorkout, PendingWorkout>?>(null) }
+
+    fun openWorkout(p: PendingWorkout) {
+        pendingWorkout = p
+        navController.navigate(AutoFitRoutes.WORKOUT)
+    }
+
+    fun requestStart(p: PendingWorkout) {
+        scope.launch {
+            val unfinished = application.workoutRepository.getUnfinishedWorkout()
+            // Resuming is the one start that is allowed while a workout is unfinished.
+            if (startDecision(unfinished, isResume = p.resumeWorkoutId != null) == StartDecision.START_NOW) openWorkout(p)
+            else if (unfinished != null) startConflict = unfinished to p
+        }
+    }
+
+    startConflict?.let { (unfinished, wanted) ->
+        AlertDialog(
+            onDismissRequest = { startConflict = null },
+            containerColor = AutoFitColors.Surface,
+            title = { Text("You have a workout in progress") },
+            text = { Text("${unfinished.dayName}, ${plural(unfinished.setCount, "set", "sets")} logged.") },
+            confirmButton = {
+                TextAction("Resume", onClick = {
+                    startConflict = null
+                    scope.launch {
+                        val planned = resumePlannedExercises(unfinished, application.routineRepository, application.masterExerciseRepository)
+                        openWorkout(
+                            PendingWorkout(unfinished.routineId, unfinished.dayName, planned, wanted.experienceLevel, resumeWorkoutId = unfinished.id)
+                        )
+                    }
+                })
+            },
+            dismissButton = {
+                Row {
+                    TextAction("Cancel", onClick = { startConflict = null })
+                    TextAction("Discard and start new", color = AutoFitColors.Fatigued, onClick = {
+                        startConflict = null
+                        scope.launch {
+                            application.workoutRepository.discardWorkout(unfinished.id)
+                            openWorkout(wanted)
+                        }
+                    })
+                }
+            }
+        )
+    }
+
     Column(modifier) {
     NavHost(
         navController = navController,
@@ -189,21 +253,27 @@ fun AutoFitNavHost(
                     routineRepository = application.routineRepository,
                     profileRepository = application.profileRepository,
                     measurementRepository = application.measurementRepository,
-                    masterExerciseRepository = application.masterExerciseRepository
+                    masterExerciseRepository = application.masterExerciseRepository,
+                    workoutRepository = application.workoutRepository,
+                    resolveUnfinished = application.resolveUnfinishedWorkout,
+                    saveUnfinished = application.saveUnfinishedWorkout
                 )
             )
             val experience = (profileState as? ProfileLoadState.Loaded)?.profile?.experienceLevel
             TodayScreen(
                 viewModel = viewModel,
                 onOpenReadiness = { navController.navigate(AutoFitRoutes.READINESS) },
-                onStartWorkout = { routineId, dayName, exercises ->
+                onStartWorkout = { p ->
                     // Same hand-over as the Routine screen: stage the payload, then open the workout.
-                    pendingWorkout = PendingWorkout(routineId, dayName, exercises, experience ?: ExperienceLevel.BEGINNER)
-                    navController.navigate(AutoFitRoutes.WORKOUT)
+                    requestStart(
+                        PendingWorkout(
+                            p.routineId, p.dayName, p.exercises, experience ?: ExperienceLevel.BEGINNER,
+                            resumeWorkoutId = p.resumeWorkoutId
+                        )
+                    )
                 },
                 onStartEmptyWorkout = {
-                    pendingWorkout = PendingWorkout(null, "Quick workout", emptyList(), experience ?: ExperienceLevel.BEGINNER, openPickerOnStart = true)
-                    navController.navigate(AutoFitRoutes.WORKOUT)
+                    requestStart(PendingWorkout(null, "Quick workout", emptyList(), experience ?: ExperienceLevel.BEGINNER, openPickerOnStart = true))
                 },
                 onChooseAnotherDay = { navigateToTab(MainTab.ROUTINE) },
                 onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
@@ -395,17 +465,17 @@ fun AutoFitNavHost(
                 onEditRoutine = { id -> navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT, id)) },
                 onGenerate = { activate -> navController.navigate(AutoFitRoutes.generate(autoStart = false, activate = activate)) },
                 onStartEmptyWorkout = {
-                    pendingWorkout = PendingWorkout(null, "Quick workout", emptyList(), profile.experienceLevel, openPickerOnStart = true)
-                    navController.navigate(AutoFitRoutes.WORKOUT)
+                    requestStart(PendingWorkout(null, "Quick workout", emptyList(), profile.experienceLevel, openPickerOnStart = true))
                 },
                 onStartWorkout = { routineId, dayName, plannedExercises ->
-                    pendingWorkout = PendingWorkout(
-                        routineId = routineId,
-                        routineDayName = dayName,
-                        plannedExercises = plannedExercises,
-                        experienceLevel = profile.experienceLevel
+                    requestStart(
+                        PendingWorkout(
+                            routineId = routineId,
+                            routineDayName = dayName,
+                            plannedExercises = plannedExercises,
+                            experienceLevel = profile.experienceLevel
+                        )
                     )
-                    navController.navigate(AutoFitRoutes.WORKOUT)
                 }
             )
         }
@@ -521,6 +591,7 @@ fun AutoFitNavHost(
                     factory = WorkoutViewModel.Factory(
                         routineDayName = workout.routineDayName,
                         routineId = workout.routineId,
+                        resumeWorkoutId = workout.resumeWorkoutId,
                         plannedExercises = workout.plannedExercises,
                         experienceLevel = workout.experienceLevel,
                         workoutRepository = application.workoutRepository,

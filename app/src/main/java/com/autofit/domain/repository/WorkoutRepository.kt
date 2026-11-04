@@ -4,6 +4,8 @@ import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.workout.LoggedSetRecord
+import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.WorkoutSessionSummary
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +13,15 @@ interface WorkoutRepository {
 
     /** Creates a new in-progress workout log and returns its id. */
     suspend fun startWorkout(routineDayName: String, routineId: Long?): Long
+
+    /** The newest workout with no completion time (null if none). */
+    suspend fun getUnfinishedWorkout(): UnfinishedWorkout?
+
+    /** Every saved set of a workout (for rebuilding an interrupted session). */
+    suspend fun getLoggedSets(workoutId: Long): List<LoggedSetRecord>
+
+    /** Marks a workout completed at [completedAtMillis] (used to save an old unfinished workout). */
+    suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long)
 
     /** Marks a workout as completed (sets completedAtMillis to now). No-op if the id doesn't exist. */
     suspend fun completeWorkout(workoutId: Long)

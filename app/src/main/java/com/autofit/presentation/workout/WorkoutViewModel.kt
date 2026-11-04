@@ -25,6 +25,9 @@ import com.autofit.domain.routine.defaultRoutineExercise
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.workout.FinishWorkoutUseCase
+import com.autofit.domain.workout.LoggedSetRecord
+import com.autofit.domain.workout.PlannedRef
+import com.autofit.domain.workout.planResume
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.SetInputResult
@@ -123,6 +126,8 @@ class WorkoutViewModel(
     private val routineDayName: String,
     /** The routine this workout belongs to; null for a quick (empty) workout. */
     private val routineId: Long?,
+    /** Non-null = rebuild this interrupted workout instead of starting a new one. */
+    private val resumeWorkoutId: Long?,
     private val plannedExercises: List<PlannedExercise>,
     private val experienceLevel: ExperienceLevel,
     private val workoutRepository: WorkoutRepository,
@@ -179,9 +184,15 @@ class WorkoutViewModel(
             val allExercises = masterExerciseRepository.getAll().sortedBy { it.name.lowercase() }
             val equipment = profileRepository.observeProfile().first()?.availableEquipment ?: Equipment.entries.toSet()
 
-            val startedAt = System.currentTimeMillis()
-            val workoutId = workoutRepository.startWorkout(routineDayName, routineId)
-            val exerciseStates = plannedExercises.map { planned -> buildExerciseState(planned, workoutId) }
+            // Resume: keep the original workout row and clock; otherwise start a new workout.
+            val resumed = resumeWorkoutId?.let { id -> workoutRepository.getUnfinishedWorkout()?.takeIf { it.id == id } }
+            val startedAt = resumed?.startedAtMillis ?: System.currentTimeMillis()
+            val workoutId = resumed?.id ?: workoutRepository.startWorkout(routineDayName, routineId)
+            val exerciseStates = if (resumed != null) {
+                rebuildResumed(workoutId, allExercises)
+            } else {
+                plannedExercises.map { planned -> buildExerciseState(planned, workoutId) }
+            }
 
             _uiState.update {
                 it.copy(
@@ -197,6 +208,51 @@ class WorkoutViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Rebuilds an interrupted session: the plan in order, every logged set shown ticked with its saved values,
+     * the remaining planned sets unticked with fresh prescriptions (completed-only history), and logged
+     * exercises outside the plan (swapped/added earlier) appended with only their logged sets.
+     * Limitation: a swap is not remembered as a swap; the original planned exercise reappears unticked.
+     */
+    private suspend fun rebuildResumed(workoutId: Long, allExercises: List<MasterExercise>): List<ActiveExerciseUiState> {
+        val logged = workoutRepository.getLoggedSets(workoutId)
+        val plan = planResume(plannedExercises.map { PlannedRef(it.exercise.id, it.targetSets) }, logged)
+        return plan.mapNotNull { r ->
+            val planned = plannedExercises.firstOrNull { it.exercise.id == r.exerciseId }
+            if (planned != null) {
+                overlayLogged(buildExerciseState(planned, workoutId), r.logged, keepOnlyLogged = false)
+            } else {
+                val master = allExercises.firstOrNull { it.id == r.exerciseId } ?: return@mapNotNull null
+                val base = buildNewExerciseState(master, workoutId).copy(origin = ExerciseOrigin.ADDED)
+                overlayLogged(base, r.logged, keepOnlyLogged = true)
+            }
+        }
+    }
+
+    private fun overlayLogged(state: ActiveExerciseUiState, logged: List<LoggedSetRecord>, keepOnlyLogged: Boolean): ActiveExerciseUiState {
+        if (logged.isEmpty()) return if (keepOnlyLogged) state.copy(rows = emptyList()) else state
+        val rows = state.rows.toMutableList()
+        val maxSet = logged.maxOf { it.setNumber }
+        while (rows.size < maxSet) {
+            rows += rows.last().copy(setNumber = rows.size + 1, rowId = nextRowId++, isDone = false, errorField = null)
+        }
+        val overlaid = rows.map { row ->
+            val saved = logged.firstOrNull { it.setNumber == row.setNumber }
+            if (saved == null) {
+                row
+            } else {
+                row.copy(
+                    kgText = formatNumber(saved.weightKg),
+                    repsText = saved.reps.toString(),
+                    rirText = formatNumber(saved.rirAchieved),
+                    isDone = true,
+                    errorField = null
+                )
+            }
+        }
+        return state.copy(rows = if (keepOnlyLogged) overlaid.filter { it.isDone } else overlaid)
     }
 
     private suspend fun buildExerciseState(planned: PlannedExercise, workoutId: Long): ActiveExerciseUiState {
@@ -693,6 +749,7 @@ class WorkoutViewModel(
     class Factory(
         private val routineDayName: String,
         private val routineId: Long?,
+        private val resumeWorkoutId: Long?,
         private val plannedExercises: List<PlannedExercise>,
         private val experienceLevel: ExperienceLevel,
         private val workoutRepository: WorkoutRepository,
@@ -708,6 +765,7 @@ class WorkoutViewModel(
             return WorkoutViewModel(
                 routineDayName = routineDayName,
                 routineId = routineId,
+                resumeWorkoutId = resumeWorkoutId,
                 plannedExercises = plannedExercises,
                 experienceLevel = experienceLevel,
                 workoutRepository = workoutRepository,

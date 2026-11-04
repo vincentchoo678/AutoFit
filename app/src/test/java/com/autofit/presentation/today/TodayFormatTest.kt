@@ -54,4 +54,12 @@ class TodayFormatTest {
             barChartDescription(emptyList(), 0), formatMeasurementChange(MeasurementType.WAIST, 0.0, 30)
         ).forEach { assertFalse(it.contains("NaN")) }
     }
+
+    @Test fun unfinishedWorkoutWording() {
+        val start = java.time.LocalDateTime.of(2026, 11, 3, 18, 5) // a Tuesday
+        assertEquals("Push A, started 18:05, 2 sets logged", inProgressSubtitle("Push A", start, 2))
+        assertEquals("Push A, started 18:05, 1 set logged", inProgressSubtitle("Push A", start, 1))
+        assertEquals("Unfinished workout from Tuesday", staleTitle(start))
+        assertEquals("0 sets logged", setsLoggedText(0))
+    }
 }

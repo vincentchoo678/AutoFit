@@ -31,7 +31,13 @@ import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RhrDataSource
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.routine.SavedRoutine
+import com.autofit.domain.workout.ResolveUnfinishedWorkoutUseCase
+import com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase
+import com.autofit.domain.workout.UnfinishedStatus
+import com.autofit.domain.workout.UnfinishedWorkout
+import com.autofit.presentation.workout.resumePlannedExercises
 import com.autofit.domain.routine.lastCompletedDayName
 import com.autofit.domain.routine.summarizeExercises
 import com.autofit.presentation.routine.resolvePlannedExercises
@@ -55,7 +61,13 @@ data class UpNext(
     val setCount: Int
 )
 
-data class StartPayload(val routineId: Long?, val dayName: String, val exercises: List<PlannedExercise>)
+data class StartPayload(
+    val routineId: Long?,
+    val dayName: String,
+    val exercises: List<PlannedExercise>,
+    /** Non-null = resume this interrupted workout. */
+    val resumeWorkoutId: Long? = null
+)
 
 data class TodayUiState(
     val isLoading: Boolean = true,
@@ -76,7 +88,9 @@ data class TodayUiState(
     val nowMillis: Long = System.currentTimeMillis(),
     /** One-shot: set when "Start workout" resolved its exercises; the screen navigates and clears it. */
     val startPayload: StartPayload? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** A workout that was started but never finished or discarded (None when there is nothing to offer). */
+    val unfinished: UnfinishedStatus = UnfinishedStatus.None
 )
 
 /**
@@ -90,7 +104,10 @@ class TodayViewModel(
     private val routineRepository: RoutineRepository,
     private val profileRepository: ProfileRepository,
     private val measurementRepository: MeasurementRepository,
-    private val masterExerciseRepository: MasterExerciseRepository
+    private val masterExerciseRepository: MasterExerciseRepository,
+    private val workoutRepository: WorkoutRepository,
+    private val resolveUnfinished: ResolveUnfinishedWorkoutUseCase,
+    private val saveUnfinished: SaveUnfinishedWorkoutUseCase
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -118,6 +135,7 @@ class TodayViewModel(
                         healthConnect = old.healthConnect,
                         startPayload = old.startPayload,
                         errorMessage = old.errorMessage,
+                        unfinished = old.unfinished,
                         insights = insightsFor(old.assessment)
                     )
                 }
@@ -131,8 +149,10 @@ class TodayViewModel(
         viewModelScope.launch {
             val availability = rhrDataSource.getAvailability()
             val assessment = assessReadiness()
+            val unfinished = resolveUnfinished()
             _state.update { old ->
                 old.copy(
+                    unfinished = unfinished,
                     assessment = assessment,
                     healthConnect = availability,
                     insights = insightsFor(assessment)
@@ -224,6 +244,40 @@ class TodayViewModel(
         }
     }
 
+    /** Rebuilds the interrupted workout (its routine day if it still exists, else just what was logged). */
+    fun resumeWorkout() {
+        val workout = (_state.value.unfinished as? UnfinishedStatus.Recent)?.workout ?: return
+        viewModelScope.launch {
+            val planned = resumePlannedExercises(workout, routineRepository, masterExerciseRepository)
+            _state.update {
+                it.copy(startPayload = StartPayload(workout.routineId, workout.dayName, planned, resumeWorkoutId = workout.id))
+            }
+        }
+    }
+
+    fun discardUnfinished() {
+        val workout = unfinishedWorkout() ?: return
+        viewModelScope.launch {
+            workoutRepository.discardWorkout(workout.id) // sets cascade
+            refresh()
+        }
+    }
+
+    /** Old unfinished workout -> counts as a finished session (completed at its last set, readiness row saved). */
+    fun saveUnfinishedWorkout() {
+        val workout = (_state.value.unfinished as? UnfinishedStatus.Stale)?.workout ?: return
+        viewModelScope.launch {
+            saveUnfinished(workout)
+            refresh()
+        }
+    }
+
+    private fun unfinishedWorkout(): UnfinishedWorkout? = when (val u = _state.value.unfinished) {
+        is UnfinishedStatus.Recent -> u.workout
+        is UnfinishedStatus.Stale -> u.workout
+        UnfinishedStatus.None -> null
+    }
+
     fun onStartHandled() {
         _state.update { it.copy(startPayload = null) }
     }
@@ -239,12 +293,16 @@ class TodayViewModel(
         private val routineRepository: RoutineRepository,
         private val profileRepository: ProfileRepository,
         private val measurementRepository: MeasurementRepository,
-        private val masterExerciseRepository: MasterExerciseRepository
+        private val masterExerciseRepository: MasterExerciseRepository,
+        private val workoutRepository: WorkoutRepository,
+        private val resolveUnfinished: ResolveUnfinishedWorkoutUseCase,
+        private val saveUnfinished: SaveUnfinishedWorkoutUseCase
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(
             assessReadiness, rhrDataSource, historyRepository, routineRepository,
-            profileRepository, measurementRepository, masterExerciseRepository
+            profileRepository, measurementRepository, masterExerciseRepository,
+            workoutRepository, resolveUnfinished, saveUnfinished
         ) as T
     }
 }

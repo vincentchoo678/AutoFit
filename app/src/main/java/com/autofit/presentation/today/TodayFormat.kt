@@ -6,6 +6,7 @@ import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.readiness.Assessment
 import com.autofit.presentation.common.format.formatSignedDelta
 import com.autofit.presentation.common.format.formatSignedPercent
+import com.autofit.presentation.common.format.plural
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -64,3 +65,17 @@ fun barChartDescription(counts: List<Int>, goal: Int): String =
     "Workouts per week over the last ${plural(counts.size, "week", "weeks")}: ${counts.joinToString(", ")}. " +
         "Goal ${plural(goal, "workout", "workouts")} a week."
 
+
+private val StartedTime: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+private val WeekdayName: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+
+/** "Push A, started 18:05, 2 sets logged". */
+fun inProgressSubtitle(dayName: String, startedAt: java.time.LocalDateTime, setCount: Int): String =
+    "$dayName, started ${startedAt.format(StartedTime)}, ${plural(setCount, "set", "sets")} logged"
+
+/** "Unfinished workout from Tuesday". */
+fun staleTitle(startedAt: java.time.LocalDateTime): String = "Unfinished workout from ${startedAt.format(WeekdayName)}"
+
+fun setsLoggedText(setCount: Int): String = "${plural(setCount, "set", "sets")} logged"

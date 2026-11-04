@@ -75,6 +75,10 @@ interface WorkoutLogDao {
     @Query("SELECT * FROM workout_logs WHERE id = :id AND completedAtMillis IS NOT NULL")
     fun observeWithPerformances(id: Long): Flow<WorkoutWithPerformances?>
 
+    /** The newest workout that was started but never completed or discarded. */
+    @Query("SELECT * FROM workout_logs WHERE completedAtMillis IS NULL ORDER BY startedAtMillis DESC LIMIT 1")
+    suspend fun getNewestUnfinished(): WorkoutLogEntity?
+
     @Query("DELETE FROM workout_logs WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

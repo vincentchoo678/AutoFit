@@ -24,11 +24,13 @@ abstract class ExercisePerformanceDao {
      * [com.autofit.domain.model.PerformanceLog] (lastWeightKg, lastReps,
      * lastRirAchieved) before calling the progressive overload use case.
      */
+    // Completed workouts only: an unfinished or abandoned session must never drive progression.
     @Query(
         """
-        SELECT * FROM exercise_performances
-        WHERE exerciseId = :exerciseId
-        ORDER BY timestampMillis DESC
+        SELECT p.* FROM exercise_performances p
+        JOIN workout_logs w ON w.id = p.workoutLogId
+        WHERE p.exerciseId = :exerciseId AND w.completedAtMillis IS NOT NULL
+        ORDER BY p.timestampMillis DESC
         LIMIT 1
         """
     )
@@ -56,11 +58,13 @@ abstract class ExercisePerformanceDao {
     )
     abstract suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
 
+    // Completed workouts only: an unfinished or abandoned session must never drive progression.
     @Query(
         """
-        SELECT * FROM exercise_performances
-        WHERE exerciseId = :exerciseId
-        ORDER BY timestampMillis DESC
+        SELECT p.* FROM exercise_performances p
+        JOIN workout_logs w ON w.id = p.workoutLogId
+        WHERE p.exerciseId = :exerciseId AND w.completedAtMillis IS NOT NULL
+        ORDER BY p.timestampMillis DESC
         LIMIT :limit
         """
     )

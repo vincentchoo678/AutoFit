@@ -84,6 +84,14 @@ class AutoFitApplication : Application() {
         com.autofit.domain.readiness.AssessReadinessUseCase(rhrDataSource, workoutRepository, readinessRepository)
     }
 
+    val resolveUnfinishedWorkout: com.autofit.domain.workout.ResolveUnfinishedWorkoutUseCase by lazy {
+        com.autofit.domain.workout.ResolveUnfinishedWorkoutUseCase(workoutRepository)
+    }
+
+    val saveUnfinishedWorkout: com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase by lazy {
+        com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase(workoutRepository, readinessRepository, assessReadiness)
+    }
+
     val finishWorkout: com.autofit.domain.workout.FinishWorkoutUseCase by lazy {
         com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository)
     }
