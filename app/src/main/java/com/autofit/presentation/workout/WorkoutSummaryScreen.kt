@@ -15,6 +15,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import com.autofit.presentation.summary.CompletionClock
+import com.autofit.presentation.summary.CompletionRing
+import com.autofit.presentation.summary.PrChip
+import com.autofit.presentation.summary.completionReveal
+import com.autofit.presentation.summary.completionStartsAnimated
+import com.autofit.presentation.summary.countUpProgress
+import com.autofit.presentation.summary.countUpValue
+import com.autofit.presentation.summary.rememberCompletionClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,13 +76,42 @@ fun WorkoutSummaryScreen(
                 PrimaryButton("Done", onClick = onDone, modifier = Modifier.padding(top = 16.dp))
             }
 
-        is WorkoutSummaryUiState.Loaded -> SummaryContent(s.summary, onDone, modifier)
+        is WorkoutSummaryUiState.Loaded -> {
+            val context = LocalContext.current
+            // Decided once: reduced motion (animator scale 0) or an already-played workout goes straight to the end.
+            val animate = remember {
+                val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                completionStartsAnimated(scale, viewModel.completionPlayed)
+            }
+            val clock = rememberCompletionClock(animate, onStarted = viewModel::markCompletionPlayed)
+            Box(modifier.fillMaxSize()) {
+                SummaryContent(s.summary, onDone, prCount = s.prCount, clock = clock)
+                if (!clock.finished) {
+                    CompletionRing(clock)
+                    // Tap anywhere to jump to the final state.
+                    Box(
+                        Modifier.fillMaxSize().clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = clock::skip
+                        )
+                    )
+                }
+            }
+        }
     }
 }
 
 /** Stateless: takes the domain summary plus the Done callback. */
 @Composable
-fun SummaryContent(summary: WorkoutSessionSummary, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun SummaryContent(
+    summary: WorkoutSessionSummary,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    prCount: Int = 0,
+    /** Null = final state (previews, tests). */
+    clock: CompletionClock? = null
+) {
     val minutes = ((summary.durationSeconds + 30) / 60).coerceAtLeast(1)
 
     Column(modifier.fillMaxSize()) {
@@ -81,20 +123,20 @@ fun SummaryContent(summary: WorkoutSessionSummary, onDone: () -> Unit, modifier:
                 ScreenHeader(
                     title = "Workout complete",
                     subtitle = "${summary.routineDayName}, ${plural(minutes.toInt(), "minute", "minutes")}",
-                    modifier = Modifier.padding(top = 16.dp)
+                    modifier = Modifier.padding(top = 16.dp).completionReveal(clock, 0)
                 )
             }
             // Bodyweight-only sessions have no volume; showing "0 kg" would be noise (as before).
             if (summary.totalVolumeKg > 0f) {
                 item {
-                    Column {
+                    Column(Modifier.completionReveal(clock, 1)) {
                         Text("Total volume moved", style = MaterialTheme.typography.labelMedium)
-                        HeroNumber(formatVolume(summary.totalVolumeKg), "kg")
+                        CountUpVolume(summary.totalVolumeKg, clock)
                     }
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.completionReveal(clock, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                         StatBlock(summary.totalSets.toString(), "Sets completed")
                         StatBlock(
@@ -103,23 +145,31 @@ fun SummaryContent(summary: WorkoutSessionSummary, onDone: () -> Unit, modifier:
                         )
                         StatBlock(summary.exercises.size.toString(), "Exercises")
                     }
+                    PrChip(prCount, clock)
                     EffortCaption(summary.effort)
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.completionReveal(clock, 3), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionDivider()
                     Text("What you did", style = MaterialTheme.typography.labelMedium)
                 }
             }
-            items(summary.exercises) { ExerciseRow(it) }
+            items(summary.exercises) { ExerciseRow(it, Modifier.completionReveal(clock, 3)) }
             item {
-                StatusDotLine("Saved to your training history", AutoFitColors.Recovered, Modifier.padding(bottom = 8.dp))
+                StatusDotLine("Saved to your training history", AutoFitColors.Recovered, Modifier.padding(bottom = 8.dp).completionReveal(clock, 3))
             }
         }
 
-        PrimaryButton("Done", onClick = onDone, modifier = Modifier.padding(20.dp))
+        PrimaryButton("Done", onClick = onDone, modifier = Modifier.padding(20.dp).completionReveal(clock, 3))
     }
+}
+
+/** The hero number counts up from 0 to the total (ease-out, 700 ms), formatted on every frame. */
+@Composable
+private fun CountUpVolume(totalKg: Float, clock: CompletionClock?) {
+    val shown = if (clock == null) totalKg else countUpValue(countUpProgress(clock.timeMs), totalKg)
+    HeroNumber(formatVolume(shown), "kg")
 }
 
 @Composable
@@ -150,8 +200,8 @@ private fun effortLabel(level: ReadinessLevel): String = when (level) {
 }
 
 @Composable
-private fun ExerciseRow(exercise: ExerciseSessionSummary) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun ExerciseRow(exercise: ExerciseSessionSummary, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
             Text(plural(exercise.setCount, "set", "sets"), style = MaterialTheme.typography.labelMedium)

@@ -2,7 +2,13 @@ package com.autofit.presentation.workout
 
 import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,8 +35,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,7 +91,15 @@ import com.autofit.presentation.common.format.formatKg
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.workout.RestDialogSlot
 import com.autofit.domain.workout.SetField
+import com.autofit.domain.workout.addSetLabel
+import com.autofit.domain.workout.defaultRestSeconds
+import com.autofit.domain.workout.restDialogSlot
+import com.autofit.domain.workout.warmupCaption
+import com.autofit.domain.workout.warmupHeaderVisible
+import com.autofit.presentation.common.HoldButton
+import com.autofit.presentation.common.repeatOnHold
 import com.autofit.domain.workout.formatClock
 import com.autofit.domain.workout.formatPrevious
 import com.autofit.presentation.common.HoldToReorderHost
@@ -93,6 +109,7 @@ import com.autofit.presentation.common.reorderHeader
 import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.FlagCard
 import com.autofit.presentation.common.ui.InfoChip
+import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
@@ -112,6 +129,9 @@ private const val W_TICK = 0.8f
 private val LaterTickOutline = Color(0xFFE4E4E4)
 private val FieldShape = RoundedCornerShape(10.dp)
 
+/** Warm-up section open/close animation (UI timing). */
+private const val WARMUP_ANIM_MS = 150
+
 private enum class DiscardKind { LEAVE, CANCEL }
 
 /** Everything the stateless body can ask for; previews pass [None]. */
@@ -123,6 +143,8 @@ class WorkoutActions(
     val onAddSet: (exercise: Int) -> Unit = {},
     val onDeleteSet: (exercise: Int, set: Int) -> Unit = { _, _ -> },
     val onToggleWarmup: (exercise: Int, warmupId: Long) -> Unit = { _, _ -> },
+    val onToggleWarmupsOpen: (exercise: Int) -> Unit = {},
+    val onSetRest: (exercise: Int, set: Int, seconds: Int) -> Unit = { _, _, _ -> },
     val onRemoveWarmup: (exercise: Int, warmupId: Long) -> Unit = { _, _ -> },
     val onRemoveRest: (exercise: Int, set: Int) -> Unit = { _, _ -> },
     val onAdjustSetRest: (exercise: Int, set: Int, delta: Int) -> Unit = { _, _, _ -> },
@@ -208,18 +230,13 @@ fun WorkoutScreen(
         )
     }
 
-    uiState.untickedConfirmCount?.let { count ->
-        AlertDialog(
-            onDismissRequest = viewModel::onDismissFinishConfirm,
-            containerColor = AutoFitColors.Surface,
-            text = {
-                Text(
-                    "${plural(count, "set", "sets")} ${if (count == 1) "isn't" else "aren't"} ticked. " +
-                        "Unticked sets are discarded."
-                )
-            },
-            confirmButton = { TextAction("Finish anyway", onClick = viewModel::onConfirmFinish) },
-            dismissButton = { TextAction("Keep training", onClick = viewModel::onDismissFinishConfirm) }
+    uiState.finishSheetUnticked?.let { unticked ->
+        FinishWorkoutSheet(
+            unticked = unticked,
+            startedAtMillis = uiState.startedAtMillis,
+            nowMillis = nowMillis,
+            onFinish = viewModel::onConfirmFinish,
+            onDismiss = viewModel::onDismissFinishSheet
         )
     }
 
@@ -259,6 +276,8 @@ fun WorkoutScreen(
             onAddSet = viewModel::onAddSet,
             onDeleteSet = viewModel::onDeleteSet,
             onToggleWarmup = viewModel::onToggleWarmup,
+            onToggleWarmupsOpen = viewModel::onToggleWarmupsOpen,
+            onSetRest = viewModel::onSetRest,
             onRemoveWarmup = viewModel::onRemoveWarmup,
             onRemoveRest = viewModel::onRemoveRest,
             onAdjustSetRest = viewModel::onAdjustSetRest,
@@ -333,7 +352,7 @@ fun WorkoutBody(
         }
 
         StatusDotLine(
-            text = readinessLine(state.readinessLevel, state.readinessHasData),
+            text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload),
             dotColor = state.readinessLevel.flagColor(),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
         )
@@ -365,6 +384,8 @@ fun WorkoutBody(
                         headerModifier = Modifier.reorderHeader(reorderState, index),
                         settings = state.settings,
                         onToggleWarmup = { id -> actions.onToggleWarmup(index, id) },
+                        onToggleWarmupsOpen = { actions.onToggleWarmupsOpen(index) },
+                        onSetRest = { set, seconds -> actions.onSetRest(index, set, seconds) },
                         onRemoveWarmup = { id -> actions.onRemoveWarmup(index, id) },
                         onFieldChanged = { set, field, text -> actions.onFieldChanged(index, set, field, text) },
                         onToggle = { set -> actions.onToggle(index, set) },
@@ -381,6 +402,7 @@ fun WorkoutBody(
                 item {
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         SecondaryButton("Add exercises", onClick = actions.onAddExercises)
+                        PrimaryButton("Finish workout", onClick = actions.onFinish)
                         TextAction(
                             "Cancel workout",
                             color = AutoFitColors.Fatigued,
@@ -420,6 +442,8 @@ private fun ExerciseBlock(
     headerModifier: Modifier,
     settings: AppSettings,
     onToggleWarmup: (Long) -> Unit,
+    onToggleWarmupsOpen: () -> Unit,
+    onSetRest: (Int, Int) -> Unit,
     onRemoveWarmup: (Long) -> Unit,
     onFieldChanged: (Int, SetField, String) -> Unit,
     onToggle: (Int) -> Unit,
@@ -460,6 +484,8 @@ private fun ExerciseBlock(
             RestTimeDialog(
                 setNumber = setNumber,
                 seconds = row.restSeconds,
+                defaultSeconds = defaultRestSeconds(state.exercise.isCompound, settings),
+                onSet = { seconds -> onSetRest(setNumber, seconds) },
                 onAdjust = { delta -> onAdjustSetRest(setNumber, delta) },
                 onNoRest = { onRemoveRest(setNumber) },
                 onApplyToAll = { onApplyRestToAll(setNumber) },
@@ -528,7 +554,7 @@ private fun ExerciseBlock(
 
         TableHeader(isBodyweight)
 
-        WarmupRows(state.warmups, onToggleWarmup, onRemoveWarmup)
+        WarmupRows(state.warmups, state.warmupsOpen, onToggleWarmupsOpen, onToggleWarmup, onRemoveWarmup)
 
         Column(Modifier.animateContentSize()) {
             state.rows.forEach { row ->
@@ -557,11 +583,7 @@ private fun ExerciseBlock(
             }
         }
 
-        TextAction(
-            if (state.restSeconds == AutoFitConstants.REST_NONE_SECONDS) "+ Add set (no rest)"
-            else "+ Add set (${formatClock(state.restSeconds.toLong())})",
-            onClick = onAddSet
-        )
+        TextAction(addSetLabel(state.restSeconds), onClick = onAddSet)
     }
 }
 
@@ -599,11 +621,38 @@ private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean,
  * session only; they are not saved and not counted (see WarmupRowUiState).
  */
 @Composable
-private fun WarmupRows(warmups: List<WarmupRowUiState>, onToggle: (Long) -> Unit, onRemove: (Long) -> Unit) {
-    if (warmups.isEmpty()) return
+private fun WarmupRows(
+    warmups: List<WarmupRowUiState>,
+    open: Boolean,
+    onToggleOpen: () -> Unit,
+    onToggle: (Long) -> Unit,
+    onRemove: (Long) -> Unit
+) {
+    if (!warmupHeaderVisible(warmups.size)) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Warm-up (not counted)", style = MaterialTheme.typography.labelSmall)
-        warmups.forEach { w -> key(w.id) { SwipeableWarmupRow(w, onToggle, onRemove) } }
+        // Folder-tab header: chevron (down = open, right = closed) + "Warm-up" + progress caption.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleOpen).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = if (open) "Collapse warm-up" else "Expand warm-up",
+                tint = AutoFitColors.TextSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+            Text("Warm-up", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
+            Text(warmupCaption(warmups.count { it.isDone }, warmups.size), style = MaterialTheme.typography.labelSmall)
+        }
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(tween(WARMUP_ANIM_MS)) + fadeIn(tween(WARMUP_ANIM_MS)),
+            exit = shrinkVertically(tween(WARMUP_ANIM_MS)) + fadeOut(tween(WARMUP_ANIM_MS))
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                warmups.forEach { w -> key(w.id) { SwipeableWarmupRow(w, onToggle, onRemove) } }
+            }
+        }
     }
 }
 
@@ -905,7 +954,7 @@ private fun RestDivider(
     val remainingMillis = (runningTimer.endsAtMillis - nowMillis).coerceAtLeast(0L)
     val remainingSeconds = (remainingMillis + 999) / 1000
     val progress = 1f - remainingMillis / (runningTimer.totalSeconds * 1000f)
-    val step = AutoFitConstants.REST_STEP_SECONDS
+    val step = AutoFitConstants.REST_ADJUST_STEP_SEC
 
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         LinearProgressIndicator(
@@ -919,28 +968,39 @@ private fun RestDivider(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextAction("-$step", onClick = { onAdjust(-step) })
+            HoldText("-$step", onStep = { onAdjust(-step) })
             Text(
                 formatClock(remainingSeconds),
                 style = MaterialTheme.typography.titleMedium,
                 color = AutoFitColors.Ink
             )
-            TextAction("+$step", onClick = { onAdjust(step) })
+            HoldText("+$step", onStep = { onAdjust(step) })
             TextAction("Skip", onClick = onSkip)
         }
     }
+}
+
+/** Text button for the running timer that repeats while held. */
+@Composable
+private fun HoldText(label: String, onStep: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).repeatOnHold(onStep).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitColors.Ink) }
 }
 
 @Composable
 private fun RestTimeDialog(
     setNumber: Int,
     seconds: Int,
+    defaultSeconds: Int,
+    onSet: (Int) -> Unit,
     onAdjust: (Int) -> Unit,
     onNoRest: () -> Unit,
     onApplyToAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val step = AutoFitConstants.REST_STEP_SECONDS
+    val step = AutoFitConstants.REST_ADJUST_STEP_SEC
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AutoFitColors.Surface,
@@ -957,12 +1017,20 @@ private fun RestTimeDialog(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(onClick = { onAdjust(-step) }) { Text("-$step s") }
+                    HoldButton("-$step s", onStep = { onAdjust(-step) })
                     Text(
                         if (seconds == AutoFitConstants.REST_NONE_SECONDS) "No rest" else formatClock(seconds.toLong()),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    OutlinedButton(onClick = { onAdjust(step) }) { Text("+$step s") }
+                    HoldButton("+$step s", onStep = { onAdjust(step) })
+                }
+                // "No rest" -> restore the exercise default; a changed rest -> back to the default; at default -> nothing.
+                when (val slot = restDialogSlot(seconds, defaultSeconds)) {
+                    is RestDialogSlot.AddRest ->
+                        PrimaryButton("Add ${formatClock(slot.seconds.toLong())} rest", onClick = { onSet(slot.seconds) })
+                    is RestDialogSlot.Reset ->
+                        SecondaryButton("Reset to ${formatClock(slot.seconds.toLong())}", onClick = { onSet(slot.seconds) })
+                    RestDialogSlot.Hidden -> Unit
                 }
                 OutlinedButton(onClick = onNoRest, modifier = Modifier.fillMaxWidth()) { Text("No rest") }
                 OutlinedButton(onClick = onApplyToAll, modifier = Modifier.fillMaxWidth()) { Text("Apply to all sets") }

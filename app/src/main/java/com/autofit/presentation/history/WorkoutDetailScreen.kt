@@ -47,7 +47,10 @@ import com.autofit.domain.history.HistoryRepository
 import com.autofit.domain.history.LoggedSet
 import com.autofit.domain.history.PrKey
 import com.autofit.domain.history.detectPersonalRecords
+import com.autofit.domain.workout.WorkoutTimes
+import com.autofit.domain.workout.validateWorkoutTimes
 import com.autofit.presentation.common.format.formatVolume
+import com.autofit.presentation.workout.EditWorkoutTimesSheet
 import com.autofit.presentation.common.ui.FlagPill
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
@@ -95,6 +98,12 @@ class WorkoutDetailViewModel(
         viewModelScope.launch { historyRepository.deleteWorkout(workoutId) }
     }
 
+    /** Only the two timestamps change; readiness rows are left alone. The VM re-validates as a safety net. */
+    fun saveTimes(times: WorkoutTimes) {
+        if (validateWorkoutTimes(times.startMillis, times.endMillis, System.currentTimeMillis()) != null) return
+        viewModelScope.launch { historyRepository.updateWorkoutTimes(workoutId, times.startMillis, times.endMillis) }
+    }
+
     class Factory(private val workoutId: Long, private val historyRepository: HistoryRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = WorkoutDetailViewModel(workoutId, historyRepository) as T
@@ -121,7 +130,8 @@ fun WorkoutDetailScreen(
 
         is WorkoutDetailUiState.Loaded -> WorkoutDetailContent(
             workout = s.workout, prs = s.prs, zone = ZoneId.systemDefault(),
-            onBack = onBack, onOpenExercise = onOpenExercise, onDelete = viewModel::delete, modifier = modifier
+            onBack = onBack, onOpenExercise = onOpenExercise, onDelete = viewModel::delete,
+            onSaveTimes = viewModel::saveTimes, modifier = modifier
         )
     }
 }
@@ -135,10 +145,25 @@ fun WorkoutDetailContent(
     onBack: () -> Unit,
     onOpenExercise: (Long) -> Unit,
     onDelete: () -> Unit,
+    onSaveTimes: (WorkoutTimes) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var editingTimes by rememberSaveable { mutableStateOf(false) }
+
+    if (editingTimes) {
+        EditWorkoutTimesSheet(
+            startedAtMillis = workout.startedAt.toEpochMilli(),
+            finishedAtMillis = workout.finishedAt.toEpochMilli(),
+            onSave = {
+                editingTimes = false
+                onSaveTimes(it)
+            },
+            onDismiss = { editingTimes = false },
+            zone = zone
+        )
+    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -164,6 +189,7 @@ fun WorkoutDetailContent(
                 Box {
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Workout options") }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Edit date and time") }, onClick = { menuOpen = false; editingTimes = true })
                         DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; confirmDelete = true })
                     }
                 }
@@ -231,5 +257,5 @@ private fun WorkoutDetailPreview() {
             CompletedExercise(2, "Push-Up", true, listOf(LoggedSet(1, 0f, 20, 1f)))
         )
     )
-    AutoFitTheme { WorkoutDetailContent(w, setOf(PrKey(2, 1, 1)), ZoneId.of("UTC"), {}, {}, {}) }
+    AutoFitTheme { WorkoutDetailContent(w, setOf(PrKey(2, 1, 1)), ZoneId.of("UTC"), {}, {}, {}, {}) }
 }

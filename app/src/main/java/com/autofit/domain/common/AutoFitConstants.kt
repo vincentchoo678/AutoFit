@@ -142,12 +142,29 @@ object AutoFitConstants {
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f
 
     // ---- Workout screen: rest timer ----
-    const val REST_COMPOUND_SECONDS = 180
-    const val REST_ISOLATION_SECONDS = 90
-    const val REST_STEP_SECONDS = 15
-    const val REST_MIN_SECONDS = 15
+    /** Factory defaults for the two user-editable rest settings (AppSettings). */
+    const val DEFAULT_REST_COMPOUND_SEC = 120
+    const val DEFAULT_REST_ISOLATION_SEC = 90
+    /** Settings stepper for those defaults: +/- 15 s within 0:30-5:00. */
+    const val REST_SETTING_STEP_SEC = 15
+    const val REST_SETTING_MIN_SEC = 30
+    const val REST_SETTING_MAX_SEC = 300
+    /** Rest dialog and in-app timer step. The lock-screen notification keeps its own +15 s (rest-notification spec). */
+    const val REST_ADJUST_STEP_SEC = 5
+    /** Press-and-hold repeat: first repeat after the delay, then ~8 steps per second. */
+    const val REST_HOLD_DELAY_MS = 400L
+    const val REST_HOLD_REPEAT_MS = 125L
+    /** Smallest running-timer total (the per-set dialog may go to 0 = "No rest"). */
+    const val REST_MIN_SECONDS = REST_ADJUST_STEP_SEC
     const val REST_MAX_SECONDS = 600
     const val REST_NONE_SECONDS = 0 // "no rest after this set"
+
+    // ---- Manual workout times ----
+    const val MAX_WORKOUT_DURATION_HOURS = 6
+    const val MIN_WORKOUT_DURATION_MINUTES = 1
+    const val MAX_BACKDATE_DAYS = 30
+    /** A manual end time may be this far in the future (phone clock skew). */
+    const val WORKOUT_CLOCK_SKEW_MINUTES = 1
 
     // ---- Routine builder limits and defaults ----
     const val BUILDER_MAX_DAYS = 7

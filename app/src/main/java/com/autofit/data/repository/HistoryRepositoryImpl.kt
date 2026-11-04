@@ -38,4 +38,9 @@ class HistoryRepositoryImpl(
     // Sets cascade (FK ON DELETE CASCADE). Deleting also removes the workout from progression inputs
     // (the "last performance" read for the next prescription), which is intended.
     override suspend fun deleteWorkout(id: Long) = workoutLogDao.deleteById(id)
+
+    override suspend fun updateWorkoutTimes(id: Long, startedAtMillis: Long, completedAtMillis: Long) {
+        val workout = workoutLogDao.getById(id) ?: return
+        workoutLogDao.update(workout.copy(startedAtMillis = startedAtMillis, completedAtMillis = completedAtMillis))
+    }
 }

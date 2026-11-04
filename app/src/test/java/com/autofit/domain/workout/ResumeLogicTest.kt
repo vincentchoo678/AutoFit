@@ -34,6 +34,7 @@ private class FakeWorkoutStore(var unfinished: UnfinishedWorkout?) : WorkoutRepo
         unfinished = null
     }
     override suspend fun completeWorkout(workoutId: Long) = Unit
+    override suspend fun completeWorkoutBetween(workoutId: Long, startedAtMillis: Long, completedAtMillis: Long) = Unit
     override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float, targetRir: Float) = Unit
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) = Unit
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> = emptyList()

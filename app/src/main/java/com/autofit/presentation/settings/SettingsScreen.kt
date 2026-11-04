@@ -32,6 +32,8 @@ import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.common.ui.StepperRow
+import com.autofit.domain.workout.formatClock
 import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.formatPlate
@@ -56,6 +58,14 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setBarWeightKg(kg) }
     }
 
+    fun setDefaultRestCompound(seconds: Int) {
+        viewModelScope.launch { repository.setDefaultRestCompoundSec(seconds) }
+    }
+
+    fun setDefaultRestIsolation(seconds: Int) {
+        viewModelScope.launch { repository.setDefaultRestIsolationSec(seconds) }
+    }
+
     /** At least one plate must stay selected: [togglePlate] ignores removing the last one. */
     fun togglePlateSelected(plate: Double) {
         viewModelScope.launch { repository.setAvailablePlatesKg(togglePlate(_settings.value.availablePlatesKg, plate)) }
@@ -72,7 +82,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize()) {
         BackTopAppBar(title = "Settings", onBack = onBack)
-        SettingsContent(settings, viewModel::setAutoWarmups, viewModel::setBarWeight, viewModel::togglePlateSelected)
+        SettingsContent(
+            settings, viewModel::setAutoWarmups, viewModel::setBarWeight, viewModel::togglePlateSelected,
+            viewModel::setDefaultRestCompound, viewModel::setDefaultRestIsolation
+        )
     }
 }
 
@@ -83,6 +96,8 @@ fun SettingsContent(
     onAutoWarmups: (Boolean) -> Unit,
     onBarWeight: (Double) -> Unit,
     onTogglePlate: (Double) -> Unit,
+    onRestCompound: (Int) -> Unit,
+    onRestIsolation: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -112,6 +127,28 @@ fun SettingsContent(
         }
         SectionDivider()
 
+        val restStep = AutoFitConstants.REST_SETTING_STEP_SEC
+        val restMin = AutoFitConstants.REST_SETTING_MIN_SEC
+        val restMax = AutoFitConstants.REST_SETTING_MAX_SEC
+        StepperRow(
+            label = "Default rest, compound",
+            valueText = formatClock(settings.defaultRestCompoundSec.toLong()),
+            onMinus = { onRestCompound(settings.defaultRestCompoundSec - restStep) },
+            onPlus = { onRestCompound(settings.defaultRestCompoundSec + restStep) },
+            minusEnabled = settings.defaultRestCompoundSec > restMin,
+            plusEnabled = settings.defaultRestCompoundSec < restMax
+        )
+        StepperRow(
+            label = "Default rest, isolation",
+            valueText = formatClock(settings.defaultRestIsolationSec.toLong()),
+            onMinus = { onRestIsolation(settings.defaultRestIsolationSec - restStep) },
+            onPlus = { onRestIsolation(settings.defaultRestIsolationSec + restStep) },
+            minusEnabled = settings.defaultRestIsolationSec > restMin,
+            plusEnabled = settings.defaultRestIsolationSec < restMax
+        )
+        Text("Used for new sets in your next workout.", style = MaterialTheme.typography.labelMedium)
+        SectionDivider()
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Bar weight", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -137,5 +174,5 @@ fun SettingsContent(
 @Preview(showBackground = true, heightDp = 640)
 @Composable
 private fun SettingsPreview() {
-    AutoFitTheme { SettingsContent(AppSettings(availablePlatesKg = listOf(25.0, 20.0, 10.0, 5.0)), {}, {}, {}) }
+    AutoFitTheme { SettingsContent(AppSettings(availablePlatesKg = listOf(25.0, 20.0, 10.0, 5.0)), {}, {}, {}, {}, {}) }
 }

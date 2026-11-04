@@ -45,6 +45,7 @@ private class FakeRecentWorkouts(private val recent: List<CompletedWorkoutSummar
     override suspend fun getLoggedSets(workoutId: Long): List<LoggedSetRecord> = throw NotImplementedError()
     override suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long) = throw NotImplementedError()
     override suspend fun completeWorkout(workoutId: Long) = throw NotImplementedError()
+    override suspend fun completeWorkoutBetween(workoutId: Long, startedAtMillis: Long, completedAtMillis: Long) = throw NotImplementedError()
     override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float, targetRir: Float) = throw NotImplementedError()
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) = throw NotImplementedError()
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> = throw NotImplementedError()

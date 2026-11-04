@@ -23,6 +23,9 @@ interface WorkoutRepository {
     /** Marks a workout completed at [completedAtMillis] (used to save an old unfinished workout). */
     suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long)
 
+    /** Completes a workout with a manually chosen start and end (both stored as given). */
+    suspend fun completeWorkoutBetween(workoutId: Long, startedAtMillis: Long, completedAtMillis: Long)
+
     /** Marks a workout as completed (sets completedAtMillis to now). No-op if the id doesn't exist. */
     suspend fun completeWorkout(workoutId: Long)
 

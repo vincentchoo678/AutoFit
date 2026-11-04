@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.Flow
 data class AppSettings(
     val autoWarmups: Boolean = true,
     val barWeightKg: Double = AutoFitConstants.DEFAULT_BAR_KG,
-    val availablePlatesKg: List<Double> = AutoFitConstants.DEFAULT_PLATES_KG
+    val availablePlatesKg: List<Double> = AutoFitConstants.DEFAULT_PLATES_KG,
+    val defaultRestCompoundSec: Int = AutoFitConstants.DEFAULT_REST_COMPOUND_SEC,
+    val defaultRestIsolationSec: Int = AutoFitConstants.DEFAULT_REST_ISOLATION_SEC
 )
 
 interface SettingsRepository {
@@ -21,6 +23,11 @@ interface SettingsRepository {
 
     /** Callers must pass a non-empty list (see [togglePlate]); an empty list is ignored. */
     suspend fun setAvailablePlatesKg(plates: List<Double>)
+
+    /** Both rest setters clamp to [AutoFitConstants.REST_SETTING_MIN_SEC]..[AutoFitConstants.REST_SETTING_MAX_SEC]. */
+    suspend fun setDefaultRestCompoundSec(seconds: Int)
+
+    suspend fun setDefaultRestIsolationSec(seconds: Int)
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

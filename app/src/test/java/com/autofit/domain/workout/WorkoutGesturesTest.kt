@@ -71,10 +71,11 @@ class WorkoutGesturesTest {
     @Test fun previousKeepsDecimal() = assertEquals("42.5 kg x 6", formatPrevious(PreviousSet(1, 42.5f, 6, 2f)))
 
     // ---- adjustSetRestSeconds
+    // Rest dialog steps are 5 s and the range is 0:00-10:00 (0 = "No rest").
     @Test fun noRestPlusTurnsOnAtOneStep() =
-        assertEquals(AutoFitConstants.REST_STEP_SECONDS, adjustSetRestSeconds(0, 15))
-    @Test fun noRestMinusStaysZero() = assertEquals(0, adjustSetRestSeconds(0, -15))
-    @Test fun minusClampsToMinimumNotZero() = assertEquals(15, adjustSetRestSeconds(15, -15))
+        assertEquals(AutoFitConstants.REST_ADJUST_STEP_SEC, adjustSetRestSeconds(0, AutoFitConstants.REST_ADJUST_STEP_SEC))
+    @Test fun noRestMinusStaysZero() = assertEquals(0, adjustSetRestSeconds(0, -5))
+    @Test fun minusDownToZeroMeansNoRest() = assertEquals(0, adjustSetRestSeconds(5, -5))
     @Test fun plusClampsToMax() = assertEquals(AutoFitConstants.REST_MAX_SECONDS, adjustSetRestSeconds(595, 15))
     @Test fun normalAdjust() = assertEquals(105, adjustSetRestSeconds(90, 15))
 }

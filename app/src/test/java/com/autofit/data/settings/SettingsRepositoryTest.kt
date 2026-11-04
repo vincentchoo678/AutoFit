@@ -63,6 +63,27 @@ class SettingsRepositoryTest {
         assertEquals(reloaded, repo.observe().first()) // observers see the write at once
     }
 
+    @Test fun restDefaults_are2minAnd90s_andRoundTrip() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertEquals(120, repo.current().defaultRestCompoundSec)
+        assertEquals(90, repo.current().defaultRestIsolationSec)
+
+        repo.setDefaultRestCompoundSec(150)
+        repo.setDefaultRestIsolationSec(60)
+        val reloaded = SharedPreferencesSettingsRepository(prefs).current()
+        assertEquals(150, reloaded.defaultRestCompoundSec)
+        assertEquals(60, reloaded.defaultRestIsolationSec)
+    }
+
+    @Test fun restDefaults_areClampedToThirtySecondsToFiveMinutes() = runBlocking {
+        val repo = SharedPreferencesSettingsRepository(FakePrefs())
+        repo.setDefaultRestCompoundSec(5)
+        repo.setDefaultRestIsolationSec(9_999)
+        assertEquals(30, repo.current().defaultRestCompoundSec)
+        assertEquals(300, repo.current().defaultRestIsolationSec)
+    }
+
     @Test fun anEmptyPlateListIsIgnored_soAtLeastOnePlateStays() = runBlocking {
         val repo = SharedPreferencesSettingsRepository(FakePrefs())
         repo.setAvailablePlatesKg(listOf(25.0))

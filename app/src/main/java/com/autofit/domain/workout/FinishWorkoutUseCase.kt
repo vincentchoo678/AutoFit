@@ -4,6 +4,7 @@ import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Finishing a workout: completes it, then saves the readiness assessment that was USED for it.
@@ -17,9 +18,18 @@ class FinishWorkoutUseCase(
     private val workoutRepository: WorkoutRepository,
     private val readinessRepository: ReadinessRepository
 ) {
-    suspend operator fun invoke(workoutId: Long, usedAssessment: Assessment?, today: LocalDate = LocalDate.now()) {
-        workoutRepository.completeWorkout(workoutId)
-        if (usedAssessment != null) {
+    /** [times] = manually chosen start/end; null = automatic (started when the session did, ended now). */
+    suspend operator fun invoke(
+        workoutId: Long,
+        usedAssessment: Assessment?,
+        today: LocalDate = LocalDate.now(),
+        times: WorkoutTimes? = null,
+        zone: ZoneId = ZoneId.systemDefault()
+    ) {
+        if (times == null) workoutRepository.completeWorkout(workoutId)
+        else workoutRepository.completeWorkoutBetween(workoutId, times.startMillis, times.endMillis)
+        // A backdated workout files no readiness row: today's assessment would land on the wrong day.
+        if (usedAssessment != null && shouldSaveReadiness(times, today, zone)) {
             readinessRepository.saveReadinessAssessment(
                 date = today,
                 input = usedAssessment.toReadinessInput(),

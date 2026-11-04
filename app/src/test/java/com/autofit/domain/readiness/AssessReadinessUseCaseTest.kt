@@ -49,6 +49,8 @@ private class FakeWorkouts(var last: WorkoutSessionSummary? = null) : WorkoutRep
     var discarded = mutableListOf<Long>()
     override suspend fun startWorkout(routineDayName: String, routineId: Long?) = 1L
     override suspend fun completeWorkout(workoutId: Long) { completed += workoutId }
+    val between = mutableListOf<Triple<Long, Long, Long>>()
+    override suspend fun completeWorkoutBetween(workoutId: Long, startedAtMillis: Long, completedAtMillis: Long) { between += Triple(workoutId, startedAtMillis, completedAtMillis) }
     override suspend fun getUnfinishedWorkout(): com.autofit.domain.workout.UnfinishedWorkout? = null
     override suspend fun getLoggedSets(workoutId: Long): List<com.autofit.domain.workout.LoggedSetRecord> = emptyList()
     override suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long) { completed += workoutId }
@@ -213,6 +215,36 @@ class AssessReadinessUseCaseTest {
         runBlocking { workouts.discardWorkout(43L) }
         assertEquals(1, readiness.saves)
         assertEquals(listOf(43L), workouts.discarded)
+    }
+
+    private val utc = java.time.ZoneId.of("UTC")
+    private val today = LocalDate.of(2026, 9, 17)
+    private fun millis(date: LocalDate, hour: Int) = date.atStartOfDay(utc).plusHours(hour.toLong()).toInstant().toEpochMilli()
+
+    @Test fun backdatedFinish_savesNoReadinessRow_butStillCompletesWithTheChosenTimes() {
+        val readiness = FakeReadiness()
+        val workouts = FakeWorkouts(session(-2f, 1))
+        val assessment = runBlocking { usecase(FakeRhr(rhr(65)), workouts, readiness)() }
+        val yesterday = today.minusDays(1)
+        val times = com.autofit.domain.workout.WorkoutTimes(millis(yesterday, 18), millis(yesterday, 19))
+
+        runBlocking { FinishWorkoutUseCase(workouts, readiness)(42L, assessment, today, times, utc) }
+
+        assertEquals(0, readiness.saves)
+        assertEquals(listOf(Triple(42L, times.startMillis, times.endMillis)), workouts.between)
+        assertTrue(workouts.completed.isEmpty()) // the automatic path (completed = now) was not used
+    }
+
+    @Test fun sameDayManualFinish_savesOneReadinessRow() {
+        val readiness = FakeReadiness()
+        val workouts = FakeWorkouts(session(-2f, 1))
+        val assessment = runBlocking { usecase(FakeRhr(rhr(65)), workouts, readiness)() }
+        val times = com.autofit.domain.workout.WorkoutTimes(millis(today, 8), millis(today, 9))
+
+        runBlocking { FinishWorkoutUseCase(workouts, readiness)(42L, assessment, today, times, utc) }
+
+        assertEquals(1, readiness.saves)
+        assertEquals(1, workouts.between.size)
     }
 
     @Test fun openingReadinessThreeTimesOnARedDay_doesNotCreateADeload() {

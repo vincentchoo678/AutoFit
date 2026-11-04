@@ -122,6 +122,14 @@ class PrescriptionCalloutTest {
         assertEquals("Yellow, not enough data yet, holding loads", readinessLine(ReadinessLevel.YELLOW, false))
     }
 
+    @Test fun readinessLine_redDeload_saysDeload_otherwiseUnchanged() {
+        assertEquals("Red, deload", readinessLine(ReadinessLevel.RED, true, isDeload = true))
+        assertEquals("Red, reduce load", readinessLine(ReadinessLevel.RED, true, isDeload = false))
+        // isDeload never changes the other flags.
+        assertEquals("Green, increase load", readinessLine(ReadinessLevel.GREEN, true, isDeload = true))
+        assertEquals("Yellow, hold loads", readinessLine(ReadinessLevel.YELLOW, true, isDeload = true))
+    }
+
     @Test fun progress_isTickedOverTotal() {
         assertEquals(0f, workoutProgress(0, 0), 0f)
         assertEquals(0.25f, workoutProgress(2, 8), 0f)

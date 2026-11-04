@@ -1,6 +1,7 @@
 package com.autofit.domain.workout
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.settings.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -77,8 +78,11 @@ class WorkoutHelpersTest {
     // ---- rest helpers ----
 
     @Test fun `default rest depends on compound flag`() {
-        assertEquals(AutoFitConstants.REST_COMPOUND_SECONDS, defaultRestSeconds(true))
-        assertEquals(AutoFitConstants.REST_ISOLATION_SECONDS, defaultRestSeconds(false))
+        val settings = AppSettings()
+        assertEquals(AutoFitConstants.DEFAULT_REST_COMPOUND_SEC, defaultRestSeconds(true, settings))
+        assertEquals(AutoFitConstants.DEFAULT_REST_ISOLATION_SEC, defaultRestSeconds(false, settings))
+        assertEquals(120, defaultRestSeconds(true, settings))
+        assertEquals(90, defaultRestSeconds(false, settings))
     }
 
     @Test fun `adjustRestSeconds applies delta within bounds`() {

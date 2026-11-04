@@ -682,7 +682,7 @@ fun AutoFitNavHost(
             val workoutId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_WORKOUT_ID) ?: -1L
 
             val viewModel: WorkoutSummaryViewModel = viewModel(
-                factory = WorkoutSummaryViewModel.Factory(workoutId, application.workoutRepository)
+                factory = WorkoutSummaryViewModel.Factory(workoutId, application.workoutRepository, application.historyRepository)
             )
             WorkoutSummaryScreen(
                 viewModel = viewModel,

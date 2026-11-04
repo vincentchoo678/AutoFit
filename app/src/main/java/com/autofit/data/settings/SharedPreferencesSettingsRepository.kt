@@ -1,6 +1,7 @@
 package com.autofit.data.settings
 
 import android.content.SharedPreferences
+import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.settings.AppSettings
 import com.autofit.domain.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,19 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setDefaultRestCompoundSec(seconds: Int) {
+        prefs.edit().putInt(KEY_REST_COMPOUND, clampRestSetting(seconds)).apply()
+        state.value = read()
+    }
+
+    override suspend fun setDefaultRestIsolationSec(seconds: Int) {
+        prefs.edit().putInt(KEY_REST_ISOLATION, clampRestSetting(seconds)).apply()
+        state.value = read()
+    }
+
+    private fun clampRestSetting(seconds: Int) =
+        seconds.coerceIn(AutoFitConstants.REST_SETTING_MIN_SEC, AutoFitConstants.REST_SETTING_MAX_SEC)
+
     private fun read(): AppSettings {
         val defaults = AppSettings()
         val plates = prefs.getString(KEY_PLATES, null)
@@ -42,7 +56,9 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         return AppSettings(
             autoWarmups = prefs.getBoolean(KEY_AUTO_WARMUPS, defaults.autoWarmups),
             barWeightKg = prefs.getFloat(KEY_BAR_KG, defaults.barWeightKg.toFloat()).toDouble(),
-            availablePlatesKg = plates ?: defaults.availablePlatesKg
+            availablePlatesKg = plates ?: defaults.availablePlatesKg,
+            defaultRestCompoundSec = clampRestSetting(prefs.getInt(KEY_REST_COMPOUND, defaults.defaultRestCompoundSec)),
+            defaultRestIsolationSec = clampRestSetting(prefs.getInt(KEY_REST_ISOLATION, defaults.defaultRestIsolationSec))
         )
     }
 
@@ -51,5 +67,7 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_AUTO_WARMUPS = "auto_warmups"
         private const val KEY_BAR_KG = "bar_weight_kg"
         private const val KEY_PLATES = "available_plates_kg"
+        private const val KEY_REST_COMPOUND = "default_rest_compound_sec"
+        private const val KEY_REST_ISOLATION = "default_rest_isolation_sec"
     }
 }

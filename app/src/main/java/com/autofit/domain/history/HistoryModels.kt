@@ -65,4 +65,7 @@ interface HistoryRepository {
      * (the "last performance" used for the next prescription), which is intended.
      */
     suspend fun deleteWorkout(id: Long)
+
+    /** Edits ONLY the two timestamps of a completed workout. Readiness rows are not touched. */
+    suspend fun updateWorkoutTimes(id: Long, startedAtMillis: Long, completedAtMillis: Long)
 }

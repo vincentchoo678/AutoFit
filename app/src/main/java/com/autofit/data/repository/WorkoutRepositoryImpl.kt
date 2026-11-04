@@ -73,6 +73,11 @@ class WorkoutRepositoryImpl(
         workoutLogDao.update(workout.copy(completedAtMillis = completedAtMillis))
     }
 
+    override suspend fun completeWorkoutBetween(workoutId: Long, startedAtMillis: Long, completedAtMillis: Long) {
+        val workout = workoutLogDao.getById(workoutId) ?: return
+        workoutLogDao.update(workout.copy(startedAtMillis = startedAtMillis, completedAtMillis = completedAtMillis))
+    }
+
     override suspend fun completeWorkout(workoutId: Long) {
         val workout = workoutLogDao.getById(workoutId) ?: return
         workoutLogDao.update(workout.copy(completedAtMillis = System.currentTimeMillis()))

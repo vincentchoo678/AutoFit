@@ -45,9 +45,6 @@ fun formatPrevious(set: PreviousSet?): String {
     return "$weight kg x ${set.reps}"
 }
 
-/** Per-set rest stepper: 0 ("no rest") + positive step turns rest on at one step; 0 stays 0 on minus. */
-fun adjustSetRestSeconds(current: Int, deltaSeconds: Int): Int = when {
-    current == AutoFitConstants.REST_NONE_SECONDS && deltaSeconds > 0 -> AutoFitConstants.REST_STEP_SECONDS
-    current == AutoFitConstants.REST_NONE_SECONDS -> AutoFitConstants.REST_NONE_SECONDS
-    else -> adjustRestSeconds(current, deltaSeconds)
-}
+/** Per-set rest stepper: clamped to 0:00-10:00, and 0 means "no rest" (so minus at 5 s lands on "No rest"). */
+fun adjustSetRestSeconds(current: Int, deltaSeconds: Int): Int =
+    (current + deltaSeconds).coerceIn(AutoFitConstants.REST_NONE_SECONDS, AutoFitConstants.REST_MAX_SECONDS)

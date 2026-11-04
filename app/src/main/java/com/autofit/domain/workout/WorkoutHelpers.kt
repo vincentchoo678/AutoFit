@@ -1,6 +1,7 @@
 package com.autofit.domain.workout
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.settings.AppSettings
 
 enum class SetField { WEIGHT, REPS, RIR }
 
@@ -27,8 +28,30 @@ fun parseSetInput(kgText: String, repsText: String, rirText: String, allowBlankW
     return SetInputResult.Valid(weight, reps, rir)
 }
 
-fun defaultRestSeconds(isCompound: Boolean): Int =
-    if (isCompound) AutoFitConstants.REST_COMPOUND_SECONDS else AutoFitConstants.REST_ISOLATION_SECONDS
+/** The user's default rest (Settings) for a new row or "+ Add set". */
+fun defaultRestSeconds(isCompound: Boolean, settings: AppSettings): Int =
+    if (isCompound) settings.defaultRestCompoundSec else settings.defaultRestIsolationSec
+
+/** "+ Add set (2:00)" / "+ Add set (no rest)". */
+fun addSetLabel(restSeconds: Int): String =
+    if (restSeconds == AutoFitConstants.REST_NONE_SECONDS) "+ Add set (no rest)"
+    else "+ Add set (${formatClock(restSeconds.toLong())})"
+
+/** What the rest dialog shows in the slot above "No rest" / "Apply to all sets". */
+sealed interface RestDialogSlot {
+    /** Set is at "No rest": offer to restore the exercise default. */
+    data class AddRest(val seconds: Int) : RestDialogSlot
+    /** A different rest is set: offer to go back to the default. */
+    data class Reset(val seconds: Int) : RestDialogSlot
+    /** Already at the default: nothing to offer. */
+    data object Hidden : RestDialogSlot
+}
+
+fun restDialogSlot(currentSeconds: Int, defaultSeconds: Int): RestDialogSlot = when {
+    currentSeconds == AutoFitConstants.REST_NONE_SECONDS -> RestDialogSlot.AddRest(defaultSeconds)
+    currentSeconds != defaultSeconds -> RestDialogSlot.Reset(defaultSeconds)
+    else -> RestDialogSlot.Hidden
+}
 
 fun adjustRestSeconds(current: Int, deltaSeconds: Int): Int =
     (current + deltaSeconds).coerceIn(AutoFitConstants.REST_MIN_SECONDS, AutoFitConstants.REST_MAX_SECONDS)

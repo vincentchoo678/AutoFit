@@ -30,6 +30,9 @@ import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.settings.AppSettings
 import com.autofit.domain.settings.SettingsRepository
 import com.autofit.domain.workout.FinishWorkoutUseCase
+import com.autofit.domain.workout.WorkoutTimes
+import com.autofit.domain.workout.validateWorkoutTimes
+import com.autofit.domain.workout.warmupsOpenAfterToggle
 import com.autofit.domain.workout.WarmupCandidate
 import com.autofit.domain.workout.WarmupStep
 import com.autofit.domain.workout.planWarmups
@@ -97,7 +100,9 @@ data class ActiveExerciseUiState(
     /** The last computed warm-up plan; compared to a fresh plan to know when a recompute actually changes anything. */
     val warmupPlan: List<WarmupStep> = emptyList(),
     /** Session-only warm-up rows (tickable, removable). Not saved, not counted. */
-    val warmups: List<WarmupRowUiState> = emptyList()
+    val warmups: List<WarmupRowUiState> = emptyList(),
+    /** Warm-up section open (default) or folded; session-only, folds itself when the last warm-up is ticked. */
+    val warmupsOpen: Boolean = true
 )
 
 /**
@@ -126,8 +131,10 @@ data class WorkoutUiState(
     val readinessHasData: Boolean = true,
     val exercises: List<ActiveExerciseUiState> = emptyList(),
     val restTimer: RestTimerState? = null,
-    /** Non-null while the "N sets aren't ticked" dialog is showing. */
-    val untickedConfirmCount: Int? = null,
+    /** Non-null while the Finish sheet is showing; the value is how many sets are still unticked (0 = none). */
+    val finishSheetUnticked: Int? = null,
+    /** Red AND a consecutive-red deload: the readiness line says "Red, deload" then. */
+    val readinessIsDeload: Boolean = false,
     /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
     val showEmptyFinishConfirm: Boolean = false,
     val swapSheet: SwapSheetState = SwapSheetState.Hidden,
@@ -237,6 +244,7 @@ class WorkoutViewModel(
                     startedAtMillis = startedAt,
                     readinessLevel = readinessLevel,
                     readinessHasData = assessed.hasData,
+                    readinessIsDeload = assessed.isDeload,
                     allExercises = allExercises,
                     availableEquipment = equipment,
                     settings = settings,
@@ -322,7 +330,7 @@ class WorkoutViewModel(
         // The saved streak excludes today's assessment; consecutiveReds adds it when today is Red.
         val streakAdjusted = log?.let { l -> assessment?.let { l.copy(consecutiveRedFlags = it.consecutiveReds) } ?: l }
         val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir)
-        val restSeconds = defaultRestSeconds(exercise.isCompound)
+        val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
 
         return ActiveExerciseUiState(
             exercise = exercise,
@@ -448,7 +456,8 @@ class WorkoutViewModel(
             } else {
                 val rebuilt = ex.copy(
                     warmupPlan = fresh,
-                    warmups = fresh.mapIndexed { n, step -> WarmupRowUiState(nextRowId++, "W${n + 1}", step) }
+                    warmups = fresh.mapIndexed { n, step -> WarmupRowUiState(nextRowId++, "W${n + 1}", step) },
+                    warmupsOpen = true
                 )
                 recomputeWarmups(ex, rebuilt, anyWorkingSetTicked = ex.rows.any { it.isDone })
             }
@@ -463,8 +472,19 @@ class WorkoutViewModel(
     fun onToggleWarmup(exerciseIndex: Int, warmupId: Long) {
         if (discarded) return
         updateExercise(exerciseIndex) { ex ->
-            ex.copy(warmups = ex.warmups.map { if (it.id == warmupId) it.copy(isDone = !it.isDone) else it })
+            val target = ex.warmups.firstOrNull { it.id == warmupId } ?: return@updateExercise ex
+            val warmups = ex.warmups.map { if (it.id == warmupId) it.copy(isDone = !it.isDone) else it }
+            ex.copy(
+                warmups = warmups,
+                warmupsOpen = warmupsOpenAfterToggle(ex.warmupsOpen, !target.isDone, warmups.count { it.isDone }, warmups.size)
+            )
         }
+    }
+
+    /** Tap on the "Warm-up" header: fold or unfold this exercise's warm-up rows. */
+    fun onToggleWarmupsOpen(exerciseIndex: Int) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { it.copy(warmupsOpen = !it.warmupsOpen) }
     }
 
     /** Swipe to remove one warm-up row (this session only). */
@@ -645,7 +665,7 @@ class WorkoutViewModel(
 
     fun onSkipRest() = cancelRest()
 
-    /** Adjusts the RUNNING timer only (±[com.autofit.domain.common.AutoFitConstants.REST_STEP_SECONDS] from the UI). */
+    /** Adjusts the RUNNING timer only (±[com.autofit.domain.common.AutoFitConstants.REST_ADJUST_STEP_SEC] from the UI). */
     fun onAdjustRest(deltaSeconds: Int) {
         val timer = _uiState.value.restTimer ?: return
         val newTotal = adjustRestSeconds(timer.totalSeconds, deltaSeconds)
@@ -661,6 +681,12 @@ class WorkoutViewModel(
         updateRow(exerciseIndex, setNumber) { it.copy(restSeconds = AutoFitConstants.REST_NONE_SECONDS) }
         val timer = _uiState.value.restTimer
         if (timer != null && timer.exerciseIndex == exerciseIndex && timer.setNumber == setNumber) cancelRest()
+    }
+
+    /** Sets ONE set's rest to an exact value ("Add 2:00 rest" / "Reset to 2:00" in the rest dialog). */
+    fun onSetRest(exerciseIndex: Int, setNumber: Int, seconds: Int) {
+        if (discarded) return
+        updateRow(exerciseIndex, setNumber) { it.copy(restSeconds = seconds.coerceIn(AutoFitConstants.REST_NONE_SECONDS, AutoFitConstants.REST_MAX_SECONDS)) }
     }
 
     /** Rest dialog stepper for ONE set. */
@@ -779,8 +805,9 @@ class WorkoutViewModel(
         val rows = _uiState.value.exercises.flatMap { it.rows }
         when (val outcome = finishOutcome(rows.count { it.isDone }, rows.size)) {
             FinishOutcome.DiscardEmpty -> _uiState.update { it.copy(showEmptyFinishConfirm = true) }
-            is FinishOutcome.ConfirmUnticked -> _uiState.update { it.copy(untickedConfirmCount = outcome.count) }
-            FinishOutcome.FinishNow -> completeWorkout()
+            // Both open the same Finish sheet (it carries the unticked warning and the time choice).
+            is FinishOutcome.ConfirmUnticked -> _uiState.update { it.copy(finishSheetUnticked = outcome.count) }
+            FinishOutcome.FinishNow -> _uiState.update { it.copy(finishSheetUnticked = 0) }
         }
     }
 
@@ -793,13 +820,15 @@ class WorkoutViewModel(
         _uiState.update { it.copy(showEmptyFinishConfirm = false) }
     }
 
-    fun onConfirmFinish() {
-        _uiState.update { it.copy(untickedConfirmCount = null) }
-        completeWorkout()
+    /** [times] null = automatic (started when the session did, ended now). */
+    fun onConfirmFinish(times: WorkoutTimes?) {
+        if (times != null && validateWorkoutTimes(times.startMillis, times.endMillis, System.currentTimeMillis()) != null) return
+        _uiState.update { it.copy(finishSheetUnticked = null) }
+        completeWorkout(times)
     }
 
-    fun onDismissFinishConfirm() {
-        _uiState.update { it.copy(untickedConfirmCount = null) }
+    fun onDismissFinishSheet() {
+        _uiState.update { it.copy(finishSheetUnticked = null) }
     }
 
     /**
@@ -817,13 +846,13 @@ class WorkoutViewModel(
         }
     }
 
-    private fun completeWorkout() {
+    private fun completeWorkout(times: WorkoutTimes?) {
         if (discarded) return
         val workoutId = _uiState.value.workoutId ?: return
         viewModelScope.launch {
             // Wait for any in-flight tick/untick writes so they are not lost.
             // Completes the workout and saves the assessment used for it (one row per finished workout).
-            writeMutex.withLock { finishWorkout(workoutId, assessment) }
+            writeMutex.withLock { finishWorkout(workoutId, assessment, times = times) }
             cancelRest()
             _uiState.update { it.copy(isCompleted = true) }
         }
