@@ -62,5 +62,7 @@ data class OverloadRecommendation(
     /** WEIGHT for the classic path. For REPS, [recommendedReps] is the target and [recommendedWeightKg] is 0. */
     val basis: OverloadBasis = OverloadBasis.WEIGHT,
     /** REPS basis only: already at the top of the rep range, so the UI suggests adding load. */
-    val topOfRange: Boolean = false
+    val topOfRange: Boolean = false,
+    /** Barbell only: the weight the algorithm computed before it was snapped to a loadable one. Null = not rounded. */
+    val computedWeightKg: Float? = null
 )

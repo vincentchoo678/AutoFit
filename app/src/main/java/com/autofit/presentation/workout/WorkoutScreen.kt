@@ -611,6 +611,9 @@ private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean,
                     color = AutoFitColors.TextBody,
                     modifier = Modifier.padding(top = 4.dp)
                 )
+                callout.note?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
     }

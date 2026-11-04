@@ -130,6 +130,9 @@ object AutoFitConstants {
     /** (fraction of the working weight, reps), light to heavy. */
     val WARMUP_STEPS: List<Pair<Double, Int>> = listOf(0.40 to 8, 0.60 to 5, 0.80 to 3)
 
+    /** Show the "Rounded to ..." note when the loadable weight differs from the computed one by more than this. */
+    const val LOADABLE_NOTE_THRESHOLD_KG = 0.5f
+
     const val DEFAULT_BAR_KG = 20.0
     val BAR_WEIGHT_OPTIONS_KG: List<Double> = listOf(20.0, 15.0, 10.0)
     val DEFAULT_PLATES_KG: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)

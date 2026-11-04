@@ -14,6 +14,7 @@ import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.overload.LoadableSettings
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
@@ -329,7 +330,13 @@ class WorkoutViewModel(
         val isBodyweight = exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
         // The saved streak excludes today's assessment; consecutiveReds adds it when today is Red.
         val streakAdjusted = log?.let { l -> assessment?.let { l.copy(consecutiveRedFlags = it.consecutiveReds) } ?: l }
-        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir)
+        // Barbell lifts get a prescription the user's plates can actually make (local maths, after the overload result).
+        val loadable = if (Equipment.BARBELL in exercise.requiredEquipment) {
+            LoadableSettings(settings.barWeightKg, settings.availablePlatesKg)
+        } else {
+            null
+        }
+        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable)
         val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
 
         return ActiveExerciseUiState(
@@ -375,10 +382,11 @@ class WorkoutViewModel(
         isBodyweight: Boolean,
         repRangeLow: Int,
         repRangeHigh: Int,
-        targetRir: Float
+        targetRir: Float,
+        loadable: LoadableSettings?
     ): Prescription {
         val recommendation: OverloadRecommendation = prescribeOverload(
-            log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel
+            log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {
@@ -402,7 +410,8 @@ class WorkoutViewModel(
             actionType = recommendation.actionType,
             percentChange = recommendation.percentChange,
             previousWeightKg = log.lastWeightKg,
-            recommendedWeightKg = recommendation.recommendedWeightKg
+            recommendedWeightKg = recommendation.recommendedWeightKg,
+            computedWeightKg = recommendation.computedWeightKg
         )
         return Prescription(recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false, info)
     }

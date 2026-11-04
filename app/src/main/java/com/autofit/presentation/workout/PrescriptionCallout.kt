@@ -24,7 +24,9 @@ data class PrescriptionInfo(
     val previousReps: Int = 0,
     val recommendedReps: Int = 0,
     val repMax: Int = 0,
-    val topOfRange: Boolean = false
+    val topOfRange: Boolean = false,
+    /** Barbell only: what the algorithm computed before rounding to a loadable weight. */
+    val computedWeightKg: Float? = null
 )
 
 /** Where an exercise came from in this session (presentation-only chip). */
@@ -35,7 +37,7 @@ sealed interface PrescriptionCallout {
     data class Neutral(val text: String) : PrescriptionCallout
 
     /** Flag-tinted card: SemiBold [title] and a [detail] reason line. */
-    data class Flagged(val title: String, val detail: String) : PrescriptionCallout
+    data class Flagged(val title: String, val detail: String, val note: String? = null) : PrescriptionCallout
 }
 
 fun buildPrescriptionCallout(
@@ -66,7 +68,14 @@ fun buildPrescriptionCallout(
             "Deload: ${formatKg(info.recommendedWeightKg)} kg, " +
                 "${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}% volume"
     }
-    return PrescriptionCallout.Flagged(title, rationale)
+    return PrescriptionCallout.Flagged(title, rationale, roundedNote(info))
+}
+
+/** "Rounded to 82.5 kg so it can be loaded with your plates." when rounding moved the weight noticeably. */
+fun roundedNote(info: PrescriptionInfo): String? {
+    val computed = info.computedWeightKg ?: return null
+    if (abs(info.recommendedWeightKg - computed) <= AutoFitConstants.LOADABLE_NOTE_THRESHOLD_KG) return null
+    return "Rounded to ${formatKg(info.recommendedWeightKg)} kg so it can be loaded with your plates."
 }
 
 /** Rep-based (bodyweight) callout title. Percentages come from the existing recommendation, not recomputed. */

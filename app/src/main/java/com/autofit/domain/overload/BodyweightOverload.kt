@@ -115,14 +115,24 @@ class PrescribeOverloadUseCase(
         repMin: Int,
         repMax: Int,
         targetRir: Float,
-        readiness: ReadinessLevel
+        readiness: ReadinessLevel,
+        /** Non-null for barbell exercises: the weighted result is then snapped to a weight the plates can make. */
+        loadable: LoadableSettings? = null
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
             return prescribeBodyweightReps(
                 previousSets, repMin, repMax, targetRir, readiness, log?.consecutiveRedFlags ?: 0
             )
         }
-        return log?.let { weighted(it, readiness) }
+        val result = log?.let { weighted(it, readiness) } ?: return null
+        if (loadable == null || result.basis != OverloadBasis.WEIGHT || log.lastWeightKg <= 0f) return result
+        // Runs AFTER the unchanged overload maths; action type and rationale are kept.
+        val kg = toLoadableBarbellWeight(result.actionType, result.recommendedWeightKg, log.lastWeightKg, loadable)
+        return result.copy(
+            recommendedWeightKg = kg,
+            percentChange = actualPercentChange(kg, log.lastWeightKg),
+            computedWeightKg = result.recommendedWeightKg
+        )
     }
 
     /** The best set = most reps (ties: more added kg). */
