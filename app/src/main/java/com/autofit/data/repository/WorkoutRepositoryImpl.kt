@@ -16,6 +16,8 @@ import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Depends on [ReadinessRepository] (the domain interface) rather than
@@ -121,6 +123,9 @@ class WorkoutRepositoryImpl(
 
     override suspend fun getLastCompletedSessionSummary(): WorkoutSessionSummary? =
         workoutLogDao.getRecentCompletedWorkoutsWithPerformances(1).firstOrNull()?.let { summaryFor(it) }
+
+    override fun observeLastDoneByDay(): Flow<Map<String, Long>> =
+        workoutLogDao.observeLastDoneByDay().map { rows -> rows.associate { it.routineDayName to it.lastDoneMillis } }
 
     private suspend fun summaryFor(workout: WorkoutWithPerformances): WorkoutSessionSummary? {
         // Batch-resolve names once, like getRecentCompletedWorkouts does.

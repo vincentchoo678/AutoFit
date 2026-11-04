@@ -34,6 +34,8 @@ import com.autofit.presentation.profile.ProfileSetupScreen
 import com.autofit.presentation.profile.ProfileViewModel
 import com.autofit.presentation.readiness.ReadinessScreen
 import com.autofit.presentation.readiness.ReadinessViewModel
+import com.autofit.presentation.routine.RoutineEditorScreen
+import com.autofit.presentation.routine.RoutineEditorViewModel
 import com.autofit.presentation.routine.RoutineSelectionScreen
 import com.autofit.presentation.routine.RoutineViewModel
 import com.autofit.presentation.workout.PlannedExercise
@@ -51,6 +53,12 @@ private object AutoFitRoutes {
     const val READINESS = "readiness"
     const val ROUTINE_SELECTION = "routine_selection"
     const val WORKOUT = "workout"
+
+    const val ARG_EDITOR_MODE = "mode"
+    const val EDITOR_MODE_NEW = "new"
+    const val EDITOR_MODE_EDIT = "edit"
+    const val ROUTINE_EDITOR_PATTERN = "routine_editor/{$ARG_EDITOR_MODE}"
+    fun routineEditor(mode: String) = "routine_editor/$mode"
 
     const val ARG_WORKOUT_ID = "workoutId"
     const val WORKOUT_SUMMARY_PATTERN = "workout_summary/{$ARG_WORKOUT_ID}"
@@ -203,7 +211,8 @@ fun AutoFitNavHost(
                 factory = RoutineViewModel.Factory(
                     cloudAiRepository = application.cloudAiRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
-                    routineRepository = application.routineRepository
+                    routineRepository = application.routineRepository,
+                    workoutRepository = application.workoutRepository
                 )
             )
 
@@ -225,6 +234,8 @@ fun AutoFitNavHost(
                 viewModel = viewModel,
                 userProfile = profile,
                 onBack = { navController.popBackStack() },
+                onBuildOwn = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_NEW)) },
+                onEditRoutine = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT)) },
                 onStartWorkout = { dayName, plannedExercises ->
                     pendingWorkout = PendingWorkout(
                         routineDayName = dayName,
@@ -234,6 +245,23 @@ fun AutoFitNavHost(
                     navController.navigate(AutoFitRoutes.WORKOUT)
                 }
             )
+        }
+
+        composable(
+            route = AutoFitRoutes.ROUTINE_EDITOR_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_EDITOR_MODE) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val editExisting = backStackEntry.arguments?.getString(AutoFitRoutes.ARG_EDITOR_MODE) == AutoFitRoutes.EDITOR_MODE_EDIT
+            val viewModel: RoutineEditorViewModel = viewModel(
+                factory = RoutineEditorViewModel.Factory(
+                    editExisting = editExisting,
+                    routineRepository = application.routineRepository,
+                    masterExerciseRepository = application.masterExerciseRepository,
+                    profileRepository = application.profileRepository
+                )
+            )
+            // Back to Routine selection, which observes the saved routine and updates by itself.
+            RoutineEditorScreen(viewModel = viewModel, onClose = { navController.popBackStack() })
         }
 
         composable(AutoFitRoutes.WORKOUT) {

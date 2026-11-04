@@ -55,4 +55,26 @@ object AutoFitConstants {
     const val REST_STEP_SECONDS = 15
     const val REST_MIN_SECONDS = 15
     const val REST_MAX_SECONDS = 600
+
+    // ---- Routine builder limits and defaults ----
+    const val BUILDER_MAX_DAYS = 7
+    const val BUILDER_MAX_EXERCISES_PER_DAY = 12
+    const val BUILDER_MAX_NAME_LENGTH = 40
+    const val BUILDER_MIN_SETS = 1
+    const val BUILDER_MAX_SETS = 10
+    const val BUILDER_MIN_REPS = 1
+    const val BUILDER_MAX_REPS = 50
+    const val BUILDER_MAX_TARGET_RIR = 5.0f // step 0.5, same range as the Readiness steppers
+
+    // New-exercise defaults: compound = 3 x 6-10 @ RIR 2.0, isolation = 3 x 10-15 @ RIR 1.0
+    const val BUILDER_DEFAULT_SETS = 3
+    const val BUILDER_COMPOUND_REPS_LOW = 6
+    const val BUILDER_COMPOUND_REPS_HIGH = 10
+    const val BUILDER_COMPOUND_RIR = 2.0f
+    const val BUILDER_ISOLATION_REPS_LOW = 10
+    const val BUILDER_ISOLATION_REPS_HIGH = 15
+    const val BUILDER_ISOLATION_RIR = 1.0f
+
+    // Routine home: exercise names shown on a day card before "+N more"
+    const val ROUTINE_CARD_MAX_NAMES = 3
 }

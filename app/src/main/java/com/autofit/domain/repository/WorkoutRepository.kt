@@ -5,6 +5,7 @@ import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.workout.WorkoutSessionSummary
+import kotlinx.coroutines.flow.Flow
 
 interface WorkoutRepository {
 
@@ -66,4 +67,7 @@ interface WorkoutRepository {
 
     /** Summary of the most recent completed workout, or null if there is none with sets. Local use only. */
     suspend fun getLastCompletedSessionSummary(): WorkoutSessionSummary?
+
+    /** Latest completion time (millis) of a COMPLETED workout per routine day name. Re-emits after a workout finishes. */
+    fun observeLastDoneByDay(): Flow<Map<String, Long>>
 }

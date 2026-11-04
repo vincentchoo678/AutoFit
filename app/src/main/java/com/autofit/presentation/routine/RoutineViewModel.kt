@@ -9,6 +9,7 @@ import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.presentation.workout.PlannedExercise
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,13 +26,16 @@ data class RoutineUiState(
     val errorMessage: String? = null,
     /** One-shot navigation payload; see prepareWorkout / onNavigatedToWorkout. */
     val plannedExercisesForWorkout: List<PlannedExercise>? = null,
-    val selectedDayName: String = ""
+    val selectedDayName: String = "",
+    /** routineDayName -> latest completed-workout millis; absent means never done. */
+    val lastDoneByDay: Map<String, Long> = emptyMap()
 )
 
 class RoutineViewModel(
     private val cloudAiRepository: CloudAiRepository,
     private val masterExerciseRepository: MasterExerciseRepository,
-    private val routineRepository: RoutineRepository
+    private val routineRepository: RoutineRepository,
+    private val workoutRepository: WorkoutRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RoutineUiState())
@@ -39,6 +43,12 @@ class RoutineViewModel(
 
     init {
         // The saved routine in Room is the single source of truth for what the screen shows.
+        viewModelScope.launch {
+            // Flow, so cards refresh after a workout finishes and we navigate back.
+            workoutRepository.observeLastDoneByDay().collect { map ->
+                _uiState.update { it.copy(lastDoneByDay = map) }
+            }
+        }
         viewModelScope.launch {
             routineRepository.observeActiveRoutine().collect { saved ->
                 _uiState.update { state ->
@@ -121,11 +131,12 @@ class RoutineViewModel(
     class Factory(
         private val cloudAiRepository: CloudAiRepository,
         private val masterExerciseRepository: MasterExerciseRepository,
-        private val routineRepository: RoutineRepository
+        private val routineRepository: RoutineRepository,
+        private val workoutRepository: WorkoutRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RoutineViewModel(cloudAiRepository, masterExerciseRepository, routineRepository) as T
+            return RoutineViewModel(cloudAiRepository, masterExerciseRepository, routineRepository, workoutRepository) as T
         }
     }
 }

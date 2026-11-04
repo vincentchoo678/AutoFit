@@ -10,6 +10,8 @@ import com.autofit.data.local.entity.WorkoutLogEntity
 import com.autofit.data.local.entity.WorkoutWithPerformances
 import kotlinx.coroutines.flow.Flow
 
+data class LastDoneRow(val routineDayName: String, val lastDoneMillis: Long)
+
 @Dao
 interface WorkoutLogDao {
 
@@ -52,6 +54,17 @@ interface WorkoutLogDao {
     @Transaction
     @Query("SELECT * FROM workout_logs WHERE id = :id")
     suspend fun getWithPerformances(id: Long): WorkoutWithPerformances?
+
+    /** Latest completion time per routine day name, completed workouts only. */
+    @Query(
+        """
+        SELECT routineDayName AS routineDayName, MAX(completedAtMillis) AS lastDoneMillis
+        FROM workout_logs
+        WHERE completedAtMillis IS NOT NULL
+        GROUP BY routineDayName
+        """
+    )
+    fun observeLastDoneByDay(): Flow<List<LastDoneRow>>
 
     @Query("DELETE FROM workout_logs WHERE id = :id")
     suspend fun deleteById(id: Long)
