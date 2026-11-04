@@ -21,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 data class ReadinessUiState(
     val isLoading: Boolean = true,
@@ -28,6 +29,8 @@ data class ReadinessUiState(
     val readinessLevel: ReadinessLevel? = null,
     val rhrDeviationPercent: Float? = null,
     val rirDelta: Float? = null,
+    /** 7-day RHR baseline average. Only known right after an evaluation (it is not stored), so null after a restart. */
+    val baselineBpm: Int? = null,
     val usedFallback: Boolean = false,
     val reasoning: String = "",
     val consecutiveRedFlags: Int = 0,
@@ -142,6 +145,8 @@ class ReadinessViewModel(
                         readinessLevel = assessment.level,
                         rhrDeviationPercent = assessment.rhrDeviationPercent,
                         rirDelta = assessment.rirDelta,
+                        baselineBpm = snapshot.sevenDayBaseline.takeIf { it.isNotEmpty() && !assessment.usedFallback }
+                            ?.average()?.roundToInt(),
                         usedFallback = assessment.usedFallback,
                         reasoning = assessment.reasoning,
                         consecutiveRedFlags = record.consecutiveRedFlags

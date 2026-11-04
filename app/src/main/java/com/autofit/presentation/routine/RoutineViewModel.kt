@@ -7,11 +7,12 @@ import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
-import com.autofit.presentation.common.userMessage
+import com.autofit.presentation.common.routineGenerationMessage
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.presentation.workout.PlannedExercise
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,8 +30,14 @@ data class RoutineUiState(
     val plannedExercisesForWorkout: List<PlannedExercise>? = null,
     val selectedDayName: String = "",
     /** routineDayName -> latest completed-workout millis; absent means never done. */
-    val lastDoneByDay: Map<String, Long> = emptyMap()
+    val lastDoneByDay: Map<String, Long> = emptyMap(),
+    /** Last routine-generation failure, shown on the Generate screen. Cleared when a new attempt starts. */
+    val generationFailure: GenerationFailure? = null,
+    /** One-shot: set when a generation saved a routine; the Generate screen navigates away and clears it. */
+    val generationSucceeded: Boolean = false
 )
+
+data class GenerationFailure(val message: String, val rejectedName: String?)
 
 class RoutineViewModel(
     private val cloudAiRepository: CloudAiRepository,
@@ -64,25 +71,48 @@ class RoutineViewModel(
         }
     }
 
+    private var generationJob: Job? = null
+
     fun generateRoutine(profile: UserProfile) {
         // Guards against double taps: every call here costs an API request.
         if (_uiState.value.isLoading) return
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        generationJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, generationFailure = null) }
 
             when (val outcome = cloudAiRepository.generateRoutine(profile)) {
                 is AiOutcome.Success -> {
                     // Already guardrail-validated. Replaces the old routine only on success,
                     // so a failed regenerate never wipes the user's current plan.
                     routineRepository.saveAsActive(outcome.data)
-                    _uiState.update { it.copy(isLoading = false, selectedDayIndex = 0) }
+                    _uiState.update { it.copy(isLoading = false, selectedDayIndex = 0, generationSucceeded = true) }
                 }
                 is AiOutcome.Failure -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = outcome.reason.userMessage()) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            generationFailure = GenerationFailure(outcome.reason.routineGenerationMessage(), outcome.rejectedName)
+                        )
+                    }
                 }
             }
         }
+    }
+
+    /** Back pressed while generating: stop waiting. Nothing is saved because saveAsActive comes after the cancelled call. */
+    fun cancelGeneration() {
+        generationJob?.cancel()
+        generationJob = null
+        _uiState.update { it.copy(isLoading = false) }
+    }
+
+    fun onGenerationHandled() {
+        _uiState.update { it.copy(generationSucceeded = false) }
+    }
+
+    /** Leaving the Generate screen: forget a stale failure so it is not shown on the next visit. */
+    fun clearGenerationFailure() {
+        _uiState.update { it.copy(generationFailure = null) }
     }
 
     fun selectDay(index: Int) {

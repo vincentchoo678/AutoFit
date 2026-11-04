@@ -60,6 +60,8 @@ fun RoutineSelectionScreen(
     onStartWorkout: (routineDayName: String, plannedExercises: List<PlannedExercise>) -> Unit,
     onBuildOwn: () -> Unit,
     onEditRoutine: () -> Unit,
+    /** Opens the Generate screen, which owns the whole request/loading/failure UI. */
+    onGenerate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -102,7 +104,7 @@ fun RoutineSelectionScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Button(
-                        onClick = { viewModel.generateRoutine(userProfile) },
+                        onClick = onGenerate,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Generate with AI")
@@ -180,7 +182,7 @@ fun RoutineSelectionScreen(
                     confirmButton = {
                         TextButton(onClick = {
                             showRegenerateDialog = false
-                            viewModel.generateRoutine(userProfile)
+                            onGenerate()
                         }) { Text("Regenerate") }
                     },
                     dismissButton = {

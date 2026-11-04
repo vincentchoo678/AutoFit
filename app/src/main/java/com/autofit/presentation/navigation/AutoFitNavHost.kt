@@ -1,14 +1,8 @@
 package com.autofit.presentation.navigation
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -34,6 +27,7 @@ import com.autofit.presentation.profile.ProfileSetupScreen
 import com.autofit.presentation.profile.ProfileViewModel
 import com.autofit.presentation.readiness.ReadinessScreen
 import com.autofit.presentation.readiness.ReadinessViewModel
+import com.autofit.presentation.routine.GenerateScreen
 import com.autofit.presentation.routine.RoutineEditorScreen
 import com.autofit.presentation.routine.RoutineEditorViewModel
 import com.autofit.presentation.routine.RoutineSelectionScreen
@@ -52,6 +46,7 @@ private object AutoFitRoutes {
     const val PROFILE = "profile"
     const val READINESS = "readiness"
     const val ROUTINE_SELECTION = "routine_selection"
+    const val GENERATE = "generate"
     const val WORKOUT = "workout"
 
     const val ARG_EDITOR_MODE = "mode"
@@ -68,6 +63,11 @@ private object AutoFitRoutes {
     /** Optional arg, so plain navigate(ROUTINE_SELECTION) still matches with autoRegenerate = false. */
     const val ROUTINE_SELECTION_PATTERN = "$ROUTINE_SELECTION?$ARG_AUTO_REGENERATE={$ARG_AUTO_REGENERATE}"
     fun routineSelection(autoRegenerate: Boolean) = "$ROUTINE_SELECTION?$ARG_AUTO_REGENERATE=$autoRegenerate"
+
+    const val ARG_AUTO_START = "autoStart"
+    const val GENERATE_PATTERN = "$GENERATE?$ARG_AUTO_START={$ARG_AUTO_START}"
+    fun generate(autoStart: Boolean) = "$GENERATE?$ARG_AUTO_START=$autoStart"
+    const val KEY_AUTO_START_CONSUMED = "autoStartConsumed"
 
     /** savedStateHandle key marking autoRegenerate as consumed (survives recomposition and process death). */
     const val KEY_AUTO_REGENERATE_CONSUMED = "autoRegenerateConsumed"
@@ -174,21 +174,11 @@ fun AutoFitNavHost(
                 )
             )
 
-            Column {
-                TextButton(
-                    onClick = { navController.navigate(AutoFitRoutes.PROFILE) },
-                    modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)
-                ) {
-                    Text("Profile")
-                }
-                ReadinessScreen(viewModel = viewModel, modifier = Modifier.weight(1f))
-                Button(
-                    onClick = { navController.navigate(AutoFitRoutes.ROUTINE_SELECTION) },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp)
-                ) {
-                    Text("Choose Today's Workout")
-                }
-            }
+            ReadinessScreen(
+                viewModel = viewModel,
+                onOpenProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
+                onChooseWorkout = { navController.navigate(AutoFitRoutes.ROUTINE_SELECTION) }
+            )
         }
 
         composable(
@@ -225,8 +215,8 @@ fun AutoFitNavHost(
                     handle[AutoFitRoutes.KEY_AUTO_REGENERATE_CONSUMED] = true
                     // Read straight from Room: the observed profileState may not have re-emitted the
                     // just-saved profile yet, and generating for the old one would defeat the prompt.
-                    val freshProfile = application.profileRepository.observeProfile().first() ?: profile
-                    viewModel.generateRoutine(freshProfile)
+                    // The Generate screen starts it (fresh profile read happens there), so the user sees progress.
+                    navController.navigate(AutoFitRoutes.generate(autoStart = true))
                 }
             }
 
@@ -236,6 +226,7 @@ fun AutoFitNavHost(
                 onBack = { navController.popBackStack() },
                 onBuildOwn = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_NEW)) },
                 onEditRoutine = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT)) },
+                onGenerate = { navController.navigate(AutoFitRoutes.generate(autoStart = false)) },
                 onStartWorkout = { dayName, plannedExercises ->
                     pendingWorkout = PendingWorkout(
                         routineDayName = dayName,
@@ -244,6 +235,57 @@ fun AutoFitNavHost(
                     )
                     navController.navigate(AutoFitRoutes.WORKOUT)
                 }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.GENERATE_PATTERN,
+            arguments = listOf(
+                navArgument(AutoFitRoutes.ARG_AUTO_START) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            val profile = (profileState as? ProfileLoadState.Loaded)?.profile
+            // Generation runs in the SAME RoutineViewModel as Routine home (scoped to its back-stack entry),
+            // so there is exactly one generation code path.
+            val selectionEntry = remember(backStackEntry) {
+                runCatching { navController.getBackStackEntry(AutoFitRoutes.ROUTINE_SELECTION_PATTERN) }.getOrNull()
+            }
+            if (profile == null || selectionEntry == null) {
+                CenteredSpinner()
+                return@composable
+            }
+            val viewModel: RoutineViewModel = viewModel(
+                viewModelStoreOwner = selectionEntry,
+                factory = RoutineViewModel.Factory(
+                    cloudAiRepository = application.cloudAiRepository,
+                    masterExerciseRepository = application.masterExerciseRepository,
+                    routineRepository = application.routineRepository,
+                    workoutRepository = application.workoutRepository
+                )
+            )
+
+            // Consumed once (survives rotation and process death), so a rotation never fires a second billed request.
+            val autoStart = backStackEntry.arguments?.getBoolean(AutoFitRoutes.ARG_AUTO_START) == true
+            LaunchedEffect(backStackEntry) {
+                val handle = backStackEntry.savedStateHandle
+                if (autoStart && handle.get<Boolean>(AutoFitRoutes.KEY_AUTO_START_CONSUMED) != true) {
+                    handle[AutoFitRoutes.KEY_AUTO_START_CONSUMED] = true
+                    // Read straight from Room: a just-saved profile may not have re-emitted yet.
+                    val freshProfile = application.profileRepository.observeProfile().first() ?: profile
+                    viewModel.generateRoutine(freshProfile)
+                }
+            }
+
+            GenerateScreen(
+                viewModel = viewModel,
+                profile = profile,
+                onGenerated = { navController.popBackStack() },
+                onBack = { navController.popBackStack() },
+                onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
+                onOpenRoutine = { navController.popBackStack() }
             )
         }
 

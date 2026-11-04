@@ -31,7 +31,8 @@ class CloudAiRepositoryImpl(
             return AiOutcome.Failure(
                 AiFailureReason.HALLUCINATED_EXERCISE,
                 "Generated routine contained unrecognized exercises: " +
-                    validation.rejectedExerciseNames.joinToString()
+                    validation.rejectedExerciseNames.joinToString(),
+                rejectedName = validation.rejectedExerciseNames.firstOrNull()
             )
         }
 
@@ -47,7 +48,8 @@ class CloudAiRepositoryImpl(
             return AiOutcome.Failure(
                 AiFailureReason.HALLUCINATED_EXERCISE,
                 "Generated routine used exercises outside your available equipment: " +
-                    outsideEquipment.joinToString()
+                    outsideEquipment.joinToString(),
+                rejectedName = outsideEquipment.firstOrNull()
             )
         }
 

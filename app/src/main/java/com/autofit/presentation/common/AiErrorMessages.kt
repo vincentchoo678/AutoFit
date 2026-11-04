@@ -14,3 +14,13 @@ fun AiFailureReason.userMessage(): String = when (this) {
         "The AI suggested an exercise that isn't in your library, so it was rejected for safety."
     AiFailureReason.UNKNOWN -> "Something went wrong with the AI request. Try again."
 }
+
+/**
+ * Routine-generation wording: identical to [userMessage] except the hallucination case, which explains
+ * that the whole routine was discarded (fail-closed) rather than partly used.
+ */
+fun AiFailureReason.routineGenerationMessage(): String = when (this) {
+    AiFailureReason.HALLUCINATED_EXERCISE ->
+        "One exercise wasn't found in your local exercise library, so the whole routine was discarded rather than sent through partly."
+    else -> userMessage()
+}

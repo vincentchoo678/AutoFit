@@ -27,5 +27,10 @@ enum class AiFailureReason {
  */
 sealed class AiOutcome<out T> {
     data class Success<T>(val data: T) : AiOutcome<T>()
-    data class Failure(val reason: AiFailureReason, val message: String) : AiOutcome<Nothing>()
+    /** [rejectedName]: first exercise name that failed routine validation, for the UI to show. Null otherwise. */
+    data class Failure(
+        val reason: AiFailureReason,
+        val message: String,
+        val rejectedName: String? = null
+    ) : AiOutcome<Nothing>()
 }

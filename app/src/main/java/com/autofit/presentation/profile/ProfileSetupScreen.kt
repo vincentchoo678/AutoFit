@@ -3,31 +3,25 @@ package com.autofit.presentation.profile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.model.Equipment
@@ -35,6 +29,14 @@ import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.TrainingGoal
 import com.autofit.domain.model.TrainingLocation
 import com.autofit.presentation.common.BackTopAppBar
+import com.autofit.presentation.common.ui.ChoiceChip
+import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.ScreenHeader
+import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.common.ui.StepperButton
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 
 @Composable
 fun ProfileSetupScreen(
@@ -63,161 +65,154 @@ fun ProfileSetupScreen(
         }
         AlertDialog(
             onDismissRequest = { finish(false) },
+            containerColor = AutoFitColors.Surface,
             text = {
                 Text("Your saved routine was built for a different profile. Regenerate it now? This uses one AI request.")
             },
-            confirmButton = { TextButton(onClick = { finish(true) }) { Text("Regenerate now") } },
-            dismissButton = { TextButton(onClick = { finish(false) }) { Text("Keep current routine") } }
+            confirmButton = { TextAction("Regenerate now", onClick = { finish(true) }) },
+            dismissButton = { TextAction("Keep current routine", onClick = { finish(false) }) }
         )
-    }
-
-    if (!uiState.isLoaded) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
     }
 
     Column(modifier.fillMaxSize()) {
         // First-run setup has no back: there is nowhere to go back to without a profile.
-        if (uiState.isEditing && onBack != null) {
+        if (uiState.isLoaded && uiState.isEditing && onBack != null) {
             BackTopAppBar(title = "Profile", onBack = onBack)
         }
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("Set up your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Shapes every routine AutoFit builds for you.", style = MaterialTheme.typography.bodyMedium)
-
-            SectionTitle("Experience level")
-            SingleChoiceGroup(
-                options = ExperienceLevel.entries,
-                selected = uiState.experienceLevel,
-                label = { it.label() },
-                onSelect = viewModel::selectExperience
+        if (!uiState.isLoaded) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+            }
+        } else {
+            ProfileContent(
+                state = uiState,
+                onSelectExperience = viewModel::selectExperience,
+                onSelectGoal = viewModel::selectGoal,
+                onDecrementDays = viewModel::decrementDays,
+                onIncrementDays = viewModel::incrementDays,
+                onSelectLocation = viewModel::selectLocation,
+                onToggleEquipment = viewModel::toggleHomeEquipment,
+                onSave = viewModel::save,
+                modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
 
-            SectionTitle("Primary goal")
-            SingleChoiceGroup(
-                options = TrainingGoal.entries,
-                selected = uiState.primaryGoal,
-                label = { it.label() },
-                onSelect = viewModel::selectGoal
-            )
+/** Stateless form; previews drive it with fake [ProfileUiState] values. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProfileContent(
+    state: ProfileUiState,
+    onSelectExperience: (ExperienceLevel) -> Unit,
+    onSelectGoal: (TrainingGoal) -> Unit,
+    onDecrementDays: () -> Unit,
+    onIncrementDays: () -> Unit,
+    onSelectLocation: (TrainingLocation) -> Unit,
+    onToggleEquipment: (Equipment) -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        ScreenHeader(
+            title = if (state.isEditing) "Your profile" else "Set up your profile",
+            subtitle = "Shapes every routine AutoFit builds for you."
+        )
 
-            SectionTitle("Training days per week")
-            DaysStepper(
-                days = uiState.daysPerWeek,
-                onDecrement = viewModel::decrementDays,
-                onIncrement = viewModel::incrementDays
-            )
-
-            SectionTitle("Where do you train?")
-            SingleChoiceGroup(
-                options = TrainingLocation.entries,
-                selected = uiState.trainingLocation,
-                label = { it.label() },
-                onSelect = viewModel::selectLocation
-            )
-            when (uiState.trainingLocation) {
-                TrainingLocation.GYM -> Text(
-                    "Full gym: every exercise is available.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                TrainingLocation.HOME -> {
-                    Text(
-                        "Bodyweight exercises are always included. What else do you have?",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    HomeEquipmentChecklist(
-                        selected = uiState.homeEquipment,
-                        onToggle = viewModel::toggleHomeEquipment
-                    )
-                    Text(
-                        "A pull-up bar or resistance bands unlock more back and biceps exercises.",
-                        style = MaterialTheme.typography.bodySmall
+        SectionDivider()
+        Section("Experience level") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExperienceLevel.entries.forEach { level ->
+                    ChoiceChip(
+                        label = level.label(),
+                        selected = level == state.experienceLevel,
+                        onClick = { onSelectExperience(level) },
+                        large = true
                     )
                 }
             }
-
-            Button(
-                onClick = viewModel::save,
-                enabled = !uiState.isSaving,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Save profile")
-            }
-            Text(
-                "You can change this anytime",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
         }
-    }
-}
 
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-private fun <T> SingleChoiceGroup(
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    onSelect: (T) -> Unit
-) {
-    Column(Modifier.selectableGroup()) {
-        options.forEach { option ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = option == selected,
-                        onClick = { onSelect(option) },
-                        role = Role.RadioButton
+        SectionDivider()
+        Section("Primary goal") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TrainingGoal.entries.forEach { goal ->
+                    ChoiceChip(
+                        label = goal.label(),
+                        selected = goal == state.primaryGoal,
+                        onClick = { onSelectGoal(goal) }
                     )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = option == selected, onClick = null)
-                Text(label(option), modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun HomeEquipmentChecklist(selected: Set<Equipment>, onToggle: (Equipment) -> Unit) {
-    Column {
-        Equipment.HOME_OPTIONS.forEach { equipment ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = equipment in selected,
-                        onValueChange = { onToggle(equipment) },
-                        role = Role.Checkbox
+        SectionDivider()
+        Section("Training days per week") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${state.daysPerWeek}", style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    "days a week",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AutoFitColors.TextSecondary,
+                    modifier = Modifier.padding(start = 8.dp).weight(1f)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StepperButton("−", "Fewer training days", onDecrementDays, state.daysPerWeek > ProfileUiState.MIN_DAYS)
+                    StepperButton("+", "More training days", onIncrementDays, state.daysPerWeek < ProfileUiState.MAX_DAYS)
+                }
+            }
+        }
+
+        SectionDivider()
+        Section("Equipment access") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TrainingLocation.entries.forEach { location ->
+                    ChoiceChip(
+                        label = location.label(),
+                        selected = location == state.trainingLocation,
+                        onClick = { onSelectLocation(location) }
                     )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = equipment in selected, onCheckedChange = null)
-                Text(equipment.label, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            if (state.trainingLocation == TrainingLocation.HOME) {
+                Text("What do you have?", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Equipment.HOME_OPTIONS.forEach { equipment ->
+                        ChoiceChip(
+                            label = equipment.label,
+                            selected = equipment in state.homeEquipment,
+                            onClick = { onToggleEquipment(equipment) }
+                        )
+                    }
+                }
+                // Bodyweight exercises never need equipment, so they are always offered.
+                Text("Bodyweight exercises are always included.", style = MaterialTheme.typography.labelSmall)
+            } else {
+                Text("Full gym: every exercise is available.", style = MaterialTheme.typography.labelSmall)
             }
         }
+
+        PrimaryButton("Save profile", onClick = onSave, enabled = !state.isSaving)
+        Text(
+            "You can change this anytime",
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
 @Composable
-private fun DaysStepper(days: Int, onDecrement: () -> Unit, onIncrement: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        OutlinedButton(onClick = onDecrement, enabled = days > ProfileUiState.MIN_DAYS) { Text("−") }
-        Text("$days days a week", style = MaterialTheme.typography.bodyLarge)
-        OutlinedButton(onClick = onIncrement, enabled = days < ProfileUiState.MAX_DAYS) { Text("+") }
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium)
+        content()
     }
 }
 
@@ -227,7 +222,7 @@ private fun ExperienceLevel.label(): String = when (this) {
 }
 
 private fun TrainingLocation.label(): String = when (this) {
-    TrainingLocation.GYM -> "Gym"
+    TrainingLocation.GYM -> "Full gym"
     TrainingLocation.HOME -> "Home"
 }
 
@@ -236,3 +231,26 @@ private fun TrainingGoal.label(): String = when (this) {
     TrainingGoal.STRENGTH -> "Strength"
     TrainingGoal.GENERAL_FITNESS -> "General fitness"
 }
+
+// ---- Previews ----
+
+@Composable
+private fun ProfilePreviewHost(state: ProfileUiState) {
+    AutoFitTheme {
+        ProfileContent(state, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun ProfileFirstLaunchPreview() = ProfilePreviewHost(ProfileUiState(isLoaded = true))
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun ProfileHomeEquipmentPreview() = ProfilePreviewHost(
+    ProfileUiState(
+        isLoaded = true, isEditing = true, experienceLevel = ExperienceLevel.INTERMEDIATE,
+        primaryGoal = TrainingGoal.STRENGTH, daysPerWeek = 3, trainingLocation = TrainingLocation.HOME,
+        homeEquipment = setOf(Equipment.DUMBBELLS, Equipment.BENCH)
+    )
+)
