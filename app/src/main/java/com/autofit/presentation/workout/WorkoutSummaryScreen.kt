@@ -168,7 +168,8 @@ fun SummaryContent(
 /** The hero number counts up from 0 to the total (ease-out, 700 ms), formatted on every frame. */
 @Composable
 private fun CountUpVolume(totalKg: Float, clock: CompletionClock?) {
-    val shown = if (clock == null) totalKg else countUpValue(countUpProgress(clock.timeMs), totalKg)
+    // Final state (no clock, finished, skipped, reduced motion, replay) always shows the exact total, never an interpolation.
+    val shown = if (clock == null || clock.finished) totalKg else countUpValue(countUpProgress(clock.timeMs), totalKg)
     HeroNumber(formatVolume(shown), "kg")
 }
 

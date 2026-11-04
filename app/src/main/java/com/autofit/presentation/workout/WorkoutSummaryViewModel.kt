@@ -1,6 +1,9 @@
 package com.autofit.presentation.workout
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.history.HistoryRepository
@@ -23,18 +26,19 @@ sealed interface WorkoutSummaryUiState {
 class WorkoutSummaryViewModel(
     private val workoutId: Long,
     private val workoutRepository: WorkoutRepository,
-    private val historyRepository: HistoryRepository
+    private val historyRepository: HistoryRepository,
+    /** Survives process death, unlike a plain field. */
+    private val savedState: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     /**
-     * Set when the completion animation starts. The ViewModel outlives rotation and the back stack entry, so the
-     * animation plays once per finished workout and never again.
+     * Set when the completion animation starts. Kept in the [SavedStateHandle], so it survives rotation, the back
+     * stack and process death: the animation plays once per finished workout and never again.
      */
-    var completionPlayed: Boolean = false
-        private set
+    val completionPlayed: Boolean get() = savedState.get<Boolean>(KEY_COMPLETION_PLAYED) ?: false
 
     fun markCompletionPlayed() {
-        completionPlayed = true
+        savedState[KEY_COMPLETION_PLAYED] = true
     }
 
     private val _uiState = MutableStateFlow<WorkoutSummaryUiState>(WorkoutSummaryUiState.Loading)
@@ -65,7 +69,11 @@ class WorkoutSummaryViewModel(
         private val historyRepository: HistoryRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            WorkoutSummaryViewModel(workoutId, workoutRepository, historyRepository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
+            WorkoutSummaryViewModel(workoutId, workoutRepository, historyRepository, extras.createSavedStateHandle()) as T
+    }
+
+    private companion object {
+        const val KEY_COMPLETION_PLAYED = "completionPlayed"
     }
 }

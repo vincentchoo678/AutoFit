@@ -60,7 +60,8 @@ const val CHECK_END_MS = 850f
 const val COMPLETION_END_MS = 1500f
 const val REVEAL_STAGGER_MS = 60f
 const val REVEAL_DURATION_MS = 450f
-const val COUNT_UP_MS = 700f
+/** The count-up fills the settle phase exactly, so it is complete when the clock ends (never short of the total). */
+const val COUNT_UP_MS = COMPLETION_END_MS - CHECK_END_MS
 private const val RING_DP = 64
 private const val RING_STROKE_DP = 3
 private const val REVEAL_SLIDE_DP = 16
@@ -85,7 +86,7 @@ fun settleProgress(timeMs: Float): Float = clamp01((timeMs - CHECK_END_MS) / (CO
 fun revealProgress(timeMs: Float, index: Int): Float =
     FastOutSlowInEasing.transform(clamp01((timeMs - CHECK_END_MS - index * REVEAL_STAGGER_MS) / REVEAL_DURATION_MS))
 
-/** Progress 0..1 of the volume count-up (starts with the settle phase, 700 ms). */
+/** Progress 0..1 of the volume count-up (the whole settle phase: 850-1500 ms). */
 fun countUpProgress(timeMs: Float): Float = clamp01((timeMs - CHECK_END_MS) / COUNT_UP_MS)
 
 /** Ease-out count-up: 0 at progress 0, exactly [total] at progress 1, never decreasing. */
