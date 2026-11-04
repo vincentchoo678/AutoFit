@@ -127,7 +127,10 @@ class PrescribeOverloadUseCase(
         val result = log?.let { weighted(it, readiness) } ?: return null
         if (loadable == null || result.basis != OverloadBasis.WEIGHT || log.lastWeightKg <= 0f) return result
         // Runs AFTER the unchanged overload maths; action type and rationale are kept.
-        val kg = toLoadableBarbellWeight(result.actionType, result.recommendedWeightKg, log.lastWeightKg, loadable)
+        // Snap from the UNROUNDED target (last x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
+        // 1.25 rounding cannot push a value onto the wrong side of a loadable midpoint (80 kg deload: raw 64, not 63.75).
+        val rawTarget = log.lastWeightKg * (1f + result.percentChange / 100f)
+        val kg = toLoadableBarbellWeight(result.actionType, rawTarget, log.lastWeightKg, loadable)
         return result.copy(
             recommendedWeightKg = kg,
             percentChange = actualPercentChange(kg, log.lastWeightKg),

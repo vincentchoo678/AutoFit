@@ -31,3 +31,8 @@ Default plates, bar 20: increase 84 -> 85; 81.25 -> 82.5; 80.5 -> 82.5; maintain
 
 ## Could not verify
 The owner emulator checklist (section 7), including the on-screen caption and callout text, the Settings plate change taking effect on the next workout, and the Plates sheet showing "exact" on the prescribed weight.
+
+## Follow-up: snap from the unrounded target
+- `PrescribeOverloadUseCase` now passes `toLoadableBarbellWeight` the raw target `lastWeight x (1 + percentChange / 100)`, using the percent the overload use case produced (taken before it is replaced by the actual change), instead of the 1.25-rounded recommended weight. `CalculateProgressiveOverloadUseCase` is unchanged. `computedWeightKg` (for the "Rounded to ..." note) is still the algorithm's displayed, 1.25-rounded weight.
+- This resolves the edge case above: an 80 kg deload is raw 64, nearer to 65 than to 62.5, so it now prescribes **65 kg (-18.8%)**, matching the spec and owner checklist item 1. The earlier 62.5 result came from snapping 63.75, which sits exactly between two loadable weights.
+- Tests: `barbellDeload_isRoundedAndKeepsActionAndRationale` now expects 65 and -18.8; new `rawValueExactlyBetweenTwoLoadableWeights_takesTheLighterOne` (63.75 -> 62.5 for deload and reduce, 83.75 -> 82.5 for an increase) keeps the lighter-on-tie rule.

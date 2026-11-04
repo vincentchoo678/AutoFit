@@ -43,6 +43,7 @@ fun loadableWeights(barKg: Double, platesKg: List<Double>, maxKg: Double): List<
  */
 fun toLoadableBarbellWeight(
     action: OverloadActionType,
+    /** The UNROUNDED target: last weight x (1 + the algorithm's percent change). */
     recommendedKg: Float,
     lastKg: Float,
     settings: LoadableSettings

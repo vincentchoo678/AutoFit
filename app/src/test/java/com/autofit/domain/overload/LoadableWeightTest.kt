@@ -106,13 +106,21 @@ class LoadableWeightTest {
         assertEquals(DELOAD, r.actionType)
         assertEquals(plain.rationale, r.rationale)
         assertEquals(plain.recommendedWeightKg, r.computedWeightKg)
-        // The algorithm's deload for 80 kg is 63.75 (80 x 0.8, rounded to 1.25). That is exactly between the loadable
-        // 62.5 and 65, and the tie goes to the lighter weight, so a deload lands on 62.5.
+        // The algorithm's deload for 80 kg shows as 63.75 (80 x 0.8 rounded to 1.25), but the snap starts from the
+        // unrounded 64, which is nearer to 65 than to 62.5.
         assertEquals(63.75f, r.computedWeightKg!!, 0f)
-        assertEquals(62.5f, r.recommendedWeightKg, 0f)
-        assertEquals(actualPercentChange(62.5f, 80f), r.percentChange, 0f)
-        assertEquals(-21.9f, r.percentChange, 0f)
+        assertEquals(65f, r.recommendedWeightKg, 0f)
+        assertEquals(actualPercentChange(65f, 80f), r.percentChange, 0f)
+        assertEquals(-18.8f, r.percentChange, 0f)
         assertEquals(plain.recommendedReps, r.recommendedReps)
+    }
+
+    @Test fun rawValueExactlyBetweenTwoLoadableWeights_takesTheLighterOne() {
+        // 63.75 is exactly between loadable 62.5 and 65 (a raw value, as the snap now receives it).
+        assertEquals(62.5f, load(DELOAD, 63.75f, 80f))
+        assertEquals(62.5f, load(REDUCE_LOAD, 63.75f, 80f))
+        // Same for an increase: 83.75 sits between 82.5 and 85.
+        assertEquals(82.5f, load(INCREASE_LOAD, 83.75f, 80f))
     }
 
     @Test fun barbellIncrease_moves_toALoadableStep() {
