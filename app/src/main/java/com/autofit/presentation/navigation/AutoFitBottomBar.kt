@@ -22,7 +22,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.autofit.presentation.common.ui.SectionDivider
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 enum class MainTab(val label: String, val icon: ImageVector) {
@@ -38,7 +37,7 @@ fun AutoFitBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
     Column {
         SectionDivider()
         NavigationBar(
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             tonalElevation = 0.dp,
             // MainActivity's Scaffold already pads for the system bars; don't add the inset twice.
             windowInsets = WindowInsets(0, 0, 0, 0)
@@ -59,10 +58,10 @@ fun AutoFitBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = AutoFitColors.Ink,
-                        selectedTextColor = AutoFitColors.Ink,
-                        unselectedIconColor = AutoFitColors.TextSecondary,
-                        unselectedTextColor = AutoFitColors.TextSecondary,
+                        selectedIconColor = AutoFitTheme.colors.Ink,
+                        selectedTextColor = AutoFitTheme.colors.Ink,
+                        unselectedIconColor = AutoFitTheme.colors.TextSecondary,
+                        unselectedTextColor = AutoFitTheme.colors.TextSecondary,
                         indicatorColor = Color.Transparent
                     ),
                     modifier = Modifier

@@ -16,7 +16,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** One chart point. [highlighted] points (e.g. personal records) are drawn larger with a white centre. */
@@ -37,8 +36,9 @@ fun LineChart(
     modifier: Modifier = Modifier
 ) {
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 11.sp, color = AutoFitColors.TextSecondary)
+    val labelStyle = TextStyle(fontSize = 11.sp, color = AutoFitTheme.colors.TextSecondary)
 
+    val colors = AutoFitTheme.colors
     Canvas(
         modifier
             .fillMaxWidth()
@@ -64,7 +64,7 @@ fun LineChart(
         // Three light grid lines: top, middle, bottom.
         listOf(0f, 0.5f, 1f).forEach { f ->
             val gy = topPad + plotH * f
-            drawLine(AutoFitColors.Divider, Offset(leftPad, gy), Offset(size.width - rightPad, gy), strokeWidth = 1.dp.toPx())
+            drawLine(colors.Divider, Offset(leftPad, gy), Offset(size.width - rightPad, gy), strokeWidth = 1.dp.toPx())
         }
 
         // Y labels: max at the top line, min at the bottom line.
@@ -83,17 +83,17 @@ fun LineChart(
         // Line, then dots on top.
         for (i in 0 until points.size - 1) {
             drawLine(
-                AutoFitColors.Ink, Offset(x(i), y(points[i].value)), Offset(x(i + 1), y(points[i + 1].value)),
+                colors.Ink, Offset(x(i), y(points[i].value)), Offset(x(i + 1), y(points[i + 1].value)),
                 strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round
             )
         }
         points.forEachIndexed { i, p ->
             val c = Offset(x(i), y(p.value))
             if (p.highlighted) {
-                drawCircle(AutoFitColors.Ink, radius = 6.dp.toPx(), center = c)
-                drawCircle(Color.White, radius = 3.dp.toPx(), center = c)
+                drawCircle(colors.Ink, radius = 6.dp.toPx(), center = c)
+                drawCircle(colors.Surface, radius = 3.dp.toPx(), center = c)
             } else {
-                drawCircle(AutoFitColors.Ink, radius = 4.dp.toPx(), center = c)
+                drawCircle(colors.Ink, radius = 4.dp.toPx(), center = c)
             }
         }
     }

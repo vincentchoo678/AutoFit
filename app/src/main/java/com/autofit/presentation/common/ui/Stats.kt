@@ -26,7 +26,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.presentation.common.flagColor
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.theme.HeroUnitSize
 
@@ -36,13 +35,13 @@ fun StatBlock(
     value: String?,
     label: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = AutoFitColors.Ink
+    valueColor: Color = AutoFitTheme.colors.Ink
 ) {
     Column(modifier) {
         Text(
             value ?: "--",
             style = MaterialTheme.typography.headlineMedium,
-            color = if (value == null) AutoFitColors.TextDisabled else valueColor
+            color = if (value == null) AutoFitTheme.colors.TextDisabled else valueColor
         )
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
@@ -85,7 +84,7 @@ fun StepperButton(
     description: String,
     onClick: () -> Unit,
     enabled: Boolean,
-    container: Color = AutoFitColors.Fill
+    container: Color = AutoFitTheme.colors.Fill
 ) {
     Box(
         modifier = Modifier
@@ -98,7 +97,7 @@ fun StepperButton(
         Text(
             symbol,
             style = MaterialTheme.typography.titleMedium,
-            color = if (enabled) AutoFitColors.Ink else AutoFitColors.TextDisabled
+            color = if (enabled) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextDisabled
         )
     }
 }
@@ -118,7 +117,7 @@ fun ScreenHeader(
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,
-                color = AutoFitColors.TextBody,
+                color = AutoFitTheme.colors.TextBody,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -142,7 +141,7 @@ fun SegmentedFlagBar(level: ReadinessLevel, modifier: Modifier = Modifier) {
                     .clip(RoundedCornerShape(2.dp))
                     .background(
                         if (index == active) level.flagColor()
-                        else AutoFitColors.Ink.copy(alpha = AutoFitColors.INACTIVE_SEGMENT_ALPHA)
+                        else AutoFitTheme.colors.Ink.copy(alpha = AutoFitTheme.colors.InactiveSegmentAlpha)
                     )
             )
         }
@@ -165,7 +164,7 @@ fun HeroNumber(number: String, unit: String, modifier: Modifier = Modifier) {
 /** Thin horizontal rule between sections. */
 @Composable
 fun SectionDivider(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(AutoFitColors.Divider))
+    Box(modifier.fillMaxWidth().height(1.dp).background(AutoFitTheme.colors.Divider))
 }
 
 @Preview(showBackground = true)
@@ -176,7 +175,7 @@ private fun StatsPreview() {
             ScreenHeader("Readiness", overline = "Thursday, 17 September", subtitle = "Subtitle")
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 StatBlock("+1.7%", "Resting HR")
-                StatBlock("-1.5", "RIR delta", valueColor = AutoFitColors.Moderate)
+                StatBlock("-1.5", "RIR delta", valueColor = AutoFitTheme.colors.Moderate)
                 StatBlock(null, "Baseline bpm")
             }
             SegmentedFlagBar(ReadinessLevel.YELLOW)

@@ -3,6 +3,7 @@ package com.autofit.data.settings
 import android.content.SharedPreferences
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.settings.AppSettings
+import com.autofit.domain.settings.ThemeChoice
 import com.autofit.domain.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,24 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setTheme(choice: ThemeChoice) {
+        prefs.edit().putString(KEY_THEME, themeToStored(choice)).apply()
+        state.value = read()
+    }
+
+    // Exhaustive whens (no valueOf): a renamed or new enum entry cannot silently break stored values.
+    private fun themeToStored(choice: ThemeChoice): String = when (choice) {
+        ThemeChoice.SYSTEM -> "system"
+        ThemeChoice.LIGHT -> "light"
+        ThemeChoice.DARK -> "dark"
+    }
+
+    private fun themeFromStored(value: String?): ThemeChoice = when (value) {
+        "light" -> ThemeChoice.LIGHT
+        "dark" -> ThemeChoice.DARK
+        else -> ThemeChoice.SYSTEM // missing or unknown
+    }
+
     private fun clampRestSetting(seconds: Int) =
         seconds.coerceIn(AutoFitConstants.REST_SETTING_MIN_SEC, AutoFitConstants.REST_SETTING_MAX_SEC)
 
@@ -70,7 +89,8 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
             defaultRestCompoundSec = clampRestSetting(prefs.getInt(KEY_REST_COMPOUND, defaults.defaultRestCompoundSec)),
             defaultRestIsolationSec = clampRestSetting(prefs.getInt(KEY_REST_ISOLATION, defaults.defaultRestIsolationSec)),
             restNotifications = prefs.getBoolean(KEY_REST_NOTIFICATIONS, defaults.restNotifications),
-            notificationPermissionAsked = prefs.getBoolean(KEY_NOTIF_ASKED, defaults.notificationPermissionAsked)
+            notificationPermissionAsked = prefs.getBoolean(KEY_NOTIF_ASKED, defaults.notificationPermissionAsked),
+            theme = themeFromStored(prefs.getString(KEY_THEME, null))
         )
     }
 
@@ -83,5 +103,6 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_REST_ISOLATION = "default_rest_isolation_sec"
         private const val KEY_REST_NOTIFICATIONS = "rest_notifications"
         private const val KEY_NOTIF_ASKED = "notification_permission_asked"
+        private const val KEY_THEME = "theme"
     }
 }

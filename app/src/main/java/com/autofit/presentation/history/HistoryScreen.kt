@@ -1,5 +1,6 @@
 package com.autofit.presentation.history
 
+import android.content.res.Configuration
 import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,7 +61,6 @@ import com.autofit.presentation.common.ui.InfoChip
 import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -150,11 +150,11 @@ fun HistoryContent(
     deleteId?.let { id ->
         AlertDialog(
             onDismissRequest = { deleteId = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Delete this workout?") },
             text = { Text("Its sets are removed from your history and from future progression.") },
             confirmButton = {
-                TextAction("Delete", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
                     deleteId = null
                     onDelete(id)
                 })
@@ -171,7 +171,7 @@ fun HistoryContent(
 
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
 
             state.workouts.isEmpty() -> Column(
@@ -228,7 +228,7 @@ private fun WorkoutCard(
         Modifier
             .fillMaxWidth()
             .clip(CardShape)
-            .border(BorderStroke(1.dp, AutoFitColors.Divider), CardShape)
+            .border(BorderStroke(1.dp, AutoFitTheme.colors.Divider), CardShape)
             .clickable(onClick = onClick)
             .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -280,7 +280,7 @@ private fun ExerciseRow(workout: CompletedWorkout, ex: CompletedExercise, prs: S
         )
         if (best != null) {
             if (PrKey(workout.id, ex.exerciseId, best.setNumber) in prs) PrPill(Modifier.padding(end = 6.dp))
-            Text(formatSetText(ex, best), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+            Text(formatSetText(ex, best), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
         }
     }
 }
@@ -289,10 +289,10 @@ private fun ExerciseRow(workout: CompletedWorkout, ex: CompletedExercise, prs: S
 @Composable
 fun PrPill(modifier: Modifier = Modifier) {
     Box(
-        modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(AutoFitColors.Ink).padding(horizontal = 7.dp),
+        modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(AutoFitTheme.colors.Ink).padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text("PR", style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AutoFitColors.OnInk))
+        Text("PR", style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AutoFitTheme.colors.OnInk))
     }
 }
 
@@ -309,6 +309,7 @@ private fun previewWorkout(id: Long, day: String, daysAgo: Long, bench: Float): 
     )
 }
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 700)
 @Preview(showBackground = true, heightDp = 700)
 @Composable
 private fun HistoryPreview() {

@@ -40,7 +40,6 @@ import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -164,7 +163,7 @@ fun ProfileHubContent(
 @Composable
 private fun InfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -176,8 +175,8 @@ private fun HubRow(title: String, status: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AutoFitColors.TextSecondary)
+        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AutoFitTheme.colors.TextSecondary)
     }
 }
 

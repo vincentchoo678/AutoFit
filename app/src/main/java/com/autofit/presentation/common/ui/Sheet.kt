@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 
 /** White bottom sheet: 24 dp top corners, 32x4 dp #D8D8D8 handle, Ink 40% scrim. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,11 +25,11 @@ fun AutoFitSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> U
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = AutoFitColors.Surface,
-        scrimColor = AutoFitColors.Ink.copy(alpha = 0.4f),
+        containerColor = AutoFitTheme.colors.Surface,
+        scrimColor = AutoFitTheme.colors.Scrim,
         dragHandle = {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.width(32.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(AutoFitColors.SheetHandle))
+                Box(Modifier.width(32.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(AutoFitTheme.colors.SheetHandle))
             }
         },
         content = {

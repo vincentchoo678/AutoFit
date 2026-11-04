@@ -47,7 +47,6 @@ import com.autofit.domain.workout.BestSet
 import com.autofit.domain.workout.ExerciseSessionSummary
 import com.autofit.domain.workout.SessionEffort
 import com.autofit.domain.workout.WorkoutSessionSummary
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.SummaryContent
 import kotlinx.coroutines.CoroutineScope
@@ -158,6 +157,7 @@ fun CompletionRing(clock: CompletionClock, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val travelPx = with(density) { (maxHeight / 2 - SETTLE_TOP_DP.dp).toPx() }.coerceAtLeast(0f)
+        val colors = AutoFitTheme.colors
         Canvas(
             Modifier
                 .align(Alignment.Center)
@@ -174,7 +174,7 @@ fun CompletionRing(clock: CompletionClock, modifier: Modifier = Modifier) {
             val inset = stroke / 2
             val t = clock.timeMs
             drawArc(
-                color = AutoFitColors.Ink,
+                color = colors.Ink,
                 startAngle = -90f, // 12 o'clock, clockwise
                 sweepAngle = ringSweepDegrees(t),
                 useCenter = false,
@@ -192,7 +192,7 @@ fun CompletionRing(clock: CompletionClock, modifier: Modifier = Modifier) {
                 val measure = PathMeasure().apply { setPath(full, false) }
                 val part = Path()
                 measure.getSegment(0f, measure.length * check, part, true)
-                drawPath(part, AutoFitColors.Ink, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(part, colors.Ink, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }
@@ -215,10 +215,10 @@ fun PrChip(count: Int, clock: CompletionClock?, modifier: Modifier = Modifier) {
                 scaleX = scale.value
                 scaleY = scale.value
             }
-            .background(AutoFitColors.Ink, RoundedCornerShape(50))
+            .background(AutoFitTheme.colors.Ink, RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.OnInk)
     }
 }
 

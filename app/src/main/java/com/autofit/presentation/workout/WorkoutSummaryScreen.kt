@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import android.content.res.Configuration
 import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,6 @@ import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatBlock
 import com.autofit.presentation.common.ui.StatusDotLine
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import java.util.Locale
 
@@ -63,7 +63,7 @@ fun WorkoutSummaryScreen(
     when (val s = state) {
         WorkoutSummaryUiState.Loading ->
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
 
         WorkoutSummaryUiState.NotFound ->
@@ -157,7 +157,7 @@ fun SummaryContent(
             }
             items(summary.exercises) { ExerciseRow(it, Modifier.completionReveal(clock, 3)) }
             item {
-                StatusDotLine("Saved to your training history", AutoFitColors.Recovered, Modifier.padding(bottom = 8.dp).completionReveal(clock, 3))
+                StatusDotLine("Saved to your training history", AutoFitTheme.colors.Recovered, Modifier.padding(bottom = 8.dp).completionReveal(clock, 3))
             }
         }
 
@@ -183,7 +183,7 @@ private fun EffortCaption(effort: SessionEffort?) {
             "Target RIR ${String.format(Locale.US, "%.1f", effort.avgTargetRir)}, " +
                 "you averaged ${String.format(Locale.US, "%.1f", effort.avgAchievedRir)}",
             style = MaterialTheme.typography.bodyMedium,
-            color = AutoFitColors.TextBody
+            color = AutoFitTheme.colors.TextBody
         )
         FlagPill(effort.level, label = effortLabel(effort.level))
         Text(
@@ -206,7 +206,7 @@ private fun ExerciseRow(exercise: ExerciseSessionSummary, modifier: Modifier = M
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
             Text(plural(exercise.setCount, "set", "sets"), style = MaterialTheme.typography.labelMedium)
         }
-        Text(bestSetText(exercise.bestSet), style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
+        Text(bestSetText(exercise.bestSet), style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody)
     }
 }
 
@@ -216,6 +216,7 @@ internal fun bestSetText(best: BestSet): String =
 
 // ---- Preview ----
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 800)
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun SummaryPreview() {

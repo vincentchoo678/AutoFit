@@ -13,7 +13,8 @@ data class AppSettings(
     /** Ongoing rest-timer notification + "Rest over" alert. Off = in-app only, no service. */
     val restNotifications: Boolean = true,
     /** The notification permission dialog is shown at most once per install (bookkeeping, not a preference). */
-    val notificationPermissionAsked: Boolean = false
+    val notificationPermissionAsked: Boolean = false,
+    val theme: ThemeChoice = ThemeChoice.SYSTEM
 )
 
 interface SettingsRepository {
@@ -36,6 +37,8 @@ interface SettingsRepository {
     suspend fun setRestNotifications(enabled: Boolean)
 
     suspend fun markNotificationPermissionAsked()
+
+    suspend fun setTheme(choice: ThemeChoice)
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

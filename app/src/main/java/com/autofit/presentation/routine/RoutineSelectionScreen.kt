@@ -63,7 +63,6 @@ import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.PlannedExercise
 import java.time.Instant
@@ -190,7 +189,7 @@ fun RoutineSelectionScreen(
 
         PendingAction.REGENERATE -> AlertDialog(
             onDismissRequest = { pending = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Regenerate routine?") },
             text = { Text("AutoFit will build a new routine from your profile. Your current routine is kept in Other routines.") },
             confirmButton = { TextAction("Regenerate", onClick = { pending = null; onGenerate(true) }) },
@@ -199,7 +198,7 @@ fun RoutineSelectionScreen(
 
         PendingAction.RENAME -> AlertDialog(
             onDismissRequest = { pending = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Rename routine") },
             text = {
                 Column {
@@ -209,7 +208,7 @@ fun RoutineSelectionScreen(
                         singleLine = true,
                         isError = renameError != null
                     )
-                    renameError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitColors.Fatigued) }
+                    renameError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued) }
                 }
             },
             confirmButton = {
@@ -228,10 +227,10 @@ fun RoutineSelectionScreen(
 
         PendingAction.DELETE -> AlertDialog(
             onDismissRequest = { pending = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Delete ${target?.name ?: "this routine"}? Your workout history is kept.") },
             confirmButton = {
-                TextAction("Delete", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
                     pending = null
                     targetId?.let { viewModel.deleteRoutine(it) }
                 })
@@ -245,7 +244,7 @@ fun RoutineSelectionScreen(
     uiState.activationPrompt?.let { prompt ->
         AlertDialog(
             onDismissRequest = viewModel::dismissActivation,
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Make ${prompt.name} your active routine?") },
             confirmButton = { TextAction("Make active", onClick = viewModel::confirmActivation) },
             dismissButton = { TextAction("Keep current", onClick = viewModel::dismissActivation) }
@@ -255,7 +254,7 @@ fun RoutineSelectionScreen(
     if (uiState.choosingActive) {
         AlertDialog(
             onDismissRequest = viewModel::dismissChoosingActive,
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Choose your active routine") },
             text = {
                 LazyColumn {
@@ -310,7 +309,7 @@ fun RoutineHomeContent(
         when {
             state.isLoading || !state.hasLoadedSavedRoutine -> {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                    CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
                 }
             }
 
@@ -434,7 +433,7 @@ private fun DayCard(day: RoutineDay, lastDone: String, onClick: () -> Unit) {
         Text(
             summarizeExercises(day.exercises.map { it.exerciseName }),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            color = AutoFitColors.TextBody,
+            color = AutoFitTheme.colors.TextBody,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
@@ -462,7 +461,7 @@ fun DayPreviewContent(
                 SectionDivider()
             }
         }
-        StatusDotLine(previewFooter(day), AutoFitColors.Recovered)
+        StatusDotLine(previewFooter(day), AutoFitTheme.colors.Recovered)
         PrimaryButton("Start workout", onClick = onStart)
     }
 }

@@ -39,7 +39,6 @@ import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.history.formatDurationMinutes
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -107,7 +106,7 @@ private fun ManualTimeFields(
             val state = rememberTimePickerState(initialHour = initial / 60, initialMinute = initial % 60, is24Hour = true)
             AlertDialog(
                 onDismissRequest = { picking = null },
-                containerColor = AutoFitColors.Surface,
+                containerColor = AutoFitTheme.colors.Surface,
                 title = { Text(if (isStart) "Start time" else "End time") },
                 text = { TimePicker(state) },
                 confirmButton = {
@@ -127,7 +126,7 @@ private fun ManualTimeFields(
         TimeFieldRow("Start", formatMinuteOfDay(startMinute)) { picking = "start" }
         TimeFieldRow("End", formatMinuteOfDay(endMinute)) { picking = "end" }
         if (errorMessage != null) {
-            Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = AutoFitColors.Fatigued)
+            Text(errorMessage, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued)
         }
     }
 }
@@ -138,13 +137,13 @@ private fun TimeFieldRow(label: String, value: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(AutoFitColors.Fill)
+            .background(AutoFitTheme.colors.Fill)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
         Text(value, style = MaterialTheme.typography.titleSmall)
     }
 }
@@ -183,7 +182,7 @@ fun FinishWorkoutSheet(
                 Text(
                     "${plural(unticked, "set", "sets")} ${if (unticked == 1) "isn't" else "aren't"} ticked. Unticked sets are discarded.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextBody
+                    color = AutoFitTheme.colors.TextBody
                 )
             }
             Text("Time", style = MaterialTheme.typography.labelMedium)

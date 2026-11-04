@@ -29,7 +29,6 @@ import com.autofit.domain.model.MasterExercise
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.launch
 
@@ -89,9 +88,9 @@ fun ExerciseFormContent(
                 singleLine = true,
                 isError = error != null,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AutoFitColors.Ink,
-                    unfocusedBorderColor = AutoFitColors.Outline,
-                    errorBorderColor = AutoFitColors.Fatigued
+                    focusedBorderColor = AutoFitTheme.colors.Ink,
+                    unfocusedBorderColor = AutoFitTheme.colors.Outline,
+                    errorBorderColor = AutoFitTheme.colors.Fatigued
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -122,7 +121,7 @@ fun ExerciseFormContent(
             ChoiceChip("Isolation", selected = !compound, onClick = { compound = false })
         }
 
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitColors.Fatigued) }
+        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued) }
 
         PrimaryButton(
             "Save",

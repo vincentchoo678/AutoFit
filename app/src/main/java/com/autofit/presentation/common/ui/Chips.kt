@@ -34,7 +34,6 @@ import com.autofit.presentation.common.flagColor
 import com.autofit.presentation.common.flagDarkColor
 import com.autofit.presentation.common.flagLabel
 import com.autofit.presentation.common.pillTintAlpha
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** Selected = Ink/OnInk, unselected = Fill/TextBody. [large] = 46 dp choice chip, else 34 dp. */
@@ -53,7 +52,7 @@ fun ChoiceChip(
         modifier = modifier
             .height(height)
             .clip(shape)
-            .background(if (selected) AutoFitColors.Ink else AutoFitColors.Fill)
+            .background(if (selected) AutoFitTheme.colors.Ink else AutoFitTheme.colors.Fill)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = if (large) 22.dp else 16.dp),
         contentAlignment = Alignment.Center
@@ -61,7 +60,7 @@ fun ChoiceChip(
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = if (selected) AutoFitColors.OnInk else AutoFitColors.TextBody
+            color = if (selected) AutoFitTheme.colors.OnInk else AutoFitTheme.colors.TextBody
         )
     }
 }
@@ -73,11 +72,11 @@ fun InfoChip(label: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .height(34.dp)
             .clip(RoundedCornerShape(17.dp))
-            .background(AutoFitColors.Fill)
+            .background(AutoFitTheme.colors.Fill)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
     }
 }
 
@@ -107,14 +106,14 @@ fun OutlinedPill(label: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .height(24.dp)
             .clip(RoundedCornerShape(12.dp))
-            .border(BorderStroke(1.4.dp, AutoFitColors.Outline), RoundedCornerShape(12.dp))
+            .border(BorderStroke(1.4.dp, AutoFitTheme.colors.Outline), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = AutoFitColors.TextBody
+            color = AutoFitTheme.colors.TextBody
         )
     }
 }
@@ -125,7 +124,7 @@ fun StatusDotLine(
     text: String,
     dotColor: Color,
     modifier: Modifier = Modifier,
-    textColor: Color = AutoFitColors.TextSecondary,
+    textColor: Color = AutoFitTheme.colors.TextSecondary,
     bold: Boolean = false
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +164,7 @@ private fun ChipsPreview() {
                 FlagPill(ReadinessLevel.RED)
                 OutlinedPill("RIR-only mode")
             }
-            StatusDotLine("Health Connect syncing resting heart rate", AutoFitColors.Recovered)
+            StatusDotLine("Health Connect syncing resting heart rate", AutoFitTheme.colors.Recovered)
         }
     }
 }

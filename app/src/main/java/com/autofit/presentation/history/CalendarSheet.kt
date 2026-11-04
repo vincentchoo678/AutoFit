@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -114,8 +113,8 @@ private fun DayCell(day: LocalDate?, workoutDays: Set<LocalDate>, today: LocalDa
         val isFuture = day.isAfter(today)
         val base = Modifier.size(36.dp).clip(CircleShape)
         val styled = when {
-            isWorkout -> base.background(AutoFitColors.Ink)
-            day == today -> base.border(1.4.dp, AutoFitColors.Ink, CircleShape)
+            isWorkout -> base.background(AutoFitTheme.colors.Ink)
+            day == today -> base.border(1.4.dp, AutoFitTheme.colors.Ink, CircleShape)
             else -> base
         }
         Box(
@@ -126,9 +125,9 @@ private fun DayCell(day: LocalDate?, workoutDays: Set<LocalDate>, today: LocalDa
                 day.dayOfMonth.toString(),
                 style = TextStyle(fontSize = 14.sp),
                 color = when {
-                    isWorkout -> AutoFitColors.OnInk
-                    isFuture -> AutoFitColors.TextDisabled
-                    else -> AutoFitColors.Ink
+                    isWorkout -> AutoFitTheme.colors.OnInk
+                    isFuture -> AutoFitTheme.colors.TextDisabled
+                    else -> AutoFitTheme.colors.Ink
                 }
             )
         }

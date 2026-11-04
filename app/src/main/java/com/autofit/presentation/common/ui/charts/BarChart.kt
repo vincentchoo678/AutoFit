@@ -17,7 +17,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /**
@@ -33,8 +32,9 @@ fun BarChart(
     modifier: Modifier = Modifier
 ) {
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 11.sp, color = AutoFitColors.TextSecondary)
+    val labelStyle = TextStyle(fontSize = 11.sp, color = AutoFitTheme.colors.TextSecondary)
 
+    val colors = AutoFitTheme.colors
     Canvas(
         modifier
             .fillMaxWidth()
@@ -60,14 +60,14 @@ fun BarChart(
         val top = measurer.measure(maxV.toString(), labelStyle)
         drawText(zero, topLeft = Offset(0f, yFor(0) - zero.size.height / 2f))
         drawText(top, topLeft = Offset(0f, yFor(maxV) - top.size.height / 2f))
-        drawLine(AutoFitColors.Divider, Offset(leftPad, yFor(0)), Offset(size.width - rightPad, yFor(0)), 1.dp.toPx())
+        drawLine(colors.Divider, Offset(leftPad, yFor(0)), Offset(size.width - rightPad, yFor(0)), 1.dp.toPx())
 
         values.forEachIndexed { i, v ->
             val barH = plotH * v.toFloat() / maxV
             val x = leftPad + slot * i + (slot - barW) / 2f
             if (barH > 0f) {
                 drawRoundRect(
-                    color = AutoFitColors.Ink.copy(alpha = if (i == values.lastIndex) 0.35f else 1f),
+                    color = colors.Ink.copy(alpha = if (i == values.lastIndex) 0.35f else 1f),
                     topLeft = Offset(x, yFor(v)),
                     size = Size(barW, barH),
                     cornerRadius = CornerRadius(4.dp.toPx())
@@ -83,7 +83,7 @@ fun BarChart(
         if (goal > 0) {
             val gy = yFor(goal)
             drawLine(
-                AutoFitColors.TextSecondary, Offset(leftPad, gy), Offset(size.width - rightPad, gy),
+                colors.TextSecondary, Offset(leftPad, gy), Offset(size.width - rightPad, gy),
                 strokeWidth = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
             )
             drawText(goalLabel, topLeft = Offset(size.width - rightPad + 6.dp.toPx(), gy - goalLabel.size.height / 2f))

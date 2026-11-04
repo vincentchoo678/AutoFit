@@ -1,21 +1,27 @@
 package com.autofit.presentation.common
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import com.autofit.domain.model.ReadinessLevel
-import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 
 // Exhaustive whens (no else) so a new ReadinessLevel fails to compile here.
+@Composable
+@ReadOnlyComposable
 fun ReadinessLevel.flagColor(): Color = when (this) {
-    ReadinessLevel.GREEN -> AutoFitColors.Recovered
-    ReadinessLevel.YELLOW -> AutoFitColors.Moderate
-    ReadinessLevel.RED -> AutoFitColors.Fatigued
+    ReadinessLevel.GREEN -> AutoFitTheme.colors.Recovered
+    ReadinessLevel.YELLOW -> AutoFitTheme.colors.Moderate
+    ReadinessLevel.RED -> AutoFitTheme.colors.Fatigued
 }
 
 /** Text colour for use on a flag-tinted pill. */
+@Composable
+@ReadOnlyComposable
 fun ReadinessLevel.flagDarkColor(): Color = when (this) {
-    ReadinessLevel.GREEN -> AutoFitColors.RecoveredDark
-    ReadinessLevel.YELLOW -> AutoFitColors.ModerateDark
-    ReadinessLevel.RED -> AutoFitColors.FatiguedDark
+    ReadinessLevel.GREEN -> AutoFitTheme.colors.RecoveredDark
+    ReadinessLevel.YELLOW -> AutoFitTheme.colors.ModerateDark
+    ReadinessLevel.RED -> AutoFitTheme.colors.FatiguedDark
 }
 
 fun ReadinessLevel.flagLabel(): String = when (this) {
@@ -25,5 +31,7 @@ fun ReadinessLevel.flagLabel(): String = when (this) {
 }
 
 /** Moderate tints a touch stronger so the amber stays readable. */
+@Composable
+@ReadOnlyComposable
 fun ReadinessLevel.pillTintAlpha(): Float =
-    if (this == ReadinessLevel.YELLOW) AutoFitColors.MODERATE_PILL_TINT_ALPHA else AutoFitColors.PILL_TINT_ALPHA
+    if (this == ReadinessLevel.YELLOW) AutoFitTheme.colors.ModeratePillTintAlpha else AutoFitTheme.colors.PillTintAlpha

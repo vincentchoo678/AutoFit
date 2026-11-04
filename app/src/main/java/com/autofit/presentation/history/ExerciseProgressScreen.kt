@@ -42,7 +42,6 @@ import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatBlock
 import com.autofit.presentation.common.ui.charts.ChartPoint
 import com.autofit.presentation.common.ui.charts.LineChart
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,7 +134,7 @@ fun ExerciseProgressContent(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             StatBlock(bestOf(points)?.let { formatMetricValue(it, metric) }, "Best")
             StatBlock(state.sessions.size.toString(), "Sessions")
-            StatBlock(changeText(points), "Change", valueColor = AutoFitColors.TextSecondary)
+            StatBlock(changeText(points), "Change", valueColor = AutoFitTheme.colors.TextSecondary)
         }
 
         if (points.size < 2) {
@@ -163,7 +162,7 @@ fun ExerciseProgressContent(
                     Text(shortDate(session.finishedAt.atZone(zone).toLocalDate()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (state.prs.any { it.workoutId == session.workoutId }) PrPill(Modifier.padding(end = 10.dp))
                     if (best != null) {
-                        Text(formatSetText(session.exercise, best), style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
+                        Text(formatSetText(session.exercise, best), style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody)
                     }
                 }
             }

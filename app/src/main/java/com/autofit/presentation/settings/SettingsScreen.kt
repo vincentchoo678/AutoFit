@@ -36,6 +36,7 @@ import androidx.lifecycle.viewModelScope
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.settings.AppSettings
 import com.autofit.domain.settings.SettingsRepository
+import com.autofit.domain.settings.ThemeChoice
 import com.autofit.domain.settings.togglePlate
 import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.ui.ChoiceChip
@@ -43,7 +44,6 @@ import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StepperRow
 import com.autofit.domain.workout.formatClock
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.formatPlate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +65,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 
     fun setBarWeight(kg: Double) {
         viewModelScope.launch { repository.setBarWeightKg(kg) }
+    }
+
+    fun setTheme(choice: ThemeChoice) {
+        viewModelScope.launch { repository.setTheme(choice) }
     }
 
     fun setRestNotifications(enabled: Boolean) {
@@ -106,6 +110,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             settings, viewModel::setAutoWarmups, viewModel::setBarWeight, viewModel::togglePlateSelected,
             viewModel::setDefaultRestCompound, viewModel::setDefaultRestIsolation,
             onRestNotifications = viewModel::setRestNotifications,
+            onTheme = viewModel::setTheme,
             notificationsBlocked = notificationsBlocked,
             onOpenNotificationSettings = {
                 context.startActivity(
@@ -129,6 +134,7 @@ fun SettingsContent(
     onRestIsolation: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onRestNotifications: (Boolean) -> Unit = {},
+    onTheme: (ThemeChoice) -> Unit = {},
     notificationsBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {}
 ) {
@@ -137,6 +143,13 @@ fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ScreenHeader(title = "Settings")
+        Text("Appearance", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip("System", selected = settings.theme == ThemeChoice.SYSTEM, onClick = { onTheme(ThemeChoice.SYSTEM) })
+            ChoiceChip("Light", selected = settings.theme == ThemeChoice.LIGHT, onClick = { onTheme(ThemeChoice.LIGHT) })
+            ChoiceChip("Dark", selected = settings.theme == ThemeChoice.DARK, onClick = { onTheme(ThemeChoice.DARK) })
+        }
+        SectionDivider()
         Text("Workout", style = MaterialTheme.typography.labelMedium)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,9 +164,9 @@ fun SettingsContent(
                 checked = settings.autoWarmups,
                 onCheckedChange = onAutoWarmups,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = AutoFitColors.Ink, checkedThumbColor = AutoFitColors.OnInk,
-                    uncheckedTrackColor = AutoFitColors.Fill, uncheckedThumbColor = AutoFitColors.TextDisabled,
-                    uncheckedBorderColor = AutoFitColors.Outline
+                    checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
+                    uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,
+                    uncheckedBorderColor = AutoFitTheme.colors.Outline
                 )
             )
         }
@@ -189,7 +202,7 @@ fun SettingsContent(
                     style = MaterialTheme.typography.labelMedium
                 )
                 if (settings.restNotifications && notificationsBlocked) {
-                    Text("Notifications off", style = MaterialTheme.typography.titleSmall, color = AutoFitColors.Fatigued)
+                    Text("Notifications off", style = MaterialTheme.typography.titleSmall, color = AutoFitTheme.colors.Fatigued)
                     TextAction("Open notification settings", onClick = onOpenNotificationSettings)
                 }
             }
@@ -197,9 +210,9 @@ fun SettingsContent(
                 checked = settings.restNotifications,
                 onCheckedChange = onRestNotifications,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = AutoFitColors.Ink, checkedThumbColor = AutoFitColors.OnInk,
-                    uncheckedTrackColor = AutoFitColors.Fill, uncheckedThumbColor = AutoFitColors.TextDisabled,
-                    uncheckedBorderColor = AutoFitColors.Outline
+                    checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
+                    uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,
+                    uncheckedBorderColor = AutoFitTheme.colors.Outline
                 )
             )
         }

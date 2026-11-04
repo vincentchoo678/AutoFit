@@ -64,7 +64,6 @@ import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.StepperButton
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** Validation messages: Fatigued text, 13 sp, no red boxes. */
@@ -109,7 +108,7 @@ fun RoutineEditorScreen(
 
     if (state.isLoading) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+            CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
         }
         return
     }
@@ -135,10 +134,10 @@ fun RoutineEditorScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Discard changes?") },
             confirmButton = {
-                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Discard", color = AutoFitTheme.colors.Fatigued, onClick = {
                     showDiscardDialog = false
                     onClose()
                 })
@@ -150,11 +149,11 @@ fun RoutineEditorScreen(
     if (showDeleteDayDialog && day != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDayDialog = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Delete ${day.dayName.ifBlank { "this day" }}?") },
             text = { Text("Its exercises are removed from the draft.") },
             confirmButton = {
-                TextAction("Delete", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
                     showDeleteDayDialog = false
                     viewModel.deleteSelectedDay()
                 })
@@ -167,7 +166,7 @@ fun RoutineEditorScreen(
         var name by remember { mutableStateOf(day.dayName) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Rename day") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
@@ -216,18 +215,18 @@ fun RoutineEditorScreen(
                 if (state.issues.isNotEmpty()) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Fix these before saving:", style = MaterialTheme.typography.titleSmall, color = AutoFitColors.Fatigued)
+                            Text("Fix these before saving:", style = MaterialTheme.typography.titleSmall, color = AutoFitTheme.colors.Fatigued)
                             state.issues.take(6).forEach {
-                                Text("• ${it.message()}", style = ValidationStyle, color = AutoFitColors.Fatigued)
+                                Text("• ${it.message()}", style = ValidationStyle, color = AutoFitTheme.colors.Fatigued)
                             }
                             if (state.issues.size > 6) {
-                                Text("...and ${state.issues.size - 6} more", style = ValidationStyle, color = AutoFitColors.Fatigued)
+                                Text("...and ${state.issues.size - 6} more", style = ValidationStyle, color = AutoFitTheme.colors.Fatigued)
                             }
                         }
                     }
                 }
                 state.errorMessage?.let {
-                    item { Text(it, color = AutoFitColors.Fatigued, style = ValidationStyle) }
+                    item { Text(it, color = AutoFitTheme.colors.Fatigued, style = ValidationStyle) }
                 }
 
                 item {
@@ -260,7 +259,7 @@ fun RoutineEditorScreen(
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextAction("Rename day", onClick = { showRenameDialog = true })
-                            TextAction("Delete day", color = AutoFitColors.Fatigued, onClick = { showDeleteDayDialog = true })
+                            TextAction("Delete day", color = AutoFitTheme.colors.Fatigued, onClick = { showDeleteDayDialog = true })
                         }
                     }
 
@@ -343,10 +342,10 @@ internal fun EditorExerciseCard(
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(14.dp)).padding(end = 20.dp),
+                Modifier.fillMaxSize().background(AutoFitTheme.colors.Fatigued, RoundedCornerShape(14.dp)).padding(end = 20.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk)
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.OnInk)
             }
         }
     ) {
@@ -386,14 +385,14 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The card is Fill, so the buttons use Surface to stay visible on it.
-            StepperButton("−", "Decrease $label", onMinus, enabled = true, container = AutoFitColors.Surface)
+            StepperButton("−", "Decrease $label", onMinus, enabled = true, container = AutoFitTheme.colors.Surface)
             Text(
                 value,
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(52.dp)
             )
-            StepperButton("+", "Increase $label", onPlus, enabled = true, container = AutoFitColors.Surface)
+            StepperButton("+", "Increase $label", onPlus, enabled = true, container = AutoFitTheme.colors.Surface)
         }
     }
 }

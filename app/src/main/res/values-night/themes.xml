@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Dark window background so a dark start does not flash white. The Compose theme draws everything else. -->
+    <style name="Theme.AutoFit" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0B0B0B</item>
+    </style>
+</resources>

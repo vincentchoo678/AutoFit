@@ -41,7 +41,7 @@ import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.library.ExerciseDraft
 import com.autofit.presentation.library.ExerciseFormSheet
-import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 
 private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
 
@@ -91,7 +91,7 @@ fun ExercisePicker(
         )
     }
 
-    Surface(modifier.fillMaxSize(), color = AutoFitColors.Surface) {
+    Surface(modifier.fillMaxSize(), color = AutoFitTheme.colors.Surface) {
         Column(Modifier.fillMaxSize()) {
             BackTopAppBar(title = "Add exercises", onBack = onClose)
 
@@ -103,8 +103,8 @@ fun ExercisePicker(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = AutoFitColors.Outline,
-                        focusedBorderColor = AutoFitColors.Ink
+                        unfocusedBorderColor = AutoFitTheme.colors.Outline,
+                        focusedBorderColor = AutoFitTheme.colors.Ink
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -123,11 +123,11 @@ fun ExercisePicker(
                         checked = includeOtherEquipment,
                         onCheckedChange = { includeOtherEquipment = it },
                         colors = SwitchDefaults.colors(
-                            checkedTrackColor = AutoFitColors.Ink,
-                            checkedThumbColor = AutoFitColors.OnInk,
-                            uncheckedTrackColor = AutoFitColors.Fill,
-                            uncheckedThumbColor = AutoFitColors.TextDisabled,
-                            uncheckedBorderColor = AutoFitColors.Outline
+                            checkedTrackColor = AutoFitTheme.colors.Ink,
+                            checkedThumbColor = AutoFitTheme.colors.OnInk,
+                            uncheckedTrackColor = AutoFitTheme.colors.Fill,
+                            uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,
+                            uncheckedBorderColor = AutoFitTheme.colors.Outline
                         )
                     )
                 }
@@ -160,7 +160,7 @@ fun ExercisePicker(
                             Text(
                                 exercise.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (isAdded) AutoFitColors.TextDisabled else AutoFitColors.Ink
+                                color = if (isAdded) AutoFitTheme.colors.TextDisabled else AutoFitTheme.colors.Ink
                             )
                             Text(
                                 exerciseDetailLine(exercise.primaryMuscleGroup, exercise.equipmentType),
@@ -169,7 +169,7 @@ fun ExercisePicker(
                         }
                         when {
                             isAdded -> Text("Added", style = MaterialTheme.typography.labelMedium)
-                            isSelected -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = AutoFitColors.Ink)
+                            isSelected -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = AutoFitTheme.colors.Ink)
                         }
                     }
                     SectionDivider()

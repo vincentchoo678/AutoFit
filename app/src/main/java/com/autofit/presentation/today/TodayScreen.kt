@@ -1,5 +1,6 @@
 package com.autofit.presentation.today
 
+import android.content.res.Configuration
 import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
@@ -75,7 +76,6 @@ import com.autofit.presentation.history.formatSetText
 import com.autofit.presentation.measurements.LogMeasurementSheet
 import com.autofit.presentation.readiness.prescriptionHeadline
 import com.autofit.presentation.readiness.stateHeadline
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.PlannedExercise
 import com.autofit.domain.workout.UnfinishedStatus
@@ -87,7 +87,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val OverlineFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
-private val InkSecondaryText = Color(0xFFC4C4C4)
 
 @Composable
 fun TodayScreen(
@@ -143,11 +142,11 @@ fun TodayScreen(
             ?: (state.unfinished as? UnfinishedStatus.Stale)?.workout?.setCount ?: 0
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Discard this workout?") },
             text = { Text("${setsLoggedText(sets)} will be deleted.") },
             confirmButton = {
-                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Discard", color = AutoFitTheme.colors.Fatigued, onClick = {
                     confirmDiscard = false
                     viewModel.discardUnfinished()
                 })
@@ -200,7 +199,7 @@ fun TodayContent(
 
         if (state.isLoading) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
             return@Column
         }
@@ -209,7 +208,7 @@ fun TodayContent(
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
         TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
-        state.errorMessage?.let { Text(it, color = AutoFitColors.Fatigued, style = MaterialTheme.typography.bodySmall) }
+        state.errorMessage?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
         state.week?.let { WeekSection(it, state.streakWeeks) }
         InsightsSection(state.insights)
         WeeklyBarsSection(state)
@@ -232,29 +231,29 @@ private fun UnfinishedSection(
 
         is UnfinishedStatus.Recent -> InkCard {
             val started = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.workout.startedAtMillis), zone)
-            Text("Workout in progress", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk)
+            Text("Workout in progress", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitTheme.colors.OnInkCard)
             Text(
                 inProgressSubtitle(u.workout.dayName, started, u.workout.setCount),
                 style = MaterialTheme.typography.bodyMedium,
-                color = InkSecondaryText,
+                color = AutoFitTheme.colors.OnInkCardSecondary,
                 modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
             )
             Button(
                 onClick = onResume,
                 shape = RoundedCornerShape(25.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AutoFitColors.OnInk, contentColor = AutoFitColors.Ink),
+                colors = ButtonDefaults.buttonColors(containerColor = AutoFitTheme.colors.OnInkCard, contentColor = AutoFitTheme.colors.InkCard),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text("Resume", style = MaterialTheme.typography.labelLarge) }
-            TextAction("Discard", color = AutoFitColors.OnInk, onClick = onDiscard)
+            TextAction("Discard", color = AutoFitTheme.colors.OnInkCard, onClick = onDiscard)
         }
 
         is UnfinishedStatus.Stale -> AppCard {
             val started = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.workout.startedAtMillis), zone)
             Text(staleTitle(started), style = MaterialTheme.typography.titleMedium)
-            Text(setsLoggedText(u.workout.setCount), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+            Text(setsLoggedText(u.workout.setCount), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextAction("Save it", onClick = onSave)
-                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = onDiscard)
+                TextAction("Discard", color = AutoFitTheme.colors.Fatigued, onClick = onDiscard)
             }
         }
     }
@@ -289,18 +288,18 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
 @Composable
 private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnother: () -> Unit) {
     InkCard {
-        Text("Up next", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.TextDisabled)
+        Text("Up next", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.InkCardCaption)
         val next = state.upNext
         if (next == null) {
-            Text("No routine yet", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk, modifier = Modifier.padding(top = 4.dp))
-            TextAction("Build one", color = AutoFitColors.OnInk, onClick = onChooseAnother)
+            Text("No routine yet", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitTheme.colors.OnInkCard, modifier = Modifier.padding(top = 4.dp))
+            TextAction("Build one", color = AutoFitTheme.colors.OnInkCard, onClick = onChooseAnother)
             return@InkCard
         }
-        Text(next.day.dayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitColors.OnInk, modifier = Modifier.padding(top = 4.dp))
+        Text(next.day.dayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitTheme.colors.OnInkCard, modifier = Modifier.padding(top = 4.dp))
         Text(
             next.exerciseSummary,
             style = MaterialTheme.typography.bodyMedium,
-            color = InkSecondaryText,
+            color = AutoFitTheme.colors.OnInkCardSecondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp)
@@ -308,16 +307,16 @@ private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnot
         Text(
             exerciseAndSetCount(next.exerciseCount, next.setCount),
             style = MaterialTheme.typography.labelSmall,
-            color = AutoFitColors.TextDisabled,
+            color = AutoFitTheme.colors.InkCardCaption,
             modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
         )
         Button(
             onClick = onStart,
             shape = RoundedCornerShape(25.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AutoFitColors.OnInk, contentColor = AutoFitColors.Ink),
+            colors = ButtonDefaults.buttonColors(containerColor = AutoFitTheme.colors.OnInkCard, contentColor = AutoFitTheme.colors.InkCard),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) { Text("Start workout", style = MaterialTheme.typography.labelLarge) }
-        TextAction("Choose another day", color = AutoFitColors.OnInk, onClick = onChooseAnother)
+        TextAction("Choose another day", color = AutoFitTheme.colors.OnInkCard, onClick = onChooseAnother)
     }
 }
 
@@ -341,12 +340,12 @@ private fun DayCircle(letter: String, day: DayFlag) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val base = Modifier.size(32.dp).clip(CircleShape)
         val styled = when {
-            day.done -> base.background(AutoFitColors.Ink)
-            day.isToday -> base.border(BorderStroke(1.4.dp, AutoFitColors.Ink), CircleShape)
-            else -> base.background(AutoFitColors.Fill)
+            day.done -> base.background(AutoFitTheme.colors.Ink)
+            day.isToday -> base.border(BorderStroke(1.4.dp, AutoFitTheme.colors.Ink), CircleShape)
+            else -> base.background(AutoFitTheme.colors.Fill)
         }
         Box(styled, contentAlignment = Alignment.Center) {
-            if (day.done) Icon(Icons.Filled.Check, contentDescription = "Workout done", tint = AutoFitColors.OnInk, modifier = Modifier.size(16.dp))
+            if (day.done) Icon(Icons.Filled.Check, contentDescription = "Workout done", tint = AutoFitTheme.colors.OnInk, modifier = Modifier.size(16.dp))
         }
         Text(letter, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
@@ -361,7 +360,7 @@ private fun InsightsSection(insights: List<Insight>) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(8.dp).clip(CircleShape)
-                            .background(if (insight is Insight.DeloadDue) AutoFitColors.Fatigued else AutoFitColors.Ink)
+                            .background(if (insight is Insight.DeloadDue) AutoFitTheme.colors.Fatigued else AutoFitTheme.colors.Ink)
                     )
                     Text(insightText(insight), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
                 }
@@ -398,7 +397,7 @@ private fun BodySection(state: TodayUiState, onAll: () -> Unit, onLogWeight: () 
         if (weight.latest == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Log your weight to see your trend.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitColors.Surface)
+                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitTheme.colors.Surface)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -413,7 +412,7 @@ private fun BodySection(state: TodayUiState, onAll: () -> Unit, onLogWeight: () 
                     }
                 }
                 Sparkline(weight.points.map { it.second }, Modifier.weight(1f).padding(horizontal = 12.dp))
-                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitColors.Surface)
+                StepperButton("+", "Log weight", onLogWeight, enabled = true, container = AutoFitTheme.colors.Surface)
             }
         }
         val extra = buildList {
@@ -421,7 +420,7 @@ private fun BodySection(state: TodayUiState, onAll: () -> Unit, onLogWeight: () 
             state.latestWaist?.let { add("Waist ${formatMeasurement(MeasurementType.WAIST, it)}") }
         }
         if (extra.isNotEmpty()) {
-            Text(extra.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody, modifier = Modifier.padding(top = 10.dp))
+            Text(extra.joinToString("   "), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -440,7 +439,7 @@ private fun RecentPrsSection(prs: List<RecentPr>, nowMillis: Long, zone: ZoneId,
                     Text(pr.exercise.name, style = MaterialTheme.typography.titleSmall)
                     Text(formatRelativeDay(pr.finishedAt.toEpochMilli(), nowMillis, zone), style = MaterialTheme.typography.labelMedium)
                 }
-                Text(formatSetText(pr.exercise, pr.set), style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
+                Text(formatSetText(pr.exercise, pr.set), style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody)
             }
         }
     }
@@ -474,6 +473,7 @@ private fun fullState() = TodayUiState(
     nowMillis = java.time.Instant.parse("2026-11-04T12:00:00Z").toEpochMilli()
 )
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 2000)
 @Preview(showBackground = true, heightDp = 2000)
 @Composable
 private fun TodayFullPreview() {

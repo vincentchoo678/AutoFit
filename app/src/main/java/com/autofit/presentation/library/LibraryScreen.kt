@@ -43,7 +43,6 @@ import com.autofit.presentation.common.ui.InfoChip
 import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,7 +136,7 @@ fun LibraryContent(
             label = { Text("Search") },
             singleLine = true,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = AutoFitColors.Outline, focusedBorderColor = AutoFitColors.Ink),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = AutoFitTheme.colors.Outline, focusedBorderColor = AutoFitTheme.colors.Ink),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)) {
@@ -150,7 +149,7 @@ fun LibraryContent(
 
         if (state.isLoading) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {

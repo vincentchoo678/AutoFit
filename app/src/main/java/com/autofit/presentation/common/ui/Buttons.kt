@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 private val ButtonShape = RoundedCornerShape(25.dp)
@@ -38,10 +37,10 @@ fun PrimaryButton(
         enabled = enabled,
         shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = AutoFitColors.Ink,
-            contentColor = AutoFitColors.OnInk,
-            disabledContainerColor = AutoFitColors.Fill,
-            disabledContentColor = AutoFitColors.TextDisabled
+            containerColor = AutoFitTheme.colors.Ink,
+            contentColor = AutoFitTheme.colors.OnInk,
+            disabledContainerColor = AutoFitTheme.colors.Fill,
+            disabledContentColor = AutoFitTheme.colors.TextDisabled
         ),
         contentPadding = if (compact) PaddingValues(horizontal = 20.dp) else ButtonDefaults.ContentPadding,
         modifier = if (compact) modifier.height(38.dp) else modifier.fillMaxWidth().height(50.dp)
@@ -62,10 +61,10 @@ fun SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         shape = ButtonShape,
-        border = BorderStroke(1.4.dp, AutoFitColors.Outline),
+        border = BorderStroke(1.4.dp, AutoFitTheme.colors.Outline),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = AutoFitColors.Ink,
-            disabledContentColor = AutoFitColors.TextDisabled
+            contentColor = AutoFitTheme.colors.Ink,
+            disabledContentColor = AutoFitTheme.colors.TextDisabled
         ),
         modifier = modifier.fillMaxWidth().height(50.dp)
     ) {
@@ -80,7 +79,7 @@ fun TextAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = AutoFitColors.Ink
+    color: Color = AutoFitTheme.colors.Ink
 ) {
     TextButton(
         onClick = onClick,
@@ -88,7 +87,7 @@ fun TextAction(
         modifier = modifier.heightIn(min = 36.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = color,
-            disabledContentColor = AutoFitColors.TextDisabled
+            disabledContentColor = AutoFitTheme.colors.TextDisabled
         )
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge)

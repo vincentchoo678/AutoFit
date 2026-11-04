@@ -49,7 +49,6 @@ import com.autofit.presentation.common.ui.StepperButton
 import com.autofit.presentation.common.ui.charts.ChartPoint
 import com.autofit.presentation.common.ui.charts.LineChart
 import com.autofit.presentation.history.shortDate
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.today.formatMeasurement
 import com.autofit.presentation.today.formatMeasurementChange
@@ -131,7 +130,7 @@ fun MeasurementsContent(
                 Text(
                     latest[type]?.let { formatMeasurement(type, it.value) } ?: "--",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (latest[type] == null) AutoFitColors.TextDisabled else AutoFitColors.Ink,
+                    color = if (latest[type] == null) AutoFitTheme.colors.TextDisabled else AutoFitTheme.colors.Ink,
                     modifier = Modifier.padding(end = 12.dp)
                 )
                 StepperButton("+", "Log ${type.label.lowercase()}", { onLog(type) }, enabled = true)
@@ -195,7 +194,7 @@ fun MeasurementDetailContent(
             StatBlock(trend.latest?.let { formatMeasurement(type, it) }, "Latest")
             StatBlock(
                 trend.change?.let { formatMeasurementChange(type, it, AutoFitConstants.MEASUREMENT_TREND_DAYS) },
-                "Change", valueColor = AutoFitColors.TextSecondary
+                "Change", valueColor = AutoFitTheme.colors.TextSecondary
             )
         }
 
@@ -241,13 +240,13 @@ private fun EntryRow(type: MeasurementType, entry: Measurement, zone: ZoneId, on
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                Modifier.fillMaxSize().background(AutoFitTheme.colors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
                 contentAlignment = Alignment.CenterEnd
-            ) { Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk) }
+            ) { Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.OnInk) }
         }
     ) {
         Row(
-            Modifier.fillMaxWidth().background(AutoFitColors.Surface).padding(vertical = 12.dp),
+            Modifier.fillMaxWidth().background(AutoFitTheme.colors.Surface).padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(shortDate(entry.measuredAt.atZone(zone).toLocalDate()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

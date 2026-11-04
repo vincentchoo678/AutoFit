@@ -35,7 +35,6 @@ import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StepperButton
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 @Composable
@@ -65,7 +64,7 @@ fun ProfileSetupScreen(
         }
         AlertDialog(
             onDismissRequest = { finish(false) },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             text = {
                 Text("Your saved routine was built for a different profile. Regenerate it now? This uses one AI request.")
             },
@@ -81,7 +80,7 @@ fun ProfileSetupScreen(
         }
         if (!uiState.isLoaded) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
         } else {
             ProfileContent(
@@ -159,7 +158,7 @@ fun ProfileContent(
                 Text(
                     "days a week",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextSecondary,
+                    color = AutoFitTheme.colors.TextSecondary,
                     modifier = Modifier.padding(start = 8.dp).weight(1f)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

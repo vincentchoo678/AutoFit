@@ -10,12 +10,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** Tiny trend line: 48 dp tall, Ink 1.5 dp. Needs two points; a single point draws one dot. Decorative. */
 @Composable
 fun Sparkline(values: List<Double>, modifier: Modifier = Modifier) {
+    val colors = AutoFitTheme.colors
     Canvas(modifier.height(48.dp)) {
         if (values.isEmpty()) return@Canvas
         val pad = 4.dp.toPx()
@@ -27,14 +27,14 @@ fun Sparkline(values: List<Double>, modifier: Modifier = Modifier) {
         fun y(v: Double) = pad + h * (1f - ((v - minV) / range).toFloat())
 
         if (values.size == 1) {
-            drawCircle(AutoFitColors.Ink, radius = 2.5.dp.toPx(), center = Offset(x(0), y(values[0])))
+            drawCircle(colors.Ink, radius = 2.5.dp.toPx(), center = Offset(x(0), y(values[0])))
             return@Canvas
         }
         val path = Path().apply {
             moveTo(x(0), y(values[0]))
             for (i in 1 until values.size) lineTo(x(i), y(values[i]))
         }
-        drawPath(path, AutoFitColors.Ink, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, colors.Ink, style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

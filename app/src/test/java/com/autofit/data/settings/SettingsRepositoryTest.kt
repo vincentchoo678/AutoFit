@@ -97,6 +97,21 @@ class SettingsRepositoryTest {
         assertTrue(reloaded.notificationPermissionAsked)
     }
 
+    @Test fun theme_defaultsToSystem_andRoundTrips() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertEquals(com.autofit.domain.settings.ThemeChoice.SYSTEM, repo.current().theme)
+        com.autofit.domain.settings.ThemeChoice.entries.forEach { choice ->
+            repo.setTheme(choice)
+            assertEquals(choice, SharedPreferencesSettingsRepository(prefs).current().theme)
+        }
+    }
+
+    @Test fun aCorruptStoredThemeFallsBackToSystem() = runBlocking {
+        val prefs = FakePrefs().also { it.map["theme"] = "purple" }
+        assertEquals(com.autofit.domain.settings.ThemeChoice.SYSTEM, SharedPreferencesSettingsRepository(prefs).current().theme)
+    }
+
     @Test fun anEmptyPlateListIsIgnored_soAtLeastOnePlateStays() = runBlocking {
         val repo = SharedPreferencesSettingsRepository(FakePrefs())
         repo.setAvailablePlatesKg(listOf(25.0))

@@ -44,7 +44,6 @@ import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.common.ui.dimmed
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** What the Generate screen is showing. Derived from [RoutineUiState] so rotation keeps it. */
@@ -154,15 +153,15 @@ fun GenerateContent(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 CircularProgressIndicator(
-                    color = AutoFitColors.Ink,
-                    trackColor = AutoFitColors.Divider,
+                    color = AutoFitTheme.colors.Ink,
+                    trackColor = AutoFitTheme.colors.Divider,
                     modifier = Modifier.padding(bottom = 10.dp).size(40.dp)
                 )
                 Text("Writing your routine", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Checking every exercise against the library",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextSecondary
+                    color = AutoFitTheme.colors.TextSecondary
                 )
             }
         }
@@ -202,14 +201,14 @@ private fun FailureCard(failure: GenerateState.Failed) {
     FlagCard(ReadinessLevel.RED) {
         StatusDotLine(
             text = "Generation failed",
-            dotColor = AutoFitColors.Fatigued,
-            textColor = AutoFitColors.FatiguedDark,
+            dotColor = AutoFitTheme.colors.Fatigued,
+            textColor = AutoFitTheme.colors.FatiguedDark,
             bold = true
         )
         Text(
             failure.message,
             style = MaterialTheme.typography.bodyMedium,
-            color = AutoFitColors.TextBody,
+            color = AutoFitTheme.colors.TextBody,
             modifier = Modifier.padding(top = 8.dp)
         )
         failure.rejectedName?.let { name ->
@@ -219,10 +218,10 @@ private fun FailureCard(failure: GenerateState.Failed) {
                     .padding(top = 12.dp)
                     .fillMaxWidth()
                     .clip(shape)
-                    .border(BorderStroke(1.dp, AutoFitColors.FatiguedOutline), shape)
+                    .border(BorderStroke(1.dp, AutoFitTheme.colors.FatiguedOutline), shape)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Text("Unrecognized: \"$name\"", style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.FatiguedDark)
+                Text("Unrecognized: \"$name\"", style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.FatiguedDark)
             }
         }
     }

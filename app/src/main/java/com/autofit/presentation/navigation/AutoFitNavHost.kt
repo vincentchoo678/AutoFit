@@ -11,7 +11,7 @@ import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.startDecision
 import com.autofit.presentation.common.format.plural
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.resumePlannedExercises
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
@@ -220,7 +220,7 @@ fun AutoFitNavHost(
     startConflict?.let { (unfinished, wanted) ->
         AlertDialog(
             onDismissRequest = { startConflict = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("You have a workout in progress") },
             text = { Text("${unfinished.dayName}, ${plural(unfinished.setCount, "set", "sets")} logged.") },
             confirmButton = {
@@ -237,7 +237,7 @@ fun AutoFitNavHost(
             dismissButton = {
                 Row {
                     TextAction("Cancel", onClick = { startConflict = null })
-                    TextAction("Discard and start new", color = AutoFitColors.Fatigued, onClick = {
+                    TextAction("Discard and start new", color = AutoFitTheme.colors.Fatigued, onClick = {
                         startConflict = null
                         scope.launch {
                             application.workoutRepository.discardWorkout(unfinished.id)

@@ -27,7 +27,6 @@ import com.autofit.domain.workout.platesPerSide
 import com.autofit.presentation.common.format.formatKg
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.StepperButton
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import java.math.BigDecimal
 
@@ -95,7 +94,7 @@ fun PlatesContent(targetKg: Double, barKg: Double, plates: List<Double>, onTarge
 @Composable
 private fun LoadOption(label: String, result: PlateResult) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("$label, each side: ${plateList(result.perSide)}", style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+        Text("$label, each side: ${plateList(result.perSide)}", style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
         PlateDiagram(result.perSide)
     }
 }
@@ -104,6 +103,7 @@ private fun LoadOption(label: String, result: PlateResult) {
 @Composable
 fun PlateDiagram(perSide: List<Double>, modifier: Modifier = Modifier) {
     val maxPlate = (perSide.maxOrNull() ?: 25.0).coerceAtLeast(1.0)
+    val colors = AutoFitTheme.colors
     Canvas(
         modifier
             .fillMaxWidth()
@@ -113,7 +113,7 @@ fun PlateDiagram(perSide: List<Double>, modifier: Modifier = Modifier) {
         val midY = size.height / 2
         val barStroke = 4.dp.toPx()
         // The bar runs the full width; plates sit on its two sleeves, heaviest nearest the middle.
-        drawLine(AutoFitColors.TextSecondary, Offset(0f, midY), Offset(size.width, midY), strokeWidth = barStroke)
+        drawLine(colors.TextSecondary, Offset(0f, midY), Offset(size.width, midY), strokeWidth = barStroke)
         val plateW = 10.dp.toPx()
         val gap = 3.dp.toPx()
         val startOffset = 18.dp.toPx()
@@ -122,7 +122,7 @@ fun PlateDiagram(perSide: List<Double>, modifier: Modifier = Modifier) {
             val xRight = size.width / 2 + startOffset + i * (plateW + gap)
             val xLeft = size.width / 2 - startOffset - plateW - i * (plateW + gap)
             listOf(xLeft, xRight).forEach { x ->
-                drawRoundRect(AutoFitColors.Ink, Offset(x, midY - h / 2), Size(plateW, h), CornerRadius(2.dp.toPx()))
+                drawRoundRect(colors.Ink, Offset(x, midY - h / 2), Size(plateW, h), CornerRadius(2.dp.toPx()))
             }
         }
     }

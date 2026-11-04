@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.autofit.presentation.common.BackTopAppBar
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** Static explanation of the hybrid architecture (also useful for the report and examiners). */
@@ -56,7 +55,7 @@ fun HowAiContent(modifier: Modifier = Modifier) {
 private fun Section(title: String, body: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = AutoFitColors.TextBody)
+        Text(body, style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody)
     }
 }
 

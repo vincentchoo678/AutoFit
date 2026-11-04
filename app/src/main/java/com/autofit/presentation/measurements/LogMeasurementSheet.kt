@@ -23,7 +23,6 @@ import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.measurements.parseMeasurement
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.PrimaryButton
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import java.util.Locale
 
@@ -59,13 +58,13 @@ fun LogMeasurementContent(type: MeasurementType, latest: Double?, onSave: (Doubl
             suffix = { Text(type.unit) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AutoFitColors.Ink,
-                unfocusedBorderColor = AutoFitColors.Outline,
-                errorBorderColor = AutoFitColors.Fatigued
+                focusedBorderColor = AutoFitTheme.colors.Ink,
+                unfocusedBorderColor = AutoFitTheme.colors.Outline,
+                errorBorderColor = AutoFitTheme.colors.Fatigued
             ),
             modifier = Modifier.fillMaxWidth()
         )
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitColors.Fatigued) }
+        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued) }
         PrimaryButton(
             "Save",
             onClick = {

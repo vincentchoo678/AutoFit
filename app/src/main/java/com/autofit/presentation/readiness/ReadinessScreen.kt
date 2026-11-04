@@ -1,5 +1,6 @@
 package com.autofit.presentation.readiness
 
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,6 @@ import com.autofit.presentation.common.ui.SegmentedFlagBar
 import com.autofit.presentation.common.ui.StatBlock
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -145,7 +145,7 @@ fun ReadinessContent(
         val assessment = state.assessment
         if (state.isLoading || assessment == null) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
         } else {
             val level = assessment.level
@@ -158,7 +158,7 @@ fun ReadinessContent(
                     Text(
                         deloadExplanation(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = AutoFitColors.TextBody,
+                        color = AutoFitTheme.colors.TextBody,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -174,7 +174,7 @@ fun ReadinessContent(
             if (state.isFallbackModeEnabled) {
                 TextAction("RIR-only mode on. Use Health Connect again", onClick = onUseHealthConnectAgain)
             } else if (state.healthConnectAvailability == HealthConnectAvailability.Available) {
-                StatusDotLine("Health Connect syncing resting heart rate", AutoFitColors.Recovered)
+                StatusDotLine("Health Connect syncing resting heart rate", AutoFitTheme.colors.Recovered)
             }
 
             debugContent?.invoke()
@@ -199,7 +199,7 @@ private fun HealthConnectCard(
                 Text(
                     "AutoFit spots fatigue earlier with resting heart rate. Without it, readiness uses the reps you leave in reserve.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextBody,
+                    color = AutoFitTheme.colors.TextBody,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -230,7 +230,7 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
         Text(
             stateBody(level),
             style = MaterialTheme.typography.bodyMedium,
-            color = AutoFitColors.TextBody,
+            color = AutoFitTheme.colors.TextBody,
             modifier = Modifier.padding(top = 4.dp)
         )
         Row(
@@ -254,8 +254,9 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
 @Composable
 private fun StatsRow(assessment: Assessment) {
     // A value only takes a flag colour when that signal's OWN classification is Yellow/Red.
+    @Composable
     fun tint(signal: ReadinessLevel): Color =
-        if (signal == ReadinessLevel.GREEN) AutoFitColors.Ink else signal.flagColor()
+        if (signal == ReadinessLevel.GREEN) AutoFitTheme.colors.Ink else signal.flagColor()
 
     val rhr = assessment.rhrDeviationPct
     val rir = assessment.rirDelta
@@ -263,12 +264,12 @@ private fun StatsRow(assessment: Assessment) {
         StatBlock(
             value = rhr?.let { formatSignedPercent(it.toDouble()) },
             label = "Resting HR",
-            valueColor = rhr?.let { tint(classifyRhrDeviation(it)) } ?: AutoFitColors.Ink
+            valueColor = rhr?.let { tint(classifyRhrDeviation(it)) } ?: AutoFitTheme.colors.Ink
         )
         StatBlock(
             value = rir?.let { formatSignedDelta(it.toDouble()) },
             label = "RIR delta",
-            valueColor = rir?.let { tint(classifyRirDelta(it)) } ?: AutoFitColors.Ink
+            valueColor = rir?.let { tint(classifyRirDelta(it)) } ?: AutoFitTheme.colors.Ink
         )
         StatBlock(value = assessment.baselineBpm?.toString(), label = "Baseline bpm")
     }
@@ -279,11 +280,11 @@ private fun PrescriptionCard(level: ReadinessLevel, consecutiveReds: Int) {
     InkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Today's prescription", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.TextDisabled)
+                Text("Today's prescription", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.InkCardCaption)
                 Text(
                     prescriptionHeadline(level, consecutiveReds),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
-                    color = AutoFitColors.OnInk,
+                    color = AutoFitTheme.colors.OnInkCard,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -303,16 +304,16 @@ private fun BasedOnCard(state: ReadinessUiState, assessment: Assessment) {
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDotLine(
                 text = rhrBasedOnText(rhr, assessment.baselineBpm, hcReading),
-                dotColor = rhr?.let { classifyRhrDeviation(it).flagColor() } ?: AutoFitColors.TextDisabled,
-                textColor = AutoFitColors.TextBody
+                dotColor = rhr?.let { classifyRhrDeviation(it).flagColor() } ?: AutoFitTheme.colors.TextDisabled,
+                textColor = AutoFitTheme.colors.TextBody
             )
             StatusDotLine(
                 text = rirBasedOnText(rir, assessment.lastSessionDate, assessment.lastSessionName),
-                dotColor = rir?.let { classifyRirDelta(it).flagColor() } ?: AutoFitColors.TextDisabled,
-                textColor = AutoFitColors.TextBody
+                dotColor = rir?.let { classifyRirDelta(it).flagColor() } ?: AutoFitTheme.colors.TextDisabled,
+                textColor = AutoFitTheme.colors.TextBody
             )
             if (!assessment.hasData) {
-                Text(NOT_ENOUGH_DATA_TEXT, style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody)
+                Text(NOT_ENOUGH_DATA_TEXT, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
             }
         }
     }
@@ -346,12 +347,14 @@ private fun assessment(
 
 private val PreviewBase = ReadinessUiState(isLoading = false, healthConnectAvailability = HealthConnectAvailability.Available)
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 1000)
 @Preview(showBackground = true, heightDp = 1000)
 @Composable
 private fun ReadinessGreenPreview() = PreviewHost(
     PreviewBase.copy(assessment = assessment(ReadinessLevel.GREEN, rhr = 1.7f, baseline = 60, rir = 0.5f))
 )
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 1100)
 @Preview(showBackground = true, heightDp = 1100)
 @Composable
 private fun ReadinessRedDeloadPreview() = PreviewHost(

@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.autofit.domain.common.AutoFitConstants
-import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -58,12 +58,12 @@ fun HoldButton(label: String, onStep: () -> Unit, modifier: Modifier = Modifier)
         modifier
             .defaultMinSize(minHeight = 40.dp)
             .clip(RoundedCornerShape(20.dp))
-            .border(BorderStroke(1.dp, AutoFitColors.Outline), RoundedCornerShape(20.dp))
+            .border(BorderStroke(1.dp, AutoFitTheme.colors.Outline), RoundedCornerShape(20.dp))
             .semantics { role = Role.Button }
             .repeatOnHold(onStep)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitColors.Ink)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.Ink)
     }
 }

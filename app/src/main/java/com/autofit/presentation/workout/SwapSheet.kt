@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,6 @@ import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.common.userMessage
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** Bottom sheet for swapping an exercise. Confirm replaces it for THIS session only. */
@@ -83,7 +83,7 @@ fun SwapSheetContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                    CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
                     Text("Finding an alternative for ${state.currentName}...", style = MaterialTheme.typography.titleMedium)
                 }
                 TextAction("Pick from a list", onClick = onPickFromList, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -94,19 +94,19 @@ fun SwapSheetContent(
                 SheetHeader(state.candidates)
                 // Cached answers need no AI call; fresh ones were checked against the library before showing.
                 if (state.fromCache) {
-                    SourcePill("Saved suggestion", AutoFitColors.Recovered)
+                    SourcePill("Saved suggestion", AutoFitTheme.colors.Recovered)
                 } else {
-                    SourcePill("Suggested by AI", AutoFitColors.Ink)
+                    SourcePill("Suggested by AI", AutoFitTheme.colors.Ink)
                 }
                 Column {
                     Text(state.suggestion.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp))
-                    Text(equipmentLine(state.suggestion), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary)
+                    Text(equipmentLine(state.suggestion), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
                 }
                 state.reason?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = AutoFitColors.TextBody,
+                        color = AutoFitTheme.colors.TextBody,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -124,11 +124,11 @@ fun SwapSheetContent(
             is SwapSheetState.Failed -> {
                 SheetHeader(state.candidates)
                 FlagCard(ReadinessLevel.RED) {
-                    StatusDotLine("AI unavailable", AutoFitColors.Fatigued, textColor = AutoFitColors.FatiguedDark, bold = true)
+                    StatusDotLine("AI unavailable", AutoFitTheme.colors.Fatigued, textColor = AutoFitTheme.colors.FatiguedDark, bold = true)
                     Text(
                         "${state.failure.userMessage()}\nYou can pick an alternative from the list instead.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = AutoFitColors.TextBody,
+                        color = AutoFitTheme.colors.TextBody,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
@@ -176,13 +176,13 @@ private fun SourcePill(label: String, dot: Color) {
         Modifier
             .height(24.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(AutoFitColors.Fill)
+            .background(AutoFitTheme.colors.Fill)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = AutoFitColors.Ink)
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = AutoFitTheme.colors.Ink)
     }
 }
 
@@ -190,7 +190,7 @@ private fun SourcePill(label: String, dot: Color) {
 @Composable
 private fun PickFooter(currentName: String, selected: MasterExercise?, onConfirm: () -> Unit, onKeep: () -> Unit) {
     if (selected != null) {
-        SourcePill("Your pick", AutoFitColors.Ink)
+        SourcePill("Your pick", AutoFitTheme.colors.Ink)
         Text(selected.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp))
     }
     Text("Replacing $currentName", style = MaterialTheme.typography.labelSmall)
@@ -218,7 +218,7 @@ private fun CandidateList(candidates: List<MasterExercise>, selected: MasterExer
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (isSelected) AutoFitColors.Fill else Color.Transparent)
+                    .background(if (isSelected) AutoFitTheme.colors.Fill else Color.Transparent)
                     .clickable { onSelect(exercise) }
                     .padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -228,7 +228,7 @@ private fun CandidateList(candidates: List<MasterExercise>, selected: MasterExer
                     Text(exercise.equipmentType, style = MaterialTheme.typography.labelMedium)
                 }
                 if (isSelected) {
-                    Icon(Icons.Filled.Check, contentDescription = "Selected", tint = AutoFitColors.Ink)
+                    Icon(Icons.Filled.Check, contentDescription = "Selected", tint = AutoFitTheme.colors.Ink)
                 }
             }
             SectionDivider()
@@ -251,6 +251,7 @@ private fun SwapPreviewHost(state: SwapSheetState) {
     }
 }
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 560)
 @Preview(showBackground = true, heightDp = 560)
 @Composable
 private fun SwapSuggestionAiPreview() = SwapPreviewHost(

@@ -1,6 +1,7 @@
 package com.autofit.presentation.common.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,7 +22,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.presentation.common.flagColor
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 
 val CardShape = RoundedCornerShape(14.dp)
@@ -30,16 +30,17 @@ val CardShape = RoundedCornerShape(14.dp)
 private fun CardBox(
     background: Color,
     modifier: Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
+    border: Color = Color.Transparent
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(CardShape).background(background).padding(16.dp),
+        modifier = modifier.fillMaxWidth().clip(CardShape).background(background)
+            // Drawn over the edge (no layout change); transparent in light mode.
+            .border(1.dp, border, CardShape)
+            .padding(16.dp),
         content = content
     )
 }
-
-/** Pressed-state Fill: a slight darkening, no coloured ripple. */
-private val FillPressed = Color(0xFFE9E9E9)
 
 /** Fill card, 14 dp radius, 16 dp padding. With [onClick] it darkens slightly while pressed. */
 @Composable
@@ -49,13 +50,13 @@ fun AppCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (onClick == null) {
-        CardBox(AutoFitColors.Fill, modifier, content)
+        CardBox(AutoFitTheme.colors.Fill, modifier, content)
         return
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     CardBox(
-        if (pressed) FillPressed else AutoFitColors.Fill,
+        if (pressed) AutoFitTheme.colors.FillPressed else AutoFitTheme.colors.Fill,
         modifier.clip(CardShape).clickable(interactionSource = interaction, indication = null, onClick = onClick),
         content
     )
@@ -64,12 +65,15 @@ fun AppCard(
 /** Card tinted with the flag colour at 6%. */
 @Composable
 fun FlagCard(level: ReadinessLevel, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    CardBox(level.flagColor().copy(alpha = AutoFitColors.CARD_TINT_ALPHA), modifier, content)
+    CardBox(level.flagColor().copy(alpha = AutoFitTheme.colors.CardTintAlpha), modifier, content)
 
-/** Solid Ink card (the "Today's prescription" block). */
+/**
+ * The prominent block ("Today's prescription"): solid black in light mode; in dark mode a Fill card with a 1 dp
+ * Outline border (a white card would glare). Text inside uses OnInkCard / OnInkCardSecondary / InkCardCaption.
+ */
 @Composable
 fun InkCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    CardBox(AutoFitColors.Ink, modifier, content)
+    CardBox(AutoFitTheme.colors.InkCard, modifier, content, AutoFitTheme.colors.InkCardBorder)
 
 @Preview(showBackground = true)
 @Composable
@@ -79,7 +83,7 @@ private fun CardsPreview() {
             AppCard { Text("App card") }
             FlagCard(ReadinessLevel.GREEN) { Text("Green card") }
             FlagCard(ReadinessLevel.RED) { Text("Red card") }
-            InkCard { Text("Ink card", color = AutoFitColors.OnInk) }
+            InkCard { Text("Ink card", color = AutoFitTheme.colors.OnInkCard) }
         }
     }
 }

@@ -46,7 +46,6 @@ import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.history.formatSetText
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,9 +149,9 @@ fun ExerciseDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Delete ${exercise?.name ?: "this exercise"}?") },
-            confirmButton = { TextAction("Delete", color = AutoFitColors.Fatigued, onClick = { confirmDelete = false; viewModel.delete() }) },
+            confirmButton = { TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = { confirmDelete = false; viewModel.delete() }) },
             dismissButton = { TextAction("Cancel", onClick = { confirmDelete = false }) }
         )
     }
@@ -161,7 +160,7 @@ fun ExerciseDetailScreen(
         BackTopAppBar(title = "Exercise", onBack = onBack)
         if (state.isLoading || exercise == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
         } else {
             ExerciseDetailContent(
@@ -198,10 +197,10 @@ fun ExerciseDetailContent(
         AppCard {
             Text("Your history", style = MaterialTheme.typography.titleMedium)
             if (state.sessionCount == 0) {
-                Text("Not logged yet.", style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody, modifier = Modifier.padding(top = 4.dp))
+                Text("Not logged yet.", style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody, modifier = Modifier.padding(top = 4.dp))
             } else {
                 Text(plural(state.sessionCount, "session", "sessions"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
-                state.bestSetText?.let { Text("Best set: $it", style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextBody) }
+                state.bestSetText?.let { Text("Best set: $it", style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody) }
             }
         }
         if (state.sessionCount > 0) SecondaryButton("Open progress", onClick = onOpenProgress)
@@ -209,7 +208,7 @@ fun ExerciseDetailContent(
         if (exercise.isCustom) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextAction("Edit", onClick = onEdit)
-                if (state.deleteBlock == null) TextAction("Delete", color = AutoFitColors.Fatigued, onClick = onDelete)
+                if (state.deleteBlock == null) TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = onDelete)
             }
             // Never cascade-delete history: a used exercise just explains why it can't go.
             state.deleteBlock?.let { Text(it, style = MaterialTheme.typography.labelMedium) }

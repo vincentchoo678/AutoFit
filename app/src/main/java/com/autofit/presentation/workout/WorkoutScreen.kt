@@ -1,5 +1,6 @@
 package com.autofit.presentation.workout
 
+import android.content.res.Configuration
 import com.autofit.presentation.common.format.plural
 import android.Manifest
 import android.os.Build
@@ -118,7 +119,6 @@ import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.StatusDotLine
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.routine.ExercisePicker
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -130,7 +130,6 @@ private const val W_PREV = 1.5f
 private const val W_FIELD = 1f
 private const val W_TICK = 0.8f
 
-private val LaterTickOutline = Color(0xFFE4E4E4)
 private val FieldShape = RoundedCornerShape(10.dp)
 
 /** Warm-up section open/close animation (UI timing). */
@@ -218,7 +217,7 @@ fun WorkoutScreen(
     discardKind?.let { kind ->
         AlertDialog(
             onDismissRequest = { discardKind = null },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { if (kind == DiscardKind.LEAVE) Text("Discard workout?") },
             text = {
                 when {
@@ -228,7 +227,7 @@ fun WorkoutScreen(
                 }
             },
             confirmButton = {
-                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Discard", color = AutoFitTheme.colors.Fatigued, onClick = {
                     discardKind = null
                     viewModel.discardWorkout()
                 })
@@ -240,10 +239,10 @@ fun WorkoutScreen(
     if (uiState.showEmptyFinishConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::onDismissEmptyFinish,
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("No sets logged") },
             text = { Text("You haven't ticked any sets, so there is nothing to save. Finishing will discard this workout.") },
-            confirmButton = { TextAction("Discard workout", color = AutoFitColors.Fatigued, onClick = viewModel::onConfirmDiscardEmpty) },
+            confirmButton = { TextAction("Discard workout", color = AutoFitTheme.colors.Fatigued, onClick = viewModel::onConfirmDiscardEmpty) },
             dismissButton = { TextAction("Keep training", onClick = viewModel::onDismissEmptyFinish) }
         )
     }
@@ -328,8 +327,8 @@ fun WorkoutBody(
         LinearProgressIndicator(
             progress = { workoutProgress(ticked, total) },
             modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = AutoFitColors.Ink,
-            trackColor = AutoFitColors.Divider,
+            color = AutoFitTheme.colors.Ink,
+            trackColor = AutoFitTheme.colors.Divider,
             gapSize = 0.dp,
             drawStopIndicator = {}
         )
@@ -350,7 +349,7 @@ fun WorkoutBody(
                 Icon(
                     Icons.Filled.AccessTime,
                     contentDescription = "Elapsed time",
-                    tint = AutoFitColors.TextSecondary,
+                    tint = AutoFitTheme.colors.TextSecondary,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
@@ -364,7 +363,7 @@ fun WorkoutBody(
 
         if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
             return@Column
         }
@@ -423,7 +422,7 @@ fun WorkoutBody(
                         PrimaryButton("Finish workout", onClick = actions.onFinish)
                         TextAction(
                             "Cancel workout",
-                            color = AutoFitColors.Fatigued,
+                            color = AutoFitTheme.colors.Fatigued,
                             onClick = actions.onCancelWorkout,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
@@ -433,7 +432,7 @@ fun WorkoutBody(
         }
 
         state.errorMessage?.let {
-            Text(it, color = AutoFitColors.Fatigued, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
         }
     }
 }
@@ -515,7 +514,7 @@ private fun ExerciseBlock(
     Column(
         Modifier
             .fillMaxWidth()
-            .border(BorderStroke(1.dp, AutoFitColors.Divider), RoundedCornerShape(14.dp))
+            .border(BorderStroke(1.dp, AutoFitTheme.colors.Divider), RoundedCornerShape(14.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -530,7 +529,7 @@ private fun ExerciseBlock(
                 Text(state.exercise.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp))
             }
             if (state.isSwapping) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AutoFitColors.Ink)
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AutoFitTheme.colors.Ink)
             }
             if (isBarbellLift) {
                 TextAction("Plates", onClick = {
@@ -626,7 +625,7 @@ private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean,
                 Text(
                     callout.detail,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AutoFitColors.TextBody,
+                    color = AutoFitTheme.colors.TextBody,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 callout.note?.let {
@@ -659,7 +658,7 @@ private fun WarmupRows(
             Icon(
                 if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = if (open) "Collapse warm-up" else "Expand warm-up",
-                tint = AutoFitColors.TextSecondary,
+                tint = AutoFitTheme.colors.TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
             Text("Warm-up", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
@@ -696,26 +695,26 @@ private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, 
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                Modifier.fillMaxSize().background(AutoFitTheme.colors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
                 contentAlignment = Alignment.CenterEnd
-            ) { Text("Remove", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk) }
+            ) { Text("Remove", style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.OnInk) }
         }
     ) {
         Row(
-            Modifier.fillMaxWidth().background(AutoFitColors.Surface).padding(top = 2.dp),
+            Modifier.fillMaxWidth().background(AutoFitTheme.colors.Surface).padding(top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 row.label, Modifier.weight(W_SET), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary
+                style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary
             )
             Spacer(Modifier.weight(W_PREV)) // Previous column stays blank for warm-ups
             WarmupValue(formatKg(row.step.weightKg), Modifier.weight(W_FIELD))
             WarmupValue(row.step.reps.toString(), Modifier.weight(W_FIELD))
             Text(
                 "-", Modifier.weight(W_FIELD), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextDisabled
+                style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextDisabled
             )
             Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
                 TickCircle(done = row.isDone, isNext = false, onToggle = { onToggle(row.id) })
@@ -728,10 +727,10 @@ private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, 
 @Composable
 private fun WarmupValue(text: String, modifier: Modifier) {
     Box(
-        modifier.height(38.dp).background(AutoFitColors.Fill.copy(alpha = 0.5f), FieldShape),
+        modifier.height(38.dp).background(AutoFitTheme.colors.Fill.copy(alpha = 0.5f), FieldShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AutoFitColors.TextSecondary, textAlign = TextAlign.Center))
+        Text(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AutoFitTheme.colors.TextSecondary, textAlign = TextAlign.Center))
     }
 }
 
@@ -786,14 +785,14 @@ private fun SwipeableSetRow(
         enableDismissFromEndToStart = canDelete,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                Modifier.fillMaxSize().background(AutoFitTheme.colors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk)
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.OnInk)
             }
         }
     ) {
-        Box(Modifier.background(AutoFitColors.Surface)) {
+        Box(Modifier.background(AutoFitTheme.colors.Surface)) {
             SetRow(row = row, isNext = isNext, onFieldChanged = onFieldChanged, onToggle = onToggle)
         }
     }
@@ -817,14 +816,14 @@ private fun SetRow(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (row.isDone) FontWeight.Bold else FontWeight.Normal,
-            color = if (row.isDone) AutoFitColors.Ink else AutoFitColors.TextSecondary
+            color = if (row.isDone) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextSecondary
         )
         Text(
             formatPrevious(row.previous),
             modifier = Modifier.weight(W_PREV),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            color = AutoFitColors.TextSecondary
+            color = AutoFitTheme.colors.TextSecondary
         )
         CompactField(
             value = row.kgText,
@@ -869,10 +868,10 @@ private fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
     ) {
         val base = Modifier.size(24.dp).clip(CircleShape)
         when {
-            done -> Box(base.background(AutoFitColors.Ink), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = AutoFitColors.OnInk, modifier = Modifier.size(15.dp))
+            done -> Box(base.background(AutoFitTheme.colors.Ink), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = AutoFitTheme.colors.OnInk, modifier = Modifier.size(15.dp))
             }
-            else -> Box(base.border(BorderStroke(1.6.dp, if (isNext) AutoFitColors.Ink else LaterTickOutline), CircleShape))
+            else -> Box(base.border(BorderStroke(1.6.dp, if (isNext) AutoFitTheme.colors.Ink else AutoFitTheme.colors.LaterTickOutline), CircleShape))
         }
     }
 }
@@ -888,10 +887,10 @@ private fun CompactField(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val textColor = if (enabled) AutoFitColors.Ink else AutoFitColors.TextSecondary
+    val textColor = if (enabled) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextSecondary
     val border = when {
-        isError -> BorderStroke(1.4.dp, AutoFitColors.Fatigued)
-        focused -> BorderStroke(1.4.dp, AutoFitColors.Ink)
+        isError -> BorderStroke(1.4.dp, AutoFitTheme.colors.Fatigued)
+        focused -> BorderStroke(1.4.dp, AutoFitTheme.colors.Ink)
         else -> null
     }
 
@@ -901,12 +900,12 @@ private fun CompactField(
         enabled = enabled,
         singleLine = true,
         textStyle = TextStyle(color = textColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
-        cursorBrush = SolidColor(AutoFitColors.Ink),
+        cursorBrush = SolidColor(AutoFitTheme.colors.Ink),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = modifier
             .height(38.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(AutoFitColors.Fill, FieldShape)
+            .background(AutoFitTheme.colors.Fill, FieldShape)
             .then(if (border != null) Modifier.border(border, FieldShape) else Modifier),
         decorationBox = { inner ->
             Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { inner() }
@@ -945,28 +944,28 @@ private fun RestDivider(
             enableDismissFromEndToStart = hasRest,
             backgroundContent = {
                 Box(
-                    Modifier.fillMaxSize().background(AutoFitColors.Fatigued).padding(end = 16.dp),
+                    Modifier.fillMaxSize().background(AutoFitTheme.colors.Fatigued).padding(end = 16.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text("Remove rest", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.OnInk)
+                    Text("Remove rest", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.OnInk)
                 }
             }
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(AutoFitColors.Surface)
+                    .background(AutoFitTheme.colors.Surface)
                     .clickable(onClick = onClick)
                     .heightIn(min = 28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HorizontalDivider(Modifier.weight(1f), color = AutoFitColors.Divider)
+                HorizontalDivider(Modifier.weight(1f), color = AutoFitTheme.colors.Divider)
                 Text(
                     if (hasRest) formatClock(restSeconds.toLong()) else "No rest",
-                    modifier = Modifier.background(AutoFitColors.Surface).padding(horizontal = 8.dp),
+                    modifier = Modifier.background(AutoFitTheme.colors.Surface).padding(horizontal = 8.dp),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
                 )
-                HorizontalDivider(Modifier.weight(1f), color = AutoFitColors.Divider)
+                HorizontalDivider(Modifier.weight(1f), color = AutoFitTheme.colors.Divider)
             }
         }
         return
@@ -981,8 +980,8 @@ private fun RestDivider(
         LinearProgressIndicator(
             progress = { progress.coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(),
-            color = AutoFitColors.Ink,
-            trackColor = AutoFitColors.Divider
+            color = AutoFitTheme.colors.Ink,
+            trackColor = AutoFitTheme.colors.Divider
         )
         Row(
             Modifier.fillMaxWidth(),
@@ -993,7 +992,7 @@ private fun RestDivider(
             Text(
                 formatClock(remainingSeconds),
                 style = MaterialTheme.typography.titleMedium,
-                color = AutoFitColors.Ink
+                color = AutoFitTheme.colors.Ink
             )
             HoldText("+$step", onStep = { onAdjust(step) })
             TextAction("Skip", onClick = onSkip)
@@ -1007,7 +1006,7 @@ private fun HoldText(label: String, onStep: () -> Unit) {
     Box(
         Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).repeatOnHold(onStep).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitColors.Ink) }
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.Ink) }
 }
 
 @Composable
@@ -1024,7 +1023,7 @@ private fun RestTimeDialog(
     val step = AutoFitConstants.REST_ADJUST_STEP_SEC
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = AutoFitColors.Surface,
+        containerColor = AutoFitTheme.colors.Surface,
         title = {
             Text(
                 if (seconds == AutoFitConstants.REST_NONE_SECONDS) "Rest after set $setNumber: none"
@@ -1097,6 +1096,7 @@ private fun previewState(vararg exercises: ActiveExerciseUiState, timer: RestTim
     readinessHasData = true, exercises = exercises.toList(), restTimer = timer
 )
 
+@Preview(name = "Dark", showBackground = true, backgroundColor = 0xFF0B0B0B, uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 900)
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun WorkoutMidSessionPreview() = WorkoutPreviewHost(

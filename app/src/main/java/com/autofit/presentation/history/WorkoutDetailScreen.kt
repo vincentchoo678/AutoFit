@@ -56,7 +56,6 @@ import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
 import com.autofit.presentation.common.ui.StatBlock
 import com.autofit.presentation.common.ui.TextAction
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -125,7 +124,7 @@ fun WorkoutDetailScreen(
     when (val s = state) {
         WorkoutDetailUiState.Loading, WorkoutDetailUiState.NotFound ->
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
 
         is WorkoutDetailUiState.Loaded -> WorkoutDetailContent(
@@ -168,11 +167,11 @@ fun WorkoutDetailContent(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            containerColor = AutoFitColors.Surface,
+            containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Delete this workout?") },
             text = { Text("Its sets are removed from your history and from future progression.") },
             confirmButton = {
-                TextAction("Delete", color = AutoFitColors.Fatigued, onClick = {
+                TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
                     confirmDelete = false
                     onDelete()
                 })
@@ -232,15 +231,15 @@ private fun ExerciseBlock(workout: CompletedWorkout, ex: CompletedExercise, prs:
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(ex.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open progress", tint = AutoFitColors.TextSecondary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open progress", tint = AutoFitTheme.colors.TextSecondary)
         }
         ex.sets.forEach { set ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(set.setNumber.toString(), style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary, modifier = Modifier.width(28.dp))
+                Text(set.setNumber.toString(), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary, modifier = Modifier.width(28.dp))
                 Text(formatSetText(ex, set), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 if (PrKey(workout.id, ex.exerciseId, set.setNumber) in prs) PrPill(Modifier.padding(end = 10.dp))
                 Text("RIR ${String.format(Locale.US, "%.0f", set.rir)}".let { if (set.rir % 1f != 0f) "RIR ${String.format(Locale.US, "%.1f", set.rir)}" else it },
-                    style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary)
+                    style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
             }
         }
     }

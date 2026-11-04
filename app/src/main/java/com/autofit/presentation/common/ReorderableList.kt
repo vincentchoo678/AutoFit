@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.tooling.preview.Preview
-import com.autofit.presentation.theme.AutoFitColors
 import com.autofit.presentation.theme.AutoFitTheme
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -172,7 +171,7 @@ fun <T> HoldToReorderHost(
             } else {
                 from
             }
-            Box(Modifier.fillMaxSize().background(AutoFitColors.Surface)) {
+            Box(Modifier.fillMaxSize().background(AutoFitTheme.colors.Surface)) {
                 items.forEachIndexed { i, item ->
                     val held = i == from
                     // Rows between the origin and the target slot slide one slot the other way.
@@ -212,13 +211,13 @@ internal fun ReorderRow(title: String, detail: String, held: Boolean, modifier: 
         modifier
             .fillMaxWidth()
             .height(ROW_HEIGHT)
-            .then(if (held) Modifier.shadow(4.dp, shape) else Modifier.border(1.dp, AutoFitColors.Divider, shape))
-            .background(if (held) AutoFitColors.Fill else AutoFitColors.Surface, shape)
+            .then(if (held) Modifier.shadow(4.dp, shape) else Modifier.border(1.dp, AutoFitTheme.colors.Divider, shape))
+            .background(if (held) AutoFitTheme.colors.Fill else AutoFitTheme.colors.Surface, shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
-        Icon(Icons.Filled.DragHandle, contentDescription = null, tint = AutoFitColors.TextSecondary)
+        Icon(Icons.Filled.DragHandle, contentDescription = null, tint = AutoFitTheme.colors.TextSecondary)
         Spacer(Modifier.size(12.dp))
         Text(
             title,
