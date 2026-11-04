@@ -7,6 +7,7 @@ import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
+import com.autofit.presentation.common.userMessage
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.repository.WorkoutRepository
@@ -78,7 +79,7 @@ class RoutineViewModel(
                     _uiState.update { it.copy(isLoading = false, selectedDayIndex = 0) }
                 }
                 is AiOutcome.Failure -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = outcome.message) }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = outcome.reason.userMessage()) }
                 }
             }
         }

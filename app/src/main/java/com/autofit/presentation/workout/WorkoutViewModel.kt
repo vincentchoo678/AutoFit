@@ -12,7 +12,10 @@ import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
-import com.autofit.domain.repository.CloudAiRepository
+import com.autofit.domain.swap.SuggestExerciseSwapUseCase
+import com.autofit.domain.swap.SwapResult
+import com.autofit.domain.swap.SwapSource
+import com.autofit.domain.swap.selectSwapCandidates
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.routine.defaultRoutineExercise
@@ -63,8 +66,7 @@ data class ActiveExerciseUiState(
     val overloadRationale: String,
     val rows: List<SetRowUiState>,
     val restSeconds: Int,
-    val isSwapping: Boolean = false,
-    val swapError: String? = null
+    val isSwapping: Boolean = false
 )
 
 /** Timestamp-based so it stays correct across screen-off; never a decrementing counter. */
@@ -90,6 +92,7 @@ data class WorkoutUiState(
     val untickedConfirmCount: Int? = null,
     /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
     val showEmptyFinishConfirm: Boolean = false,
+    val swapSheet: SwapSheetState = SwapSheetState.Hidden,
     /** True once the session row has been deleted; the screen then navigates away exactly once. */
     val isDiscarded: Boolean = false,
     /** For the Add Exercises picker (whole library + the profile's equipment). */
@@ -112,7 +115,7 @@ class WorkoutViewModel(
     private val experienceLevel: ExperienceLevel,
     private val workoutRepository: WorkoutRepository,
     private val readinessRepository: ReadinessRepository,
-    private val cloudAiRepository: CloudAiRepository,
+    private val suggestSwap: SuggestExerciseSwapUseCase,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val profileRepository: ProfileRepository,
     private val restAlert: RestAlert,
@@ -131,6 +134,9 @@ class WorkoutViewModel(
     private var readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW
 
     private var restJob: Job? = null
+
+    /** Owned by the ViewModel, so rotating the screen never starts a second AI call. */
+    private var swapJob: Job? = null
 
     /** Serialises log/unlog writes so a fast tick-untick can never reorder in the database. */
     private val writeMutex = Mutex()
@@ -222,6 +228,15 @@ class WorkoutViewModel(
             ).map { it.copy(rowId = nextRowId++, restSeconds = restSeconds) },
             restSeconds = restSeconds
         )
+    }
+
+    /**
+     * A brand-new exercise (Add Exercises AND swap): defaults from [defaultRoutineExercise], prescription and
+     * Previous recomputed from THIS exercise's own history. Never inherits another exercise's target weight.
+     */
+    private suspend fun buildNewExerciseState(master: MasterExercise, workoutId: Long): ActiveExerciseUiState {
+        val defaults = defaultRoutineExercise(master)
+        return buildStateFor(master, defaults.sets, defaults.repRangeLow, defaults.repRangeHigh, defaults.targetRir, workoutId)
     }
 
     /** Null log (never performed before) -> no auto-computed weight, ask the user to set a starting point instead. */
@@ -381,16 +396,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             for (master in masters) {
                 if (_uiState.value.exercises.any { it.exercise.id == master.id }) continue
-                val defaults = defaultRoutineExercise(master)
-                // Same rebuild a swap uses: own history, own prescription, own Previous column.
-                val fresh = buildStateFor(
-                    exercise = master,
-                    targetSets = defaults.sets,
-                    repRangeLow = defaults.repRangeLow,
-                    repRangeHigh = defaults.repRangeHigh,
-                    targetRir = defaults.targetRir,
-                    workoutId = workoutId
-                )
+                val fresh = buildNewExerciseState(master, workoutId)
                 if (discarded) return@launch
                 _uiState.update { it.copy(exercises = it.exercises + fresh) }
             }
@@ -461,40 +467,90 @@ class WorkoutViewModel(
 
     // -------------------------------------------------------------------- swap
 
-    /**
-     * Invokes the cache-first Cloud AI swap engine. The UI never knows or
-     * cares whether the result came from Room cache or a live network
-     * call — [CloudAiRepository.getExerciseSwap] hides that entirely.
-     * On success, the new exercise's OWN history is re-fetched and a
-     * fresh overload prescription computed for it — a swapped exercise
-     * should never inherit the old exercise's target weight.
-     */
-    fun swapExercise(exerciseIndex: Int) {
-        if (discarded) return
-        val current = _uiState.value.exercises.getOrNull(exerciseIndex) ?: return
-        val workoutId = _uiState.value.workoutId ?: return
-        // Logged sets belong to the old exercise, so swapping is only allowed before anything is ticked.
-        if (current.rows.any { it.isDone }) return
+    /** Opens the swap sheet. Refused while any set of this exercise is ticked (logged sets must not move to another exercise). */
+    fun onSwapRequested(exerciseIndex: Int) {
+        if (discarded || swapJob?.isActive == true) return
+        val state = _uiState.value
+        val current = state.exercises.getOrNull(exerciseIndex) ?: return
+        if (current.rows.any { it.isDone } || current.isSwapping) return
 
-        viewModelScope.launch {
-            updateExercise(exerciseIndex) { it.copy(isSwapping = true, swapError = null) }
+        val inWorkout = state.exercises.map { it.exercise.name }.toSet()
+        val candidates = selectSwapCandidates(current.exercise, state.allExercises, state.availableEquipment, inWorkout)
+        if (candidates.isEmpty()) {
+            _uiState.update { it.copy(swapSheet = SwapSheetState.NoCandidates(current.exercise.name)) }
+            return
+        }
+        val id = current.exercise.id
+        _uiState.update { it.copy(swapSheet = SwapSheetState.Loading(id, current.exercise.name, candidates)) }
 
-            when (val outcome = cloudAiRepository.getExerciseSwap(current.exercise)) {
-                is AiOutcome.Success -> {
-                    val fresh = buildStateFor(
-                        exercise = outcome.data,
-                        targetSets = current.targetSets,
-                        repRangeLow = current.repRangeLow,
-                        repRangeHigh = current.repRangeHigh,
-                        targetRir = current.targetRir,
-                        workoutId = workoutId
-                    )
-                    updateExercise(exerciseIndex) { fresh }
-                }
-                is AiOutcome.Failure -> {
-                    updateExercise(exerciseIndex) { it.copy(isSwapping = false, swapError = outcome.message) }
-                }
+        swapJob = viewModelScope.launch {
+            val result = suggestSwap(current.exercise, state.allExercises, state.availableEquipment, inWorkout)
+            val sheet = _uiState.value.swapSheet
+            if (sheet !is SwapSheetState.Loading || sheet.exerciseId != id) return@launch // cancelled or switched to the list
+            val name = current.exercise.name
+            val next = when (result) {
+                is SwapResult.Suggested ->
+                    SwapSheetState.Suggestion(id, name, result.exercise, result.reason, result.source == SwapSource.CACHE, result.candidates)
+                SwapResult.NoCandidates -> SwapSheetState.NoCandidates(name)
+                is SwapResult.Failed -> SwapSheetState.Failed(id, name, result.reason, result.candidates)
             }
+            _uiState.update { it.copy(swapSheet = next) }
+        }
+    }
+
+    fun onSwapDismiss() {
+        swapJob?.cancel()
+        swapJob = null
+        _uiState.update { it.copy(swapSheet = SwapSheetState.Hidden) }
+    }
+
+    fun onSwapPickFromList() {
+        swapJob?.cancel()
+        swapJob = null
+        _uiState.update { st ->
+            val next = when (val sheet = st.swapSheet) {
+                is SwapSheetState.Loading -> SwapSheetState.CandidateList(sheet.exerciseId, sheet.currentName, sheet.candidates)
+                is SwapSheetState.Suggestion -> SwapSheetState.CandidateList(sheet.exerciseId, sheet.currentName, sheet.candidates)
+                else -> sheet
+            }
+            st.copy(swapSheet = next)
+        }
+    }
+
+    fun onSwapSelect(master: MasterExercise) {
+        _uiState.update { st ->
+            val next = when (val sheet = st.swapSheet) {
+                is SwapSheetState.CandidateList -> sheet.copy(selected = master)
+                is SwapSheetState.Failed -> sheet.copy(selected = master)
+                else -> sheet
+            }
+            st.copy(swapSheet = next)
+        }
+    }
+
+    /** Replaces the exercise for THIS session only; manual picks are never written to the swap cache. */
+    fun onSwapConfirm() {
+        val (exerciseId, chosen) = when (val sheet = _uiState.value.swapSheet) {
+            is SwapSheetState.Suggestion -> sheet.exerciseId to sheet.suggestion
+            is SwapSheetState.CandidateList -> sheet.exerciseId to (sheet.selected ?: return)
+            is SwapSheetState.Failed -> sheet.exerciseId to (sheet.selected ?: return)
+            else -> return
+        }
+        onSwapDismiss()
+        if (discarded) return
+        val workoutId = _uiState.value.workoutId ?: return
+        val state = _uiState.value
+        val index = state.exercises.indexOfFirst { it.exercise.id == exerciseId }
+        val current = state.exercises.getOrNull(index) ?: return
+        // Re-checked: a set may have been ticked, or the pick added elsewhere, while the sheet was open.
+        if (current.rows.any { it.isDone } || state.exercises.any { it.exercise.id == chosen.id }) return
+
+        updateExercise(index) { it.copy(isSwapping = true) }
+        viewModelScope.launch {
+            val fresh = buildNewExerciseState(chosen, workoutId)
+            if (discarded) return@launch
+            val at = _uiState.value.exercises.indexOfFirst { it.exercise.id == exerciseId }
+            if (at >= 0) updateExercise(at) { fresh }
         }
     }
 
@@ -580,7 +636,7 @@ class WorkoutViewModel(
         private val experienceLevel: ExperienceLevel,
         private val workoutRepository: WorkoutRepository,
         private val readinessRepository: ReadinessRepository,
-        private val cloudAiRepository: CloudAiRepository,
+        private val suggestSwap: SuggestExerciseSwapUseCase,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val profileRepository: ProfileRepository,
         private val restAlert: RestAlert
@@ -593,7 +649,7 @@ class WorkoutViewModel(
                 experienceLevel = experienceLevel,
                 workoutRepository = workoutRepository,
                 readinessRepository = readinessRepository,
-                cloudAiRepository = cloudAiRepository,
+                suggestSwap = suggestSwap,
                 masterExerciseRepository = masterExerciseRepository,
                 profileRepository = profileRepository,
                 restAlert = restAlert

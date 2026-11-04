@@ -2,7 +2,6 @@ package com.autofit.domain.repository
 
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.GeneratedRoutine
-import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.UserProfile
 
 /**
@@ -20,11 +19,4 @@ interface CloudAiRepository {
      * caller should treat that as "regenerate", not "partially accept".
      */
     suspend fun generateRoutine(profile: UserProfile): AiOutcome<GeneratedRoutine>
-
-    /**
-     * Gets a biomechanically-equivalent substitute for [originalExercise].
-     * Cache-first: only reaches the network on a cache miss. See
-     * [com.autofit.data.ai.ExerciseSwapEngine] for the full contract.
-     */
-    suspend fun getExerciseSwap(originalExercise: MasterExercise): AiOutcome<MasterExercise>
 }

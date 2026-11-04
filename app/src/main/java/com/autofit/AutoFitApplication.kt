@@ -2,7 +2,7 @@ package com.autofit
 
 import android.app.Application
 import com.autofit.data.ai.ClaudeAiClient
-import com.autofit.data.ai.ExerciseSwapEngine
+import com.autofit.data.ai.ClaudeSwapAiService
 import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.healthconnect.HealthConnectManager
 import com.autofit.data.local.AppDatabase
@@ -12,6 +12,8 @@ import com.autofit.data.repository.MasterExerciseRepositoryImpl
 import com.autofit.data.repository.ProfileRepositoryImpl
 import com.autofit.data.repository.ReadinessRepositoryImpl
 import com.autofit.data.repository.RoutineRepositoryImpl
+import com.autofit.data.repository.SwapCacheRepositoryImpl
+import com.autofit.domain.swap.SuggestExerciseSwapUseCase
 import com.autofit.data.repository.WorkoutRepositoryImpl
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
@@ -106,11 +108,11 @@ class AutoFitApplication : Application() {
         ValidateGeneratedRoutineUseCase(validateExerciseName = validateExerciseName)
     }
 
-    private val exerciseSwapEngine by lazy {
-        ExerciseSwapEngine(
-            swapCacheDao = database.exerciseSwapCacheDao(),
-            masterExerciseRepository = masterExerciseRepository,
-            aiClient = aiClient
+    // Swap: local candidate selection + cache-first + guardrail live in the use case; the AI only chooses.
+    val suggestExerciseSwap: SuggestExerciseSwapUseCase by lazy {
+        SuggestExerciseSwapUseCase(
+            cache = SwapCacheRepositoryImpl(database.exerciseSwapCacheDao(), masterExerciseRepository),
+            ai = ClaudeSwapAiService(aiClient)
         )
     }
 
@@ -118,8 +120,7 @@ class AutoFitApplication : Application() {
         CloudAiRepositoryImpl(
             aiClient = aiClient,
             payloadBuilder = routinePayloadBuilder,
-            validateGeneratedRoutine = validateGeneratedRoutine,
-            exerciseSwapEngine = exerciseSwapEngine
+            validateGeneratedRoutine = validateGeneratedRoutine
         )
     }
 

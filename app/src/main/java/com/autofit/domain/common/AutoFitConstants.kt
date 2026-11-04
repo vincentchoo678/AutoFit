@@ -78,4 +78,7 @@ object AutoFitConstants {
 
     // Routine home: exercise names shown on a day card before "+N more"
     const val ROUTINE_CARD_MAX_NAMES = 3
+
+    // Swap: most candidate names offered to the AI / the "pick from a list" fallback
+    const val MAX_SWAP_CANDIDATES = 20
 }

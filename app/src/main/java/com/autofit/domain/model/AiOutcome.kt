@@ -9,6 +9,10 @@ package com.autofit.domain.model
  */
 enum class AiFailureReason {
     NETWORK,
+    TIMEOUT,
+    RATE_LIMITED,
+    AUTH,
+    SERVER,
     INVALID_RESPONSE,
     HALLUCINATED_EXERCISE,
     UNKNOWN

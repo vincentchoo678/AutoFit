@@ -283,7 +283,7 @@ fun AutoFitNavHost(
                         experienceLevel = workout.experienceLevel,
                         workoutRepository = application.workoutRepository,
                         readinessRepository = application.readinessRepository,
-                        cloudAiRepository = application.cloudAiRepository,
+                        suggestSwap = application.suggestExerciseSwap,
                         masterExerciseRepository = application.masterExerciseRepository,
                         profileRepository = application.profileRepository,
                         restAlert = VibratorRestAlert(application)

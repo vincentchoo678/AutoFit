@@ -40,6 +40,9 @@ interface ExerciseSwapCacheDao {
     @Query("UPDATE exercise_swap_cache SET timesUsed = timesUsed + 1 WHERE id = :id")
     suspend fun incrementTimesUsed(id: Long)
 
+    @Query("UPDATE exercise_swap_cache SET timesUsed = timesUsed + 1 WHERE originalExerciseId = :originalExerciseId AND substituteExerciseId = :substituteExerciseId")
+    suspend fun incrementTimesUsedForPair(originalExerciseId: Long, substituteExerciseId: Long)
+
     @Query("DELETE FROM exercise_swap_cache")
     suspend fun clearAll()
 }

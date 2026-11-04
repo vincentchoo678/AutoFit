@@ -182,6 +182,14 @@ fun WorkoutScreen(
         )
     }
 
+    SwapSheet(
+        state = uiState.swapSheet,
+        onDismiss = viewModel::onSwapDismiss,
+        onPickFromList = viewModel::onSwapPickFromList,
+        onSelect = viewModel::onSwapSelect,
+        onConfirm = viewModel::onSwapConfirm
+    )
+
     if (showPicker) {
         ExercisePicker(
             allExercises = uiState.allExercises,
@@ -281,7 +289,7 @@ fun WorkoutScreen(
                         onRemoveRest = { set -> viewModel.onRemoveRest(index, set) },
                         onAdjustSetRest = { set, delta -> viewModel.onAdjustSetRest(index, set, delta) },
                         onApplyRestToAll = { set -> viewModel.onApplyRestToAll(index, set) },
-                        onSwap = { viewModel.swapExercise(index) },
+                        onSwap = { viewModel.onSwapRequested(index) },
                         onAdjustRest = viewModel::onAdjustRest,
                         onSkipRest = viewModel::onSkipRest
                     )
@@ -385,7 +393,7 @@ private fun ExerciseCard(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (anyDone) "Untick sets to swap" else "Swap exercise") },
+                            text = { Text(if (anyDone) "Untick this exercise's sets to swap it" else "Swap exercise") },
                             enabled = !anyDone && !state.isSwapping,
                             onClick = {
                                 menuOpen = false
@@ -409,10 +417,6 @@ private fun ExerciseCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
-            }
-
-            state.swapError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
 
             TableHeader(isBodyweight)

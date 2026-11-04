@@ -5,11 +5,11 @@ import com.autofit.data.ai.dto.AiRoutineResponseDto
 import com.autofit.data.ai.dto.AiSwapResponseDto
 import com.autofit.data.ai.dto.ExerciseSwapRequestPayload
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
+import android.util.Log
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.addJsonObject
@@ -72,19 +72,19 @@ class ClaudeAiClient(
             model = MODEL_ROUTINE_GENERATION,
             systemPrompt = ROUTINE_GENERATION_SYSTEM_PROMPT,
             userMessage = userMessage,
-            responseSerializer = AiRoutineResponseDto.serializer()
+            parse = { AiOutcome.Success(json.decodeFromString(AiRoutineResponseDto.serializer(), it)) }
         )
     }
 
     override suspend fun substituteExercise(
         payload: ExerciseSwapRequestPayload
     ): AiOutcome<AiSwapResponseDto> {
-        val userMessage = json.encodeToString(ExerciseSwapRequestPayload.serializer(), payload)
+        val userMessage = buildSwapPrompt(payload.originalExerciseName, payload.muscleGroup, payload.candidateNames)
         return callClaude(
             model = MODEL_EXERCISE_SWAP,
             systemPrompt = EXERCISE_SWAP_SYSTEM_PROMPT,
             userMessage = userMessage,
-            responseSerializer = AiSwapResponseDto.serializer()
+            parse = ::parseSwapResponse
         )
     }
 
@@ -92,7 +92,7 @@ class ClaudeAiClient(
         model: String,
         systemPrompt: String,
         userMessage: String,
-        responseSerializer: KSerializer<T>
+        parse: (String) -> AiOutcome<T>
     ): AiOutcome<T> = withContext(Dispatchers.IO) {
         try {
             val requestBodyJson = buildJsonObject {
@@ -117,14 +117,12 @@ class ClaudeAiClient(
 
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return@withContext AiOutcome.Failure(
-                        AiFailureReason.NETWORK,
-                        "Cloud AI request failed: HTTP ${response.code}"
-                    )
+                    Log.w(TAG, "HTTP ${response.code}")
+                    return@withContext AiOutcome.Failure(mapHttpStatus(response.code), "HTTP ${response.code}")
                 }
 
                 val rawBody = response.body?.string()
-                    ?: return@withContext AiOutcome.Failure(AiFailureReason.NETWORK, "Empty response body")
+                    ?: return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Empty response body")
 
                 val stopReason = json.parseToJsonElement(rawBody).jsonObject["stop_reason"]?.jsonPrimitive?.content
                 if (stopReason == "max_tokens") {
@@ -141,11 +139,12 @@ class ClaudeAiClient(
                     )
 
                 val cleaned = stripMarkdownFences(textBlock)
-                val parsed = json.decodeFromString(responseSerializer, cleaned)
-                AiOutcome.Success(parsed)
+                parse(cleaned)
             }
         } catch (e: IOException) {
-            AiOutcome.Failure(AiFailureReason.NETWORK, e.message ?: "Network error contacting Cloud AI")
+            // Raw text is for the log only (no headers, no key); the UI shows a friendly message per reason.
+            Log.w(TAG, "AI request failed: ${e.javaClass.simpleName}: ${e.message}")
+            AiOutcome.Failure(mapAiException(e), e.javaClass.simpleName)
         } catch (e: SerializationException) {
             // Response came back but didn't match the schema — treat as
             // INVALID_RESPONSE distinct from HALLUCINATED_EXERCISE, which is
@@ -153,7 +152,8 @@ class ClaudeAiClient(
             // check happens one layer up, after this returns Success).
             AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}")
         } catch (e: Exception) {
-            AiOutcome.Failure(AiFailureReason.UNKNOWN, e.message ?: "Unknown Cloud AI error")
+            Log.w(TAG, "AI request failed: ${e.javaClass.simpleName}: ${e.message}")
+            AiOutcome.Failure(AiFailureReason.UNKNOWN, e.javaClass.simpleName)
         }
     }
 
@@ -178,6 +178,7 @@ class ClaudeAiClient(
     }
 
     companion object {
+        private const val TAG = "ClaudeAiClient"
         private const val ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 
         // Verify against current Anthropic API docs before shipping — this
@@ -206,14 +207,7 @@ class ClaudeAiClient(
         """.trimIndent()
 
         private val EXERCISE_SWAP_SYSTEM_PROMPT = """
-            You are AutoFit's exercise substitution engine. Given an exercise name and its primary muscle group, respond with ONLY valid JSON matching this exact schema — no markdown code fences, no prose, no explanation:
-
-            {"substituteExerciseName": string, "rationale": string}
-
-            Rules:
-            - The substitute must be a well-known, standard gym exercise name that targets the same primary muscle group and is biomechanically equivalent to the original.
-            - Do not invent or rename exercises.
-            - Output raw JSON only. Any text outside the JSON object will cause a parsing failure.
+            You are AutoFit's exercise substitution engine. You only CHOOSE one exercise from a list the user message gives you. Respond with ONLY valid JSON, no markdown code fences, no prose.
         """.trimIndent()
     }
 }

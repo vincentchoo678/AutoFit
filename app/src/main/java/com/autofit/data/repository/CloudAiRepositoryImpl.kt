@@ -1,13 +1,11 @@
 package com.autofit.data.repository
 
 import com.autofit.data.ai.AiClient
-import com.autofit.data.ai.ExerciseSwapEngine
 import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.mapper.toDomain
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.GeneratedRoutine
-import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.validation.ValidateGeneratedRoutineUseCase
@@ -15,8 +13,7 @@ import com.autofit.domain.validation.ValidateGeneratedRoutineUseCase
 class CloudAiRepositoryImpl(
     private val aiClient: AiClient,
     private val payloadBuilder: RoutinePayloadBuilder,
-    private val validateGeneratedRoutine: ValidateGeneratedRoutineUseCase,
-    private val exerciseSwapEngine: ExerciseSwapEngine
+    private val validateGeneratedRoutine: ValidateGeneratedRoutineUseCase
 ) : CloudAiRepository {
 
     override suspend fun generateRoutine(profile: UserProfile): AiOutcome<GeneratedRoutine> {
@@ -55,10 +52,5 @@ class CloudAiRepositoryImpl(
         }
 
         return AiOutcome.Success(routine)
-    }
-
-    override suspend fun getExerciseSwap(originalExercise: MasterExercise): AiOutcome<MasterExercise> {
-        // Cache-first + guardrail + persistence all live in the swap engine.
-        return exerciseSwapEngine.getSwap(originalExercise)
     }
 }
