@@ -121,6 +121,8 @@ private data class Prescription(
 
 class WorkoutViewModel(
     private val routineDayName: String,
+    /** The routine this workout belongs to; null for a quick (empty) workout. */
+    private val routineId: Long?,
     private val plannedExercises: List<PlannedExercise>,
     private val experienceLevel: ExperienceLevel,
     private val workoutRepository: WorkoutRepository,
@@ -178,7 +180,7 @@ class WorkoutViewModel(
             val equipment = profileRepository.observeProfile().first()?.availableEquipment ?: Equipment.entries.toSet()
 
             val startedAt = System.currentTimeMillis()
-            val workoutId = workoutRepository.startWorkout(routineDayName)
+            val workoutId = workoutRepository.startWorkout(routineDayName, routineId)
             val exerciseStates = plannedExercises.map { planned -> buildExerciseState(planned, workoutId) }
 
             _uiState.update {
@@ -690,6 +692,7 @@ class WorkoutViewModel(
 
     class Factory(
         private val routineDayName: String,
+        private val routineId: Long?,
         private val plannedExercises: List<PlannedExercise>,
         private val experienceLevel: ExperienceLevel,
         private val workoutRepository: WorkoutRepository,
@@ -704,6 +707,7 @@ class WorkoutViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return WorkoutViewModel(
                 routineDayName = routineDayName,
+                routineId = routineId,
                 plannedExercises = plannedExercises,
                 experienceLevel = experienceLevel,
                 workoutRepository = workoutRepository,

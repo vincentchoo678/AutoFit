@@ -18,7 +18,9 @@ data class WorkoutLogEntity(
     val routineDayName: String,
     val startedAtMillis: Long,
     val completedAtMillis: Long? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    /** The routine this workout came from. Null for quick workouts. Deliberately NO foreign key: deleting a routine never touches history. */
+    val routineId: Long? = null
 ) {
     val isCompleted: Boolean get() = completedAtMillis != null
 }

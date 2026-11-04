@@ -13,7 +13,11 @@ import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.routine.RoutineIssue
+import com.autofit.domain.routine.RoutineLibrary
+import com.autofit.domain.routine.RoutineSource
+import com.autofit.domain.routine.SaveResult
 import com.autofit.domain.routine.addDay
+import com.autofit.domain.routine.moveDay
 import com.autofit.domain.routine.addExercises
 import com.autofit.domain.routine.defaultRoutineExercise
 import com.autofit.domain.routine.insertExerciseAt
@@ -46,11 +50,14 @@ data class RoutineEditorUiState(
     val allExercises: List<MasterExercise> = emptyList(),
     val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
     val errorMessage: String? = null,
-    val lastRemoved: RemovedExercise? = null
+    val lastRemoved: RemovedExercise? = null,
+    /** Set after saving a NEW routine, so the Routine tab can ask "Make it active?". */
+    val created: SaveResult? = null,
+    val createdName: String = ""
 )
 
 private fun blankRoutine() = GeneratedRoutine(
-    routineName = "My Routine",
+    routineName = "My routine",
     days = listOf(RoutineDay(dayName = "Day 1", exercises = emptyList()))
 )
 
@@ -59,12 +66,14 @@ private fun blankRoutine() = GeneratedRoutine(
  * picked from the master library, so every name is valid by construction.
  */
 class RoutineEditorViewModel(
-    private val editExisting: Boolean,
+    /** The routine being edited, or null to build a new one. */
+    private val routineId: Long?,
     private val routineRepository: RoutineRepository,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val profileRepository: ProfileRepository
 ) : ViewModel() {
 
+    private val library = RoutineLibrary(routineRepository)
     private val _uiState = MutableStateFlow(RoutineEditorUiState())
     val uiState: StateFlow<RoutineEditorUiState> = _uiState.asStateFlow()
 
@@ -72,8 +81,8 @@ class RoutineEditorViewModel(
 
     init {
         viewModelScope.launch {
-            // Edit mode: read the active routine ONCE; a blank draft if there is none.
-            val loaded = if (editExisting) routineRepository.observeActiveRoutine().first() else null
+            // Edit mode: read that routine ONCE; a blank draft for a new one.
+            val loaded = routineId?.let { routineRepository.getRoutine(it) }?.routine
             original = loaded ?: blankRoutine()
 
             val profile = profileRepository.observeProfile().first()
@@ -104,6 +113,15 @@ class RoutineEditorViewModel(
     }
 
     fun renameSelectedDay(name: String) = edit { it.renameDay(_uiState.value.selectedDayIndex, name) }
+
+    /** Moves the selected day one place earlier (-1) or later (+1); the selection follows it. */
+    fun moveSelectedDay(delta: Int) {
+        val from = _uiState.value.selectedDayIndex
+        val to = from + delta
+        editSelecting({ it.moveDay(from, to) }) { updated, current ->
+            if (to in updated.days.indices && from in updated.days.indices) to else current
+        }
+    }
 
     fun deleteSelectedDay() {
         editSelecting({ it.removeDay(_uiState.value.selectedDayIndex) }) { updated, current ->
@@ -187,9 +205,14 @@ class RoutineEditorViewModel(
         _uiState.update { it.copy(isSaving = true, issues = emptyList(), errorMessage = null) }
         viewModelScope.launch {
             try {
-                // Same call AI generation uses: replaces the active routine.
-                routineRepository.saveAsActive(candidate)
-                _uiState.update { it.copy(isSaving = false, saved = true) }
+                if (routineId != null) {
+                    routineRepository.update(routineId, candidate)
+                    _uiState.update { it.copy(isSaving = false, saved = true) }
+                } else {
+                    // A NEW routine: nothing is overwritten. It becomes active only if none is (else the Routine tab asks).
+                    val result = library.saveNew(candidate, RoutineSource.CUSTOM, activate = false)
+                    _uiState.update { it.copy(isSaving = false, saved = true, created = result, createdName = candidate.routineName) }
+                }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = e.message ?: "Could not save the routine") }
             }
@@ -217,13 +240,13 @@ class RoutineEditorViewModel(
     }
 
     class Factory(
-        private val editExisting: Boolean,
+        private val routineId: Long?,
         private val routineRepository: RoutineRepository,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val profileRepository: ProfileRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            RoutineEditorViewModel(editExisting, routineRepository, masterExerciseRepository, profileRepository) as T
+            RoutineEditorViewModel(routineId, routineRepository, masterExerciseRepository, profileRepository) as T
     }
 }

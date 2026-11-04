@@ -64,6 +64,8 @@ internal fun generateStateOf(isLoading: Boolean, failure: GenerationFailure?): G
 fun GenerateScreen(
     viewModel: RoutineViewModel,
     profile: UserProfile,
+    /** true = the new routine becomes active at once (Regenerate); false = kept, and the user is asked. */
+    activate: Boolean,
     onGenerated: () -> Unit,
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
@@ -93,7 +95,7 @@ fun GenerateScreen(
             state = generateStateOf(uiState.isLoading, uiState.generationFailure),
             profile = profile,
             lastGeneratedName = uiState.routine?.routineName,
-            onGenerate = { viewModel.generateRoutine(profile) },
+            onGenerate = { viewModel.generateRoutine(profile, activate) },
             onEditProfile = onEditProfile,
             onOpenRoutine = onOpenRoutine,
             modifier = Modifier.weight(1f)

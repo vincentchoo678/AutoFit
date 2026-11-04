@@ -38,6 +38,7 @@ fun WorkoutWithPerformances.toCompletedWorkout(exercisesById: Map<Long, MasterEx
         finishedAt = Instant.ofEpochMilli(finishedMillis),
         durationMinutes = minutes,
         exercises = exercises,
-        readiness = null // workout_logs stores no readiness
+        readiness = null, // workout_logs stores no readiness
+        routineId = workoutLog.routineId
     )
 }

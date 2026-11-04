@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface WorkoutRepository {
 
     /** Creates a new in-progress workout log and returns its id. */
-    suspend fun startWorkout(routineDayName: String): Long
+    suspend fun startWorkout(routineDayName: String, routineId: Long?): Long
 
     /** Marks a workout as completed (sets completedAtMillis to now). No-op if the id doesn't exist. */
     suspend fun completeWorkout(workoutId: Long)

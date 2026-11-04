@@ -38,11 +38,12 @@ class WorkoutRepositoryImpl(
     private val readinessRepository: ReadinessRepository
 ) : WorkoutRepository {
 
-    override suspend fun startWorkout(routineDayName: String): Long {
+    override suspend fun startWorkout(routineDayName: String, routineId: Long?): Long {
         return workoutLogDao.insert(
             WorkoutLogEntity(
                 routineDayName = routineDayName,
-                startedAtMillis = System.currentTimeMillis()
+                startedAtMillis = System.currentTimeMillis(),
+                routineId = routineId
             )
         )
     }

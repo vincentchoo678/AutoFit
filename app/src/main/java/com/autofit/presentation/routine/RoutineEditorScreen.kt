@@ -75,6 +75,8 @@ private val ValidationStyle = TextStyle(fontSize = 13.sp)
 fun RoutineEditorScreen(
     viewModel: RoutineEditorViewModel,
     onClose: () -> Unit,
+    /** A NEW routine was saved: (id, name, becameActive). */
+    onCreated: (id: Long, name: String, madeActive: Boolean) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,7 +86,12 @@ fun RoutineEditorScreen(
     var showPicker by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(state.saved) { if (state.saved) onClose() }
+    LaunchedEffect(state.saved) {
+        if (state.saved) {
+            state.created?.let { onCreated(it.id, state.createdName, it.madeActive) }
+            onClose()
+        }
+    }
 
     // Back (arrow and system gesture) confirms only when there is something to lose.
     val requestClose = { if (state.isDirty) showDiscardDialog = true else onClose() }
@@ -253,6 +260,19 @@ fun RoutineEditorScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextAction("Rename day", onClick = { showRenameDialog = true })
                             TextAction("Delete day", color = AutoFitColors.Fatigued, onClick = { showDeleteDayDialog = true })
+                        }
+                    }
+
+                    if (state.draft.days.size > 1) {
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextAction("Move day left", enabled = state.selectedDayIndex > 0, onClick = { viewModel.moveSelectedDay(-1) })
+                                TextAction(
+                                    "Move day right",
+                                    enabled = state.selectedDayIndex < state.draft.days.lastIndex,
+                                    onClick = { viewModel.moveSelectedDay(1) }
+                                )
+                            }
                         }
                     }
 

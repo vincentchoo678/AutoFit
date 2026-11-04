@@ -89,7 +89,8 @@ private val InkSecondaryText = Color(0xFFC4C4C4)
 fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenReadiness: () -> Unit,
-    onStartWorkout: (dayName: String, exercises: List<PlannedExercise>) -> Unit,
+    onStartWorkout: (routineId: Long?, dayName: String, exercises: List<PlannedExercise>) -> Unit,
+    onStartEmptyWorkout: () -> Unit,
     onChooseAnotherDay: () -> Unit,
     onOpenMeasurements: () -> Unit,
     onOpenExercise: (Long) -> Unit,
@@ -107,7 +108,7 @@ fun TodayScreen(
     LaunchedEffect(state.startPayload) {
         val payload = state.startPayload
         if (payload != null) {
-            onStartWorkout(payload.dayName, payload.exercises)
+            onStartWorkout(payload.routineId, payload.dayName, payload.exercises)
             viewModel.onStartHandled()
         }
     }
@@ -139,6 +140,7 @@ fun TodayScreen(
         onConnectHeartRate = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
         onStartWorkout = viewModel::startWorkout,
         onChooseAnotherDay = onChooseAnotherDay,
+        onStartEmptyWorkout = onStartEmptyWorkout,
         onOpenMeasurements = onOpenMeasurements,
         onLogWeight = { logType = MeasurementType.WEIGHT.name },
         onOpenExercise = onOpenExercise,
@@ -155,6 +157,7 @@ fun TodayContent(
     onConnectHeartRate: () -> Unit,
     onStartWorkout: () -> Unit,
     onChooseAnotherDay: () -> Unit,
+    onStartEmptyWorkout: () -> Unit,
     onOpenMeasurements: () -> Unit,
     onLogWeight: () -> Unit,
     onOpenExercise: (Long) -> Unit,
@@ -175,6 +178,7 @@ fun TodayContent(
 
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
+        TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
         state.errorMessage?.let { Text(it, color = AutoFitColors.Fatigued, style = MaterialTheme.typography.bodySmall) }
         state.week?.let { WeekSection(it, state.streakWeeks) }
         InsightsSection(state.insights)
@@ -401,7 +405,7 @@ private fun fullState() = TodayUiState(
 @Preview(showBackground = true, heightDp = 2000)
 @Composable
 private fun TodayFullPreview() {
-    AutoFitTheme { TodayContent(fullState(), ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}) }
+    AutoFitTheme { TodayContent(fullState(), ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(showBackground = true, heightDp = 1100)
@@ -415,7 +419,7 @@ private fun TodayFreshInstallPreview() {
                 week = WeekProgress((0L..6L).map { DayFlag(PreviewToday.minusDays(2).plusDays(it), false, it == 2L) }, 0, 3),
                 weeklyBars = (0..7).map { WeekCount(PreviewToday.minusWeeks((7 - it).toLong()), 0) }
             ),
-            ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}
+            ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}, {}
         )
     }
 }

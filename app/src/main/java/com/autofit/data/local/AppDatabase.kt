@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
         UserProfileEntity::class,
         BodyMeasurementEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -126,6 +126,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Origin of existing routines is unknowable (the old code saved generated and hand-built ones the same way).
+                db.execSQL("ALTER TABLE `saved_routines` ADD COLUMN `source` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                // Nullable, no foreign key: deleting a routine never touches history.
+                db.execSQL("ALTER TABLE `workout_logs` ADD COLUMN `routineId` INTEGER")
+                // Legacy workouts belong to the routine that is active right now, so "Last done" stays correct
+                // after the upgrade. (No active routine -> the subquery is NULL and they stay unassigned.)
+                db.execSQL(
+                    "UPDATE `workout_logs` SET `routineId` = " +
+                        "(SELECT `id` FROM `saved_routines` WHERE `isActive` = 1 ORDER BY `createdAtMillis` DESC LIMIT 1) " +
+                        "WHERE `routineId` IS NULL"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -147,7 +163,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }

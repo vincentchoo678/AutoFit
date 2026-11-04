@@ -29,7 +29,9 @@ data class CompletedWorkout(
     /** In the order first logged. */
     val exercises: List<CompletedExercise>,
     /** workout_logs stores no readiness, so this is null until a column exists. */
-    val readiness: ReadinessLevel? = null
+    val readiness: ReadinessLevel? = null,
+    /** The routine it came from; null for quick workouts. */
+    val routineId: Long? = null
 ) {
     val totalSets: Int get() = exercises.sumOf { it.sets.size }
     val volumeKg: Double get() = exercises.sumOf { ex -> ex.sets.sumOf { it.weightKg.toDouble() * it.reps } }

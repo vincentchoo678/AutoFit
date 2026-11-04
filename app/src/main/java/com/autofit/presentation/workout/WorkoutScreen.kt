@@ -55,6 +55,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -133,11 +134,13 @@ fun WorkoutScreen(
     viewModel: WorkoutViewModel,
     onWorkoutComplete: (workoutId: Long) -> Unit,
     onLeave: () -> Unit,
+    /** Quick workout: open the Add exercises picker as soon as the session is ready. */
+    openPickerOnStart: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var discardKind by remember { mutableStateOf<DiscardKind?>(null) }
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(openPickerOnStart) }
 
     // Ticks once a second; collectAsStateWithLifecycle stops it while the screen is not visible.
     // Everything shown is derived from timestamps, so it is correct again on return.
@@ -222,7 +225,8 @@ fun WorkoutScreen(
         onConfirm = viewModel::onSwapConfirm
     )
 
-    if (showPicker) {
+    // The picker needs the exercise library, which loads with the session, so it waits for that.
+    if (showPicker && !uiState.isLoading) {
         ExercisePicker(
             allExercises = uiState.allExercises,
             availableEquipment = uiState.availableEquipment,

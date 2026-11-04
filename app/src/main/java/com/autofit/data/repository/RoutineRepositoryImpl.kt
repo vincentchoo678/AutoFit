@@ -3,10 +3,14 @@ package com.autofit.data.repository
 import com.autofit.data.ai.dto.AiRoutineResponseDto
 import com.autofit.data.local.dao.SavedRoutineDao
 import com.autofit.data.local.entity.SavedRoutineEntity
+import com.autofit.data.mapper.toDb
 import com.autofit.data.mapper.toDomain
 import com.autofit.data.mapper.toDto
+import com.autofit.data.mapper.toSavedRoutine
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.routine.RoutineSource
+import com.autofit.domain.routine.SavedRoutine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -16,26 +20,40 @@ class RoutineRepositoryImpl(
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : RoutineRepository {
 
-    override fun observeActiveRoutine(): Flow<GeneratedRoutine?> =
-        savedRoutineDao.observeActive().map { entity -> entity?.let { decode(it.routineJson) } }
+    // A row that no longer decodes (e.g. the DTO changed in a later version) is skipped, so the user can simply
+    // regenerate instead of crashing on launch.
+    override fun observeRoutines(): Flow<List<SavedRoutine>> =
+        savedRoutineDao.observeAll().map { rows -> rows.mapNotNull { it.toSavedRoutine(json) } }
 
-    override suspend fun saveAsActive(routine: GeneratedRoutine) {
-        val raw = json.encodeToString(AiRoutineResponseDto.serializer(), routine.toDto())
-        savedRoutineDao.replaceActive(
+    override fun observeActiveRoutine(): Flow<SavedRoutine?> =
+        savedRoutineDao.observeActive().map { it?.toSavedRoutine(json) }
+
+    override suspend fun getRoutine(id: Long): SavedRoutine? = savedRoutineDao.getById(id)?.toSavedRoutine(json)
+
+    override suspend fun saveNew(routine: GeneratedRoutine, source: RoutineSource): Long =
+        savedRoutineDao.insert(
             SavedRoutineEntity(
                 routineName = routine.routineName,
-                routineJson = raw,
-                isActive = true,
-                createdAtMillis = System.currentTimeMillis()
+                routineJson = encode(routine),
+                isActive = false,
+                createdAtMillis = System.currentTimeMillis(),
+                source = source.toDb()
             )
         )
+
+    override suspend fun update(id: Long, routine: GeneratedRoutine) =
+        savedRoutineDao.updateContent(id, routine.routineName, encode(routine))
+
+    override suspend fun setActive(id: Long) = savedRoutineDao.setActive(id)
+
+    override suspend fun rename(id: Long, name: String) {
+        // The name lives in the column AND inside the JSON, so both are updated together.
+        val current = savedRoutineDao.getById(id)?.toSavedRoutine(json) ?: return
+        update(id, current.routine.copy(routineName = name))
     }
 
-    // A row that no longer decodes (e.g. the DTO changed in a later version) is treated as
-    // "no routine" so the user can simply regenerate, instead of crashing on launch.
-    private fun decode(raw: String): GeneratedRoutine? = try {
-        json.decodeFromString(AiRoutineResponseDto.serializer(), raw).toDomain()
-    } catch (e: IllegalArgumentException) { // SerializationException extends this
-        null
-    }
+    override suspend fun delete(id: Long) = savedRoutineDao.deleteById(id)
+
+    private fun encode(routine: GeneratedRoutine): String =
+        json.encodeToString(AiRoutineResponseDto.serializer(), routine.toDto())
 }

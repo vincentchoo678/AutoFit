@@ -89,8 +89,10 @@ private object AutoFitRoutes {
     const val ARG_EDITOR_MODE = "mode"
     const val EDITOR_MODE_NEW = "new"
     const val EDITOR_MODE_EDIT = "edit"
-    const val ROUTINE_EDITOR_PATTERN = "routine_editor/{$ARG_EDITOR_MODE}"
-    fun routineEditor(mode: String) = "routine_editor/$mode"
+    const val ARG_EDITOR_ROUTINE_ID = "editorRoutineId"
+    const val ROUTINE_EDITOR_PATTERN = "routine_editor/{$ARG_EDITOR_MODE}/{$ARG_EDITOR_ROUTINE_ID}"
+    /** [routineId] is -1 for a new routine. */
+    fun routineEditor(mode: String, routineId: Long = -1L) = "routine_editor/$mode/$routineId"
 
     const val ARG_WORKOUT_ID = "workoutId"
     const val WORKOUT_SUMMARY_PATTERN = "workout_summary/{$ARG_WORKOUT_ID}"
@@ -102,8 +104,9 @@ private object AutoFitRoutes {
     fun routineSelection(autoRegenerate: Boolean) = "$ROUTINE_SELECTION?$ARG_AUTO_REGENERATE=$autoRegenerate"
 
     const val ARG_AUTO_START = "autoStart"
-    const val GENERATE_PATTERN = "$GENERATE?$ARG_AUTO_START={$ARG_AUTO_START}"
-    fun generate(autoStart: Boolean) = "$GENERATE?$ARG_AUTO_START=$autoStart"
+    const val ARG_ACTIVATE = "activate"
+    const val GENERATE_PATTERN = "$GENERATE?$ARG_AUTO_START={$ARG_AUTO_START}&$ARG_ACTIVATE={$ARG_ACTIVATE}"
+    fun generate(autoStart: Boolean, activate: Boolean) = "$GENERATE?$ARG_AUTO_START=$autoStart&$ARG_ACTIVATE=$activate"
     const val KEY_AUTO_START_CONSUMED = "autoStartConsumed"
 
     /** savedStateHandle key marking autoRegenerate as consumed (survives recomposition and process death). */
@@ -119,9 +122,12 @@ private sealed interface ProfileLoadState {
 
 /** Carries the resolved workout payload from Routine Selection to Workout Execution — see the class doc comment below for why this isn't passed as a nav argument. */
 private data class PendingWorkout(
+    val routineId: Long?,
     val routineDayName: String,
     val plannedExercises: List<PlannedExercise>,
-    val experienceLevel: ExperienceLevel
+    val experienceLevel: ExperienceLevel,
+    /** Quick workout: open the Add exercises picker straight away. */
+    val openPickerOnStart: Boolean = false
 )
 
 /**
@@ -190,9 +196,13 @@ fun AutoFitNavHost(
             TodayScreen(
                 viewModel = viewModel,
                 onOpenReadiness = { navController.navigate(AutoFitRoutes.READINESS) },
-                onStartWorkout = { dayName, exercises ->
+                onStartWorkout = { routineId, dayName, exercises ->
                     // Same hand-over as the Routine screen: stage the payload, then open the workout.
-                    pendingWorkout = PendingWorkout(dayName, exercises, experience ?: ExperienceLevel.BEGINNER)
+                    pendingWorkout = PendingWorkout(routineId, dayName, exercises, experience ?: ExperienceLevel.BEGINNER)
+                    navController.navigate(AutoFitRoutes.WORKOUT)
+                },
+                onStartEmptyWorkout = {
+                    pendingWorkout = PendingWorkout(null, "Quick workout", emptyList(), experience ?: ExperienceLevel.BEGINNER, openPickerOnStart = true)
                     navController.navigate(AutoFitRoutes.WORKOUT)
                 },
                 onChooseAnotherDay = { navigateToTab(MainTab.ROUTINE) },
@@ -359,7 +369,7 @@ fun AutoFitNavHost(
                     cloudAiRepository = application.cloudAiRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     routineRepository = application.routineRepository,
-                    workoutRepository = application.workoutRepository
+                    historyRepository = application.historyRepository
                 )
             )
 
@@ -373,7 +383,7 @@ fun AutoFitNavHost(
                     // Read straight from Room: the observed profileState may not have re-emitted the
                     // just-saved profile yet, and generating for the old one would defeat the prompt.
                     // The Generate screen starts it (fresh profile read happens there), so the user sees progress.
-                    navController.navigate(AutoFitRoutes.generate(autoStart = true))
+                    navController.navigate(AutoFitRoutes.generate(autoStart = true, activate = true))
                 }
             }
 
@@ -382,10 +392,15 @@ fun AutoFitNavHost(
                 userProfile = profile,
                 onBack = { navController.popBackStack() },
                 onBuildOwn = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_NEW)) },
-                onEditRoutine = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT)) },
-                onGenerate = { navController.navigate(AutoFitRoutes.generate(autoStart = false)) },
-                onStartWorkout = { dayName, plannedExercises ->
+                onEditRoutine = { id -> navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT, id)) },
+                onGenerate = { activate -> navController.navigate(AutoFitRoutes.generate(autoStart = false, activate = activate)) },
+                onStartEmptyWorkout = {
+                    pendingWorkout = PendingWorkout(null, "Quick workout", emptyList(), profile.experienceLevel, openPickerOnStart = true)
+                    navController.navigate(AutoFitRoutes.WORKOUT)
+                },
+                onStartWorkout = { routineId, dayName, plannedExercises ->
                     pendingWorkout = PendingWorkout(
+                        routineId = routineId,
                         routineDayName = dayName,
                         plannedExercises = plannedExercises,
                         experienceLevel = profile.experienceLevel
@@ -399,6 +414,10 @@ fun AutoFitNavHost(
             route = AutoFitRoutes.GENERATE_PATTERN,
             arguments = listOf(
                 navArgument(AutoFitRoutes.ARG_AUTO_START) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+                navArgument(AutoFitRoutes.ARG_ACTIVATE) {
                     type = NavType.BoolType
                     defaultValue = false
                 }
@@ -420,9 +439,10 @@ fun AutoFitNavHost(
                     cloudAiRepository = application.cloudAiRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     routineRepository = application.routineRepository,
-                    workoutRepository = application.workoutRepository
+                    historyRepository = application.historyRepository
                 )
             )
+            val activate = backStackEntry.arguments?.getBoolean(AutoFitRoutes.ARG_ACTIVATE) == true
 
             // Consumed once (survives rotation and process death), so a rotation never fires a second billed request.
             val autoStart = backStackEntry.arguments?.getBoolean(AutoFitRoutes.ARG_AUTO_START) == true
@@ -432,13 +452,14 @@ fun AutoFitNavHost(
                     handle[AutoFitRoutes.KEY_AUTO_START_CONSUMED] = true
                     // Read straight from Room: a just-saved profile may not have re-emitted yet.
                     val freshProfile = application.profileRepository.observeProfile().first() ?: profile
-                    viewModel.generateRoutine(freshProfile)
+                    viewModel.generateRoutine(freshProfile, activate)
                 }
             }
 
             GenerateScreen(
                 viewModel = viewModel,
                 profile = profile,
+                activate = activate,
                 onGenerated = { navController.popBackStack() },
                 onBack = { navController.popBackStack() },
                 onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
@@ -448,19 +469,40 @@ fun AutoFitNavHost(
 
         composable(
             route = AutoFitRoutes.ROUTINE_EDITOR_PATTERN,
-            arguments = listOf(navArgument(AutoFitRoutes.ARG_EDITOR_MODE) { type = NavType.StringType })
+            arguments = listOf(
+                navArgument(AutoFitRoutes.ARG_EDITOR_MODE) { type = NavType.StringType },
+                navArgument(AutoFitRoutes.ARG_EDITOR_ROUTINE_ID) { type = NavType.LongType }
+            )
         ) { backStackEntry ->
             val editExisting = backStackEntry.arguments?.getString(AutoFitRoutes.ARG_EDITOR_MODE) == AutoFitRoutes.EDITOR_MODE_EDIT
+            val editorRoutineId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_EDITOR_ROUTINE_ID)?.takeIf { editExisting && it >= 0 }
             val viewModel: RoutineEditorViewModel = viewModel(
                 factory = RoutineEditorViewModel.Factory(
-                    editExisting = editExisting,
+                    routineId = editorRoutineId,
                     routineRepository = application.routineRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     profileRepository = application.profileRepository
                 )
             )
             // Back to Routine selection, which observes the saved routine and updates by itself.
-            RoutineEditorScreen(viewModel = viewModel, onClose = { navController.popBackStack() })
+            RoutineEditorScreen(
+                viewModel = viewModel,
+                onClose = { navController.popBackStack() },
+                onCreated = { id, name, madeActive ->
+                    // Tell the Routine tab (previous entry's ViewModel) to ask "Make <name> your active routine?".
+                    val selection = runCatching { navController.getBackStackEntry(AutoFitRoutes.ROUTINE_SELECTION_PATTERN) }.getOrNull()
+                    if (selection != null) {
+                        val vm: RoutineViewModel = androidx.lifecycle.ViewModelProvider(
+                            selection,
+                            RoutineViewModel.Factory(
+                                application.cloudAiRepository, application.masterExerciseRepository,
+                                application.routineRepository, application.historyRepository
+                            )
+                        )[RoutineViewModel::class.java]
+                        vm.onRoutineCreated(id, name, madeActive)
+                    }
+                }
+            )
         }
 
         composable(AutoFitRoutes.WORKOUT) {
@@ -478,6 +520,7 @@ fun AutoFitNavHost(
                 val viewModel: WorkoutViewModel = viewModel(
                     factory = WorkoutViewModel.Factory(
                         routineDayName = workout.routineDayName,
+                        routineId = workout.routineId,
                         plannedExercises = workout.plannedExercises,
                         experienceLevel = workout.experienceLevel,
                         workoutRepository = application.workoutRepository,
@@ -492,6 +535,7 @@ fun AutoFitNavHost(
 
                 WorkoutScreen(
                     viewModel = viewModel,
+                    openPickerOnStart = workout.openPickerOnStart,
                     onWorkoutComplete = { workoutId ->
                         // pendingWorkout is NOT cleared here (or on summary entry): this route would hit
                         // its null branch and bounce to Readiness mid-transition. Done clears it.

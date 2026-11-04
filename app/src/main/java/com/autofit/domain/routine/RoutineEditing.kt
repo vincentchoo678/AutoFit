@@ -41,6 +41,14 @@ fun GeneratedRoutine.addDay(dayName: String): GeneratedRoutine =
 fun GeneratedRoutine.renameDay(dayIndex: Int, newName: String): GeneratedRoutine =
     updateDay(dayIndex) { it.copy(dayName = newName) }
 
+/** Moves a day to a new position (days are ordered; "Up next" follows this order). Out-of-range = unchanged. */
+fun GeneratedRoutine.moveDay(fromIndex: Int, toIndex: Int): GeneratedRoutine {
+    if (fromIndex !in days.indices || toIndex !in days.indices || fromIndex == toIndex) return this
+    val list = days.toMutableList()
+    list.add(toIndex, list.removeAt(fromIndex))
+    return copy(days = list)
+}
+
 fun GeneratedRoutine.removeDay(dayIndex: Int): GeneratedRoutine =
     if (dayIndex !in days.indices) this else copy(days = days.filterIndexed { i, _ -> i != dayIndex })
 

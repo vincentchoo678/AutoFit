@@ -22,7 +22,6 @@ import com.autofit.domain.measurements.MeasurementRepository
 import com.autofit.domain.measurements.MeasurementTrend
 import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.measurements.measurementTrend
-import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.UserProfile
@@ -32,6 +31,8 @@ import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RhrDataSource
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.routine.SavedRoutine
+import com.autofit.domain.routine.lastCompletedDayName
 import com.autofit.domain.routine.summarizeExercises
 import com.autofit.presentation.routine.resolvePlannedExercises
 import com.autofit.presentation.workout.PlannedExercise
@@ -54,7 +55,7 @@ data class UpNext(
     val setCount: Int
 )
 
-data class StartPayload(val dayName: String, val exercises: List<PlannedExercise>)
+data class StartPayload(val routineId: Long?, val dayName: String, val exercises: List<PlannedExercise>)
 
 data class TodayUiState(
     val isLoading: Boolean = true,
@@ -96,8 +97,8 @@ class TodayViewModel(
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
-    private var routine: GeneratedRoutine? = null
     private var upNextDay: RoutineDay? = null
+    private var upNextRoutineId: Long? = null
 
     init {
         viewModelScope.launch {
@@ -108,7 +109,6 @@ class TodayViewModel(
                 measurementRepository.observe(MeasurementType.WEIGHT),
                 measurementRepository.observeLatestAll()
             ) { workouts, savedRoutine, profile, weights, latest ->
-                routine = savedRoutine
                 build(workouts, savedRoutine, profile, weights, latest)
             }.collect { computed ->
                 // Keep the async parts (assessment, HC status, one-shots) that the flows do not own.
@@ -167,7 +167,7 @@ class TodayViewModel(
 
     private fun build(
         workouts: List<com.autofit.domain.history.CompletedWorkout>,
-        savedRoutine: GeneratedRoutine?,
+        savedRoutine: SavedRoutine?,
         profile: UserProfile?,
         weights: List<Measurement>,
         latest: Map<MeasurementType, Measurement>
@@ -178,8 +178,14 @@ class TodayViewModel(
         // Same date source as the History calendar (start of the workout), so circles and calendar agree.
         val dates = workouts.map { it.startedAt.atZone(zone).toLocalDate() }
 
-        val next = nextRoutineDay(savedRoutine?.days.orEmpty(), workouts.firstOrNull()?.dayName)
+        // "Up next" follows the ACTIVE routine only, and only that routine's own workouts (quick workouts and other
+        // routines with a same-named day never count).
+        val next = nextRoutineDay(
+            savedRoutine?.routine?.days.orEmpty(),
+            savedRoutine?.let { lastCompletedDayName(workouts, it.id) }
+        )
         upNextDay = next
+        upNextRoutineId = savedRoutine?.id
         val week = weekProgress(dates, today, goal)
         val streak = goalStreakWeeks(dates, today, goal)
         val prs = detectPersonalRecords(workouts.sortedBy { it.finishedAt })
@@ -189,7 +195,7 @@ class TodayViewModel(
         return TodayUiState(
             isLoading = false,
             today = today,
-            hasRoutine = savedRoutine != null && savedRoutine.days.isNotEmpty(),
+            hasRoutine = savedRoutine != null && savedRoutine.routine.days.isNotEmpty(),
             upNext = next?.let {
                 UpNext(it, summarizeExercises(it.exercises.map { e -> e.exerciseName }), it.exercises.size, it.exercises.sumOf { e -> e.sets })
             },
@@ -213,7 +219,7 @@ class TodayViewModel(
             if (planned == null) {
                 _state.update { it.copy(errorMessage = "Some exercises in this routine couldn't be resolved. Try regenerating it.") }
             } else {
-                _state.update { it.copy(startPayload = StartPayload(day.dayName, planned), errorMessage = null) }
+                _state.update { it.copy(startPayload = StartPayload(upNextRoutineId, day.dayName, planned), errorMessage = null) }
             }
         }
     }

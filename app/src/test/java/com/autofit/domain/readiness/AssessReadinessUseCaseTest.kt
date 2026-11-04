@@ -47,7 +47,7 @@ private class FakeRhr(
 private class FakeWorkouts(var last: WorkoutSessionSummary? = null) : WorkoutRepository {
     var completed = mutableListOf<Long>()
     var discarded = mutableListOf<Long>()
-    override suspend fun startWorkout(routineDayName: String) = 1L
+    override suspend fun startWorkout(routineDayName: String, routineId: Long?) = 1L
     override suspend fun completeWorkout(workoutId: Long) { completed += workoutId }
     override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float, targetRir: Float) = Unit
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) = Unit
