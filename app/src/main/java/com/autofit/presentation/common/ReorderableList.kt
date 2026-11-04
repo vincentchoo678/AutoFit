@@ -5,6 +5,13 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.tooling.preview.Preview
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -21,8 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -167,7 +172,7 @@ fun <T> HoldToReorderHost(
             } else {
                 from
             }
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            Box(Modifier.fillMaxSize().background(AutoFitColors.Surface)) {
                 items.forEachIndexed { i, item ->
                     val held = i == from
                     // Rows between the origin and the target slot slide one slot the other way.
@@ -179,12 +184,12 @@ fun <T> HoldToReorderHost(
                     }
                     val restingY by animateFloatAsState(padPx + (i + shift) * slotPx, label = "rowY")
                     val y = if (held) state.fingerY - rowPx / 2 else restingY
-                    Card(
-                        elevation = CardDefaults.cardElevation(defaultElevation = if (held) 12.dp else 1.dp),
+                    ReorderRow(
+                        title = title(item),
+                        detail = detail(item),
+                        held = held,
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
-                            .fillMaxWidth()
-                            .height(ROW_HEIGHT)
                             .offset { IntOffset(0, y.roundToInt()) }
                             .zIndex(if (held) 1f else 0f)
                             .graphicsLayer {
@@ -192,25 +197,47 @@ fun <T> HoldToReorderHost(
                                 scaleX = scale
                                 scaleY = scale
                             }
-                    ) {
-                        Row(
-                            Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start
-                        ) {
-                            Icon(Icons.Filled.DragHandle, contentDescription = null)
-                            Spacer(Modifier.size(12.dp))
-                            Text(
-                                title(item),
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                fontWeight = if (held) FontWeight.Bold else FontWeight.SemiBold
-                            )
-                            Text(detail(item), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                    )
                 }
             }
+        }
+    }
+}
+
+/** One row of the reorder list: 14 dp card; the lifted one is Fill with a 4 dp shadow, the others stay white. */
+@Composable
+internal fun ReorderRow(title: String, detail: String, held: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(ROW_HEIGHT)
+            .then(if (held) Modifier.shadow(4.dp, shape) else Modifier.border(1.dp, AutoFitColors.Divider, shape))
+            .background(if (held) AutoFitColors.Fill else AutoFitColors.Surface, shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Icon(Icons.Filled.DragHandle, contentDescription = null, tint = AutoFitColors.TextSecondary)
+        Spacer(Modifier.size(12.dp))
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(detail, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Preview(showBackground = true, heightDp = 260)
+@Composable
+private fun ReorderModePreview() {
+    AutoFitTheme {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+            ReorderRow("Barbell Bench Press", "4 sets", held = false)
+            ReorderRow("Overhead Press", "3 sets", held = true)
+            ReorderRow("Triceps Pushdown", "3 sets", held = false)
         }
     }
 }

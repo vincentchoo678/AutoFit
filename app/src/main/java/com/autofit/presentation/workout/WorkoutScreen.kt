@@ -1,59 +1,40 @@
 package com.autofit.presentation.workout
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.animateContentSize
-import androidx.compose.material3.Card
-import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.pointerInput
-import com.autofit.domain.workout.formatPrevious
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.rememberCoroutineScope
-import com.autofit.presentation.common.HoldToReorderHost
-import com.autofit.presentation.common.reorderHeader
-import kotlinx.coroutines.launch
-import com.autofit.presentation.routine.ExercisePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,37 +42,60 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.SolidColor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.OverloadActionType
+import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
-import com.autofit.presentation.common.flagColor
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.formatClock
+import com.autofit.domain.workout.formatPrevious
+import com.autofit.presentation.common.HoldToReorderHost
+import com.autofit.presentation.common.flagColor
+import com.autofit.presentation.common.flagDarkColor
+import com.autofit.presentation.common.reorderHeader
+import com.autofit.presentation.common.ui.AppCard
+import com.autofit.presentation.common.ui.FlagCard
+import com.autofit.presentation.common.ui.InfoChip
+import com.autofit.presentation.common.ui.SecondaryButton
+import com.autofit.presentation.common.ui.StatusDotLine
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.routine.ExercisePicker
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
 
 // Column weights shared by the header and every row so the table lines up.
 private const val W_SET = 0.55f
@@ -99,9 +103,30 @@ private const val W_PREV = 1.5f
 private const val W_FIELD = 1f
 private const val W_TICK = 0.8f
 
+private val LaterTickOutline = Color(0xFFE4E4E4)
+private val FieldShape = RoundedCornerShape(10.dp)
+
 private enum class DiscardKind { LEAVE, CANCEL }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Everything the stateless body can ask for; previews pass [None]. */
+class WorkoutActions(
+    val onBack: () -> Unit = {},
+    val onFinish: () -> Unit = {},
+    val onFieldChanged: (exercise: Int, set: Int, field: SetField, text: String) -> Unit = { _, _, _, _ -> },
+    val onToggle: (exercise: Int, set: Int) -> Unit = { _, _ -> },
+    val onAddSet: (exercise: Int) -> Unit = {},
+    val onDeleteSet: (exercise: Int, set: Int) -> Unit = { _, _ -> },
+    val onRemoveRest: (exercise: Int, set: Int) -> Unit = { _, _ -> },
+    val onAdjustSetRest: (exercise: Int, set: Int, delta: Int) -> Unit = { _, _, _ -> },
+    val onApplyRestToAll: (exercise: Int, set: Int) -> Unit = { _, _ -> },
+    val onSwap: (exercise: Int) -> Unit = {},
+    val onAdjustRest: (Int) -> Unit = {},
+    val onSkipRest: () -> Unit = {},
+    val onMoveExercise: (from: Int, to: Int) -> Unit = { _, _ -> },
+    val onAddExercises: () -> Unit = {},
+    val onCancelWorkout: () -> Unit = {}
+)
+
 @Composable
 fun WorkoutScreen(
     viewModel: WorkoutViewModel,
@@ -112,8 +137,6 @@ fun WorkoutScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var discardKind by remember { mutableStateOf<DiscardKind?>(null) }
     var showPicker by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
 
     // Ticks once a second; collectAsStateWithLifecycle stops it while the screen is not visible.
     // Everything shown is derived from timestamps, so it is correct again on return.
@@ -145,6 +168,7 @@ fun WorkoutScreen(
     discardKind?.let { kind ->
         AlertDialog(
             onDismissRequest = { discardKind = null },
+            containerColor = AutoFitColors.Surface,
             title = { if (kind == DiscardKind.LEAVE) Text("Discard workout?") },
             text = {
                 when {
@@ -154,31 +178,33 @@ fun WorkoutScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
                     discardKind = null
                     viewModel.discardWorkout()
-                }) { Text("Discard") }
+                })
             },
-            dismissButton = { TextButton(onClick = { discardKind = null }) { Text("Keep training") } }
+            dismissButton = { TextAction("Keep training", onClick = { discardKind = null }) }
         )
     }
 
     if (uiState.showEmptyFinishConfirm) {
         AlertDialog(
             onDismissRequest = viewModel::onDismissEmptyFinish,
+            containerColor = AutoFitColors.Surface,
             title = { Text("No sets logged") },
             text = { Text("You haven't ticked any sets, so there is nothing to save. Finishing will discard this workout.") },
-            confirmButton = { TextButton(onClick = viewModel::onConfirmDiscardEmpty) { Text("Discard workout") } },
-            dismissButton = { TextButton(onClick = viewModel::onDismissEmptyFinish) { Text("Keep training") } }
+            confirmButton = { TextAction("Discard workout", color = AutoFitColors.Fatigued, onClick = viewModel::onConfirmDiscardEmpty) },
+            dismissButton = { TextAction("Keep training", onClick = viewModel::onDismissEmptyFinish) }
         )
     }
 
     uiState.untickedConfirmCount?.let { count ->
         AlertDialog(
             onDismissRequest = viewModel::onDismissFinishConfirm,
+            containerColor = AutoFitColors.Surface,
             text = { Text("$count sets aren't ticked. Unticked sets are discarded.") },
-            confirmButton = { TextButton(onClick = viewModel::onConfirmFinish) { Text("Finish anyway") } },
-            dismissButton = { TextButton(onClick = viewModel::onDismissFinishConfirm) { Text("Keep training") } }
+            confirmButton = { TextAction("Finish anyway", onClick = viewModel::onConfirmFinish) },
+            dismissButton = { TextAction("Keep training", onClick = viewModel::onDismissFinishConfirm) }
         )
     }
 
@@ -205,119 +231,150 @@ fun WorkoutScreen(
         return
     }
 
+    WorkoutBody(
+        state = uiState,
+        nowMillis = nowMillis,
+        actions = WorkoutActions(
+            onBack = { discardKind = DiscardKind.LEAVE },
+            onFinish = viewModel::onFinishClicked,
+            onFieldChanged = viewModel::onSetFieldChanged,
+            onToggle = viewModel::onToggleSet,
+            onAddSet = viewModel::onAddSet,
+            onDeleteSet = viewModel::onDeleteSet,
+            onRemoveRest = viewModel::onRemoveRest,
+            onAdjustSetRest = viewModel::onAdjustSetRest,
+            onApplyRestToAll = viewModel::onApplyRestToAll,
+            onSwap = viewModel::onSwapRequested,
+            onAdjustRest = viewModel::onAdjustRest,
+            onSkipRest = viewModel::onSkipRest,
+            onMoveExercise = viewModel::onMoveExercise,
+            onAddExercises = { showPicker = true },
+            onCancelWorkout = { discardKind = DiscardKind.CANCEL }
+        ),
+        modifier = modifier
+    )
+}
+
+/** Stateless workout screen: progress bar, header, readiness line and the exercise list. */
+@Composable
+fun WorkoutBody(
+    state: WorkoutUiState,
+    nowMillis: Long,
+    actions: WorkoutActions,
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val ticked = state.exercises.sumOf { ex -> ex.rows.count { it.isDone } }
+    val total = state.exercises.sumOf { it.rows.size }
+
     Column(modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(uiState.routineDayName.ifBlank { "Workout" }, fontWeight = FontWeight.Bold)
-                    if (!uiState.isLoading) {
-                        if (uiState.readinessEvaluatedToday) {
-                            Text(
-                                "Today's readiness: ${readinessWord(uiState.readinessLevel)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = uiState.readinessLevel.flagColor(),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            Text(
-                                "Readiness not checked today: keeping loads steady.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Spacer(Modifier.size(12.dp))
-                            Icon(Icons.Filled.AccessTime, contentDescription = "Elapsed time", modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.size(4.dp))
-                            Text(
-                                formatClock((nowMillis - uiState.startedAtMillis) / 1000),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = { discardKind = DiscardKind.LEAVE }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            },
-            actions = {
-                Button(onClick = viewModel::onFinishClicked, enabled = !uiState.isLoading) { Text("Finish") }
-                Spacer(Modifier.size(8.dp))
-            },
-            // MainActivity's Scaffold already pads for the status bar; don't add the inset twice.
-            windowInsets = WindowInsets(0, 0, 0, 0)
+        // 4 dp progress bar at the very top: ticked sets / all sets.
+        LinearProgressIndicator(
+            progress = { workoutProgress(ticked, total) },
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = AutoFitColors.Ink,
+            trackColor = AutoFitColors.Divider,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
         )
 
-        if (uiState.isLoading) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = actions.onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text(
+                state.routineDayName.ifBlank { "Workout" },
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f)
+            )
+            if (!state.isLoading) {
+                Icon(
+                    Icons.Filled.AccessTime,
+                    contentDescription = "Elapsed time",
+                    tint = AutoFitColors.TextSecondary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    formatClock((nowMillis - state.startedAtMillis) / 1000),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 4.dp, end = 8.dp)
+                )
+            }
+            TextAction("Finish", onClick = actions.onFinish, enabled = !state.isLoading)
+        }
+
+        if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
             }
             return@Column
         }
 
+        StatusDotLine(
+            text = readinessLine(state.readinessLevel, state.readinessEvaluatedToday),
+            dotColor = state.readinessLevel.flagColor(),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        )
+
         HoldToReorderHost(
-            items = uiState.exercises,
+            items = state.exercises,
             // A swap updates by exercise index, so don't shuffle underneath one.
-            enabled = uiState.exercises.none { it.isSwapping },
+            enabled = state.exercises.none { it.isSwapping },
             title = { it.exercise.name },
             detail = { "${it.rows.size} sets" },
-            onMove = viewModel::onMoveExercise,
+            onMove = actions.onMoveExercise,
             onDropped = { to -> scope.launch { listState.animateScrollToItem(to) } },
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { reorderState ->
             LazyColumn(
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                itemsIndexed(uiState.exercises) { index, exerciseState ->
-                    val timer = uiState.restTimer?.takeIf { it.exerciseIndex == index }
-                    ExerciseCard(
+                itemsIndexed(state.exercises) { index, exerciseState ->
+                    val timer = state.restTimer?.takeIf { it.exerciseIndex == index }
+                    ExerciseBlock(
                         state = exerciseState,
+                        position = index + 1,
+                        count = state.exercises.size,
+                        readiness = state.readinessLevel,
                         restTimer = timer,
                         nowMillis = nowMillis,
                         headerModifier = Modifier.reorderHeader(reorderState, index),
-                        onFieldChanged = { set, field, text -> viewModel.onSetFieldChanged(index, set, field, text) },
-                        onToggle = { set -> viewModel.onToggleSet(index, set) },
-                        onAddSet = { viewModel.onAddSet(index) },
-                        onDeleteSet = { set -> viewModel.onDeleteSet(index, set) },
-                        onRemoveRest = { set -> viewModel.onRemoveRest(index, set) },
-                        onAdjustSetRest = { set, delta -> viewModel.onAdjustSetRest(index, set, delta) },
-                        onApplyRestToAll = { set -> viewModel.onApplyRestToAll(index, set) },
-                        onSwap = { viewModel.onSwapRequested(index) },
-                        onAdjustRest = viewModel::onAdjustRest,
-                        onSkipRest = viewModel::onSkipRest
+                        onFieldChanged = { set, field, text -> actions.onFieldChanged(index, set, field, text) },
+                        onToggle = { set -> actions.onToggle(index, set) },
+                        onAddSet = { actions.onAddSet(index) },
+                        onDeleteSet = { set -> actions.onDeleteSet(index, set) },
+                        onRemoveRest = { set -> actions.onRemoveRest(index, set) },
+                        onAdjustSetRest = { set, delta -> actions.onAdjustSetRest(index, set, delta) },
+                        onApplyRestToAll = { set -> actions.onApplyRestToAll(index, set) },
+                        onSwap = { actions.onSwap(index) },
+                        onAdjustRest = actions.onAdjustRest,
+                        onSkipRest = actions.onSkipRest
                     )
                 }
                 item {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Add Exercises")
-                        }
-                        OutlinedButton(
-                            onClick = { discardKind = DiscardKind.CANCEL },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Cancel Workout", color = MaterialTheme.colorScheme.error) }
+                    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SecondaryButton("Add exercises", onClick = actions.onAddExercises)
+                        TextAction(
+                            "Cancel workout",
+                            color = AutoFitColors.Fatigued,
+                            onClick = actions.onCancelWorkout,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
                     }
                 }
             }
         }
 
-        uiState.errorMessage?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        state.errorMessage?.let {
+            Text(it, color = AutoFitColors.Fatigued, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
         }
     }
-}
-
-private fun readinessWord(level: ReadinessLevel): String = when (level) {
-    ReadinessLevel.GREEN -> "Recovered"
-    ReadinessLevel.YELLOW -> "Moderate"
-    ReadinessLevel.RED -> "Fatigued"
 }
 
 /** Keeps the display on while the workout screen is visible and restores the previous value afterwards. */
@@ -332,8 +389,11 @@ private fun KeepScreenOn() {
 }
 
 @Composable
-private fun ExerciseCard(
+private fun ExerciseBlock(
     state: ActiveExerciseUiState,
+    position: Int,
+    count: Int,
+    readiness: ReadinessLevel,
     restTimer: RestTimerState?,
     nowMillis: Long,
     headerModifier: Modifier,
@@ -352,6 +412,8 @@ private fun ExerciseCard(
     var restDialogSet by remember { mutableStateOf<Int?>(null) }
     val anyDone = state.rows.any { it.isDone }
     val isBodyweight = state.exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
+    // The "next" set is the first one not yet ticked; later ones get the faint outline.
+    val nextSetNumber = state.rows.firstOrNull { !it.isDone }?.setNumber
 
     restDialogSet?.let { setNumber ->
         val row = state.rows.firstOrNull { it.setNumber == setNumber }
@@ -369,88 +431,116 @@ private fun ExerciseCard(
         }
     }
 
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(BorderStroke(1.dp, AutoFitColors.Divider), RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            // The host picks the exercise up when a long-press starts inside this header.
+            modifier = headerModifier.fillMaxWidth()
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Exercise $position of $count", style = MaterialTheme.typography.labelSmall)
+                Text(state.exercise.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp))
+            }
+            if (state.isSwapping) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AutoFitColors.Ink)
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Exercise options")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (anyDone) "Untick this exercise's sets to swap it" else "Swap exercise") },
+                        enabled = !anyDone && !state.isSwapping,
+                        onClick = {
+                            menuOpen = false
+                            onSwap()
+                        }
+                    )
+                }
+            }
+        }
 
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                // The host picks the exercise up when a long-press starts inside this header.
-                modifier = headerModifier.fillMaxWidth()
-            ) {
-                Text(
-                    state.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
+        when (state.origin) {
+            ExerciseOrigin.SWAPPED -> InfoChip("Swapped in")
+            ExerciseOrigin.ADDED -> InfoChip("Added")
+            ExerciseOrigin.PLANNED -> Unit
+        }
+
+        PrescriptionBox(state, isBodyweight, readiness)
+
+        Text(
+            targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, state.targetRir),
+            style = MaterialTheme.typography.labelMedium
+        )
+
+        TableHeader(isBodyweight)
+
+        Column(Modifier.animateContentSize()) {
+            state.rows.forEach { row ->
+                // Keyed by rowId (setNumber changes on delete). Row and divider share one key,
+                // so they leave together when the set is deleted.
+                key(row.rowId) {
+                    SwipeableSetRow(
+                        row = row,
+                        isNext = row.setNumber == nextSetNumber,
+                        canDelete = state.rows.size > 1,
+                        onDelete = { onDeleteSet(row.setNumber) },
+                        onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
+                        onToggle = { onToggle(row.setNumber) }
+                    )
+                    val running = restTimer?.takeIf { it.setNumber == row.setNumber }
+                    RestDivider(
+                        restSeconds = row.restSeconds,
+                        runningTimer = running,
+                        nowMillis = nowMillis,
+                        onClick = { restDialogSet = row.setNumber },
+                        onRemoveRest = { onRemoveRest(row.setNumber) },
+                        onAdjust = onAdjustRest,
+                        onSkip = onSkipRest
+                    )
+                }
+            }
+        }
+
+        TextAction(
+            if (state.restSeconds == AutoFitConstants.REST_NONE_SECONDS) "+ Add set (no rest)"
+            else "+ Add set (${formatClock(state.restSeconds.toLong())})",
+            onClick = onAddSet
+        )
+    }
+}
+
+/** The tinted prescription callout (or a neutral card for first-time and bodyweight exercises). */
+@Composable
+private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean, readiness: ReadinessLevel) {
+    when (val callout = buildPrescriptionCallout(state.prescription, state.overloadRationale, state.isFirstTimeExercise, isBodyweight)) {
+        is PrescriptionCallout.Neutral -> AppCard {
+            Text(callout.text, style = MaterialTheme.typography.titleSmall)
+        }
+
+        is PrescriptionCallout.Flagged -> {
+            // A deload is always Red; otherwise the callout takes today's readiness colour.
+            val level = if (state.prescription?.actionType == OverloadActionType.DELOAD) ReadinessLevel.RED else readiness
+            FlagCard(level) {
+                StatusDotLine(
+                    text = callout.title,
+                    dotColor = level.flagColor(),
+                    textColor = level.flagDarkColor(),
+                    bold = true
                 )
-                if (state.isSwapping) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Exercise options")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (anyDone) "Untick this exercise's sets to swap it" else "Swap exercise") },
-                            enabled = !anyDone && !state.isSwapping,
-                            onClick = {
-                                menuOpen = false
-                                onSwap()
-                            }
-                        )
-                    }
-                }
-            }
-
-            Text(
-                "${state.targetSets} sets x ${state.repRangeLow}-${state.repRangeHigh} reps @ RIR ${"%.1f".format(state.targetRir)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            if (!state.isFirstTimeExercise) {
-                Text(state.overloadRationale, style = MaterialTheme.typography.bodySmall)
-            } else if (!isBodyweight) {
                 Text(
-                    "No previous data: enter your starting weight",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-
-            TableHeader(isBodyweight)
-
-            Column(Modifier.animateContentSize()) {
-                state.rows.forEach { row ->
-                    // Keyed by rowId (setNumber changes on delete). Row and divider share one key,
-                    // so they leave together when the set is deleted.
-                    key(row.rowId) {
-                        SwipeableSetRow(
-                            row = row,
-                            canDelete = state.rows.size > 1,
-                            onDelete = { onDeleteSet(row.setNumber) },
-                            onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
-                            onToggle = { onToggle(row.setNumber) }
-                        )
-                        val running = restTimer?.takeIf { it.setNumber == row.setNumber }
-                        RestDivider(
-                            restSeconds = row.restSeconds,
-                            runningTimer = running,
-                            nowMillis = nowMillis,
-                            onClick = { restDialogSet = row.setNumber },
-                            onRemoveRest = { onRemoveRest(row.setNumber) },
-                            onAdjust = onAdjustRest,
-                            onSkip = onSkipRest
-                        )
-                    }
-                }
-            }
-
-            OutlinedButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    if (state.restSeconds == AutoFitConstants.REST_NONE_SECONDS) "+ Add Set (no rest)"
-                    else "+ Add Set (${formatClock(state.restSeconds.toLong())})"
+                    callout.detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AutoFitColors.TextBody,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
@@ -475,8 +565,7 @@ private fun RowScope.HeaderCell(text: String, weight: Float) {
         text,
         modifier = Modifier.weight(weight),
         textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style = MaterialTheme.typography.labelSmall
     )
 }
 
@@ -485,6 +574,7 @@ private fun RowScope.HeaderCell(text: String, weight: Float) {
 @Composable
 private fun SwipeableSetRow(
     row: SetRowUiState,
+    isNext: Boolean,
     canDelete: Boolean,
     onDelete: () -> Unit,
     onFieldChanged: (SetField, String) -> Unit,
@@ -508,15 +598,15 @@ private fun SwipeableSetRow(
         enableDismissFromEndToStart = canDelete,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = "Delete set", tint = MaterialTheme.colorScheme.onError)
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk)
             }
         }
     ) {
-        Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-            SetRow(row = row, onFieldChanged = onFieldChanged, onToggle = onToggle)
+        Box(Modifier.background(AutoFitColors.Surface)) {
+            SetRow(row = row, isNext = isNext, onFieldChanged = onFieldChanged, onToggle = onToggle)
         }
     }
 }
@@ -524,6 +614,7 @@ private fun SwipeableSetRow(
 @Composable
 private fun SetRow(
     row: SetRowUiState,
+    isNext: Boolean,
     onFieldChanged: (SetField, String) -> Unit,
     onToggle: () -> Unit
 ) {
@@ -537,14 +628,15 @@ private fun SetRow(
             modifier = Modifier.weight(W_SET),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = if (row.isDone) FontWeight.Bold else FontWeight.Normal,
+            color = if (row.isDone) AutoFitColors.Ink else AutoFitColors.TextSecondary
         )
         Text(
             formatPrevious(row.previous),
             modifier = Modifier.weight(W_PREV),
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            color = AutoFitColors.TextSecondary
         )
         CompactField(
             value = row.kgText,
@@ -571,12 +663,33 @@ private fun SetRow(
             modifier = Modifier.weight(W_FIELD)
         )
         Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
-            Checkbox(checked = row.isDone, onCheckedChange = { onToggle() })
+            TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle)
         }
     }
 }
 
-/** BasicTextField in a rounded box: OutlinedTextField is too tall for six columns on a phone. */
+/** 24 dp tick: filled Ink with a white check when done; Ink outline for the next set; faint outline for later ones. */
+@Composable
+private fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
+    // 40 dp touch target around the 24 dp visual.
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Checkbox, onClickLabel = if (done) "Untick set" else "Tick set", onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        val base = Modifier.size(24.dp).clip(CircleShape)
+        when {
+            done -> Box(base.background(AutoFitColors.Ink), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = AutoFitColors.OnInk, modifier = Modifier.size(15.dp))
+            }
+            else -> Box(base.border(BorderStroke(1.6.dp, if (isNext) AutoFitColors.Ink else LaterTickOutline), CircleShape))
+        }
+    }
+}
+
+/** BasicTextField in a Fill box: OutlinedTextField is too tall for six columns on a phone. */
 @Composable
 private fun CompactField(
     value: String,
@@ -586,29 +699,27 @@ private fun CompactField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = MaterialTheme.colorScheme
-    val borderColor = when {
-        isError -> colors.error
-        !enabled -> colors.outlineVariant
-        else -> colors.outline
+    var focused by remember { mutableStateOf(false) }
+    val textColor = if (enabled) AutoFitColors.Ink else AutoFitColors.TextSecondary
+    val border = when {
+        isError -> BorderStroke(1.4.dp, AutoFitColors.Fatigued)
+        focused -> BorderStroke(1.4.dp, AutoFitColors.Ink)
+        else -> null
     }
-    val textColor = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.5f)
 
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
         singleLine = true,
-        textStyle = TextStyle(color = textColor, fontSize = 14.sp, textAlign = TextAlign.Center),
-        cursorBrush = SolidColor(colors.primary),
+        textStyle = TextStyle(color = textColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(AutoFitColors.Ink),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = modifier
-            .height(36.dp)
-            .background(
-                if (enabled) colors.surface else colors.surfaceVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(8.dp)
-            )
-            .border(BorderStroke(if (isError) 2.dp else 1.dp, borderColor), RoundedCornerShape(8.dp)),
+            .height(38.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .background(AutoFitColors.Fill, FieldShape)
+            .then(if (border != null) Modifier.border(border, FieldShape) else Modifier),
         decorationBox = { inner ->
             Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { inner() }
         }
@@ -646,29 +757,28 @@ private fun RestDivider(
             enableDismissFromEndToStart = hasRest,
             backgroundContent = {
                 Box(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.outlineVariant).padding(end = 16.dp),
+                    Modifier.fillMaxSize().background(AutoFitColors.Fatigued).padding(end = 16.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text("Remove rest", style = MaterialTheme.typography.labelSmall)
+                    Text("Remove rest", style = MaterialTheme.typography.labelSmall, color = AutoFitColors.OnInk)
                 }
             }
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .background(AutoFitColors.Surface)
                     .clickable(onClick = onClick)
                     .heightIn(min = 28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HorizontalDivider(Modifier.weight(1f))
+                HorizontalDivider(Modifier.weight(1f), color = AutoFitColors.Divider)
                 Text(
                     if (hasRest) formatClock(restSeconds.toLong()) else "No rest",
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    modifier = Modifier.background(AutoFitColors.Surface).padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
                 )
-                HorizontalDivider(Modifier.weight(1f))
+                HorizontalDivider(Modifier.weight(1f), color = AutoFitColors.Divider)
             }
         }
         return
@@ -680,21 +790,25 @@ private fun RestDivider(
     val step = AutoFitConstants.REST_STEP_SECONDS
 
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+            color = AutoFitColors.Ink,
+            trackColor = AutoFitColors.Divider
+        )
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { onAdjust(-step) }) { Text("-$step") }
+            TextAction("-$step", onClick = { onAdjust(-step) })
             Text(
                 formatClock(remainingSeconds),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.titleMedium,
+                color = AutoFitColors.Ink
             )
-            TextButton(onClick = { onAdjust(step) }) { Text("+$step") }
-            TextButton(onClick = onSkip) { Text("Skip") }
+            TextAction("+$step", onClick = { onAdjust(step) })
+            TextAction("Skip", onClick = onSkip)
         }
     }
 }
@@ -711,6 +825,7 @@ private fun RestTimeDialog(
     val step = AutoFitConstants.REST_STEP_SECONDS
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = AutoFitColors.Surface,
         title = {
             Text(
                 if (seconds == AutoFitConstants.REST_NONE_SECONDS) "Rest after set $setNumber: none"
@@ -727,7 +842,7 @@ private fun RestTimeDialog(
                     OutlinedButton(onClick = { onAdjust(-step) }) { Text("-$step s") }
                     Text(
                         if (seconds == AutoFitConstants.REST_NONE_SECONDS) "No rest" else formatClock(seconds.toLong()),
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.titleLarge
                     )
                     OutlinedButton(onClick = { onAdjust(step) }) { Text("+$step s") }
                 }
@@ -735,6 +850,73 @@ private fun RestTimeDialog(
                 OutlinedButton(onClick = onApplyToAll, modifier = Modifier.fillMaxWidth()) { Text("Apply to all sets") }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextAction("Done", onClick = onDismiss) }
     )
 }
+
+// ---- Previews ----
+
+private val PreviewBench = MasterExercise(1, "Barbell Bench Press", "Chest", "Barbell", true, emptySet())
+private val PreviewPushUp = MasterExercise(2, "Push-Up", "Chest", "Bodyweight", false, emptySet())
+
+private fun previewRows(done: Int, total: Int, weight: String = "80.0"): List<SetRowUiState> =
+    (1..total).map { n ->
+        SetRowUiState(
+            rowId = n.toLong(), setNumber = n, kgText = weight, repsText = "8", rirText = "2.0",
+            isDone = n <= done, previous = PreviousSet(n, 77.5f, 8, 2f), restSeconds = 180
+        )
+    }
+
+private fun previewExercise(
+    exercise: MasterExercise = PreviewBench,
+    rows: List<SetRowUiState> = previewRows(2, 4),
+    firstTime: Boolean = false,
+    info: PrescriptionInfo? = PrescriptionInfo(OverloadActionType.INCREASE_LOAD, 5f, 80f, 84f),
+    origin: ExerciseOrigin = ExerciseOrigin.PLANNED
+) = ActiveExerciseUiState(
+    exercise = exercise, targetSets = rows.size, repRangeLow = 6, repRangeHigh = 10, targetRir = 2f,
+    recommendedWeightKg = 84f, recommendedReps = 8, isFirstTimeExercise = firstTime,
+    overloadRationale = "Fully recovered. Load increased 5.0% (beginner baseline + RIR surplus bonus).",
+    rows = rows, restSeconds = 180, prescription = info, origin = origin
+)
+
+@Composable
+private fun WorkoutPreviewHost(state: WorkoutUiState, now: Long = 1_000_000L) {
+    AutoFitTheme { WorkoutBody(state, now, WorkoutActions()) }
+}
+
+private fun previewState(vararg exercises: ActiveExerciseUiState, timer: RestTimerState? = null) = WorkoutUiState(
+    isLoading = false, routineDayName = "Push A", startedAtMillis = 0L, readinessLevel = ReadinessLevel.GREEN,
+    readinessEvaluatedToday = true, exercises = exercises.toList(), restTimer = timer
+)
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun WorkoutMidSessionPreview() = WorkoutPreviewHost(
+    previewState(
+        previewExercise(origin = ExerciseOrigin.SWAPPED),
+        previewExercise(PreviewBench.copy(id = 3, name = "Overhead Press"), previewRows(0, 3, "45.0")),
+        // Rest timer running for set 2 of the first exercise.
+        timer = RestTimerState(0, 2, endsAtMillis = 1_000_000L + 134_000L, totalSeconds = 180)
+    )
+)
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun WorkoutFirstTimePreview() = WorkoutPreviewHost(
+    previewState(previewExercise(rows = previewRows(0, 3, ""), firstTime = true, info = null, origin = ExerciseOrigin.ADDED))
+)
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun WorkoutBodyweightPreview() = WorkoutPreviewHost(
+    previewState(previewExercise(PreviewPushUp, previewRows(0, 3, ""), firstTime = true, info = null))
+)
+
+@Preview(showBackground = true, heightDp = 400)
+@Composable
+private fun WorkoutRedDeloadPreview() = WorkoutPreviewHost(
+    previewState(
+        previewExercise(info = PrescriptionInfo(OverloadActionType.DELOAD, -20f, 80f, 64f)),
+    ).copy(readinessLevel = ReadinessLevel.RED)
+)

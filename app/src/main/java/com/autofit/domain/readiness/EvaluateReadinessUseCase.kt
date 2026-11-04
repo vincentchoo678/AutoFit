@@ -1,9 +1,9 @@
 package com.autofit.domain.readiness
 
-import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
 
 /**
@@ -74,10 +74,11 @@ class EvaluateReadinessUseCase {
 
     /** 0 = normal, 1 = moderate elevation, 2 = high elevation vs 7-day baseline. */
     private fun scoreFromRhrDeviation(deviationPercent: Float): Int {
-        return when {
-            deviationPercent <= AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT -> 0
-            deviationPercent <= AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT -> 1
-            else -> 2
+        // Single source of truth for the RHR thresholds, shared with the Readiness screen.
+        return when (classifyRhrDeviation(deviationPercent)) {
+            ReadinessLevel.GREEN -> 0
+            ReadinessLevel.YELLOW -> 1
+            ReadinessLevel.RED -> 2
         }
     }
 

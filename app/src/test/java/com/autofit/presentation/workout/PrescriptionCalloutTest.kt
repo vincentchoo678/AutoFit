@@ -1,0 +1,93 @@
+package com.autofit.presentation.workout
+
+import com.autofit.domain.model.OverloadActionType
+import com.autofit.domain.model.ReadinessLevel
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PrescriptionCalloutTest {
+
+    private val reason = "Some reason from the existing result."
+
+    private fun info(type: OverloadActionType, pct: Float, previous: Float, recommended: Float) =
+        PrescriptionInfo(type, pct, previous, recommended)
+
+    private fun callout(info: PrescriptionInfo?, firstTime: Boolean = false, bodyweight: Boolean = false) =
+        buildPrescriptionCallout(info, reason, firstTime, bodyweight)
+
+    @Test fun green_increase() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Up 5.0% from 80.0 kg", reason),
+            callout(info(OverloadActionType.INCREASE_LOAD, 5f, 80f, 84f))
+        )
+    }
+
+    @Test fun yellow_targetMet_addsOneRep() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 80.0 kg, add one rep", reason),
+            callout(info(OverloadActionType.INCREASE_REPS, 0f, 80f, 80f))
+        )
+    }
+
+    @Test fun yellow_targetMissed_holdsFlat() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 80.0 kg", reason),
+            callout(info(OverloadActionType.MAINTAIN, 0f, 80f, 80f))
+        )
+    }
+
+    @Test fun red_singleReduction() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Down 15% from 80.0 kg", reason),
+            callout(info(OverloadActionType.REDUCE_LOAD, -15f, 80f, 68.75f))
+        )
+    }
+
+    @Test fun red_deload_usesVolumeConstant() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Deload: 64.0 kg, 70% volume", reason),
+            callout(info(OverloadActionType.DELOAD, -20f, 80f, 64f))
+        )
+    }
+
+    @Test fun firstTime_isNeutral() {
+        assertEquals(PrescriptionCallout.Neutral("First time: enter a starting weight"), callout(null, firstTime = true))
+    }
+
+    @Test fun bodyweight_isNeutral() {
+        assertEquals(
+            PrescriptionCallout.Neutral("Bodyweight: log reps, +kg optional"),
+            callout(null, firstTime = true, bodyweight = true)
+        )
+        // History exists but no added weight was ever used.
+        assertEquals(
+            PrescriptionCallout.Neutral("Bodyweight: log reps, +kg optional"),
+            callout(info(OverloadActionType.MAINTAIN, 0f, 0f, 0f), bodyweight = true)
+        )
+    }
+
+    @Test fun decimalWeightsUseTwoDecimalsOnlyWhenNeeded() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Up 2.5% from 28.75 kg", reason),
+            callout(info(OverloadActionType.INCREASE_LOAD, 2.5f, 28.75f, 30f))
+        )
+    }
+
+    @Test fun readinessLine_perFlagAndDefault() {
+        assertEquals("Green, increase load", readinessLine(ReadinessLevel.GREEN, true))
+        assertEquals("Yellow, hold loads", readinessLine(ReadinessLevel.YELLOW, true))
+        assertEquals("Red, reduce load", readinessLine(ReadinessLevel.RED, true))
+        assertEquals("Not evaluated, holding loads (Yellow)", readinessLine(ReadinessLevel.YELLOW, false))
+    }
+
+    @Test fun progress_isTickedOverTotal() {
+        assertEquals(0f, workoutProgress(0, 0), 0f)
+        assertEquals(0.25f, workoutProgress(2, 8), 0f)
+        assertEquals(1f, workoutProgress(8, 8), 0f)
+    }
+
+    @Test fun targetSummary_text() {
+        assertEquals("3 sets of 6-10 reps at RIR 2.0", targetSummary(3, 6, 10, 2f))
+        assertEquals("1 set of 8-12 reps at RIR 1.5", targetSummary(1, 8, 12, 1.5f))
+    }
+}

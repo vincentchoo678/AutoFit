@@ -53,6 +53,16 @@ fun classifyRirDelta(delta: Float): ReadinessLevel = when {
     else -> ReadinessLevel.RED
 }
 
+/**
+ * Single source of truth for the RHR signal: deviation (% above the 7-day baseline) <= RHR_NORMAL GREEN,
+ * <= RHR_MODERATE YELLOW, above that RED. Negative deviations (RHR below baseline) are GREEN.
+ */
+fun classifyRhrDeviation(deviationPercent: Float): ReadinessLevel = when {
+    deviationPercent <= AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT -> ReadinessLevel.GREEN
+    deviationPercent <= AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT -> ReadinessLevel.YELLOW
+    else -> ReadinessLevel.RED
+}
+
 /** Nearest 0.5, clamped to 0..5 (the Readiness stepper range). */
 fun roundToHalfRir(value: Float): Float = ((value * 2f).roundToInt() / 2f).coerceIn(0f, 5f)
 

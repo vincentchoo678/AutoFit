@@ -80,12 +80,18 @@ fun StepperRow(
 
 /** 34 dp circle on Fill; public so a screen can pair it with its own big number (profile days). */
 @Composable
-fun StepperButton(symbol: String, description: String, onClick: () -> Unit, enabled: Boolean) {
+fun StepperButton(
+    symbol: String,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    container: Color = AutoFitColors.Fill
+) {
     Box(
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(AutoFitColors.Fill)
+            .background(container)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

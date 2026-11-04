@@ -66,7 +66,11 @@ data class ActiveExerciseUiState(
     val overloadRationale: String,
     val rows: List<SetRowUiState>,
     val restSeconds: Int,
-    val isSwapping: Boolean = false
+    val isSwapping: Boolean = false,
+    /** Presentation-only: numbers from the existing prescription result, shown in the callout. */
+    val prescription: PrescriptionInfo? = null,
+    /** Presentation-only: drives the "Swapped in" / "Added" chip. */
+    val origin: ExerciseOrigin = ExerciseOrigin.PLANNED
 )
 
 /** Timestamp-based so it stays correct across screen-off; never a decrementing counter. */
@@ -106,7 +110,8 @@ private data class Prescription(
     val weightKg: Float?,
     val reps: Int?,
     val rationale: String,
-    val isFirstTime: Boolean
+    val isFirstTime: Boolean,
+    val info: PrescriptionInfo? = null
 )
 
 class WorkoutViewModel(
@@ -218,6 +223,7 @@ class WorkoutViewModel(
             recommendedReps = prescription.reps,
             isFirstTimeExercise = prescription.isFirstTime,
             overloadRationale = prescription.rationale,
+            prescription = prescription.info,
             rows = buildInitialRows(
                 targetSets = targetSets,
                 recommendedWeightKg = prescription.weightKg,
@@ -245,7 +251,13 @@ class WorkoutViewModel(
             return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
         }
         val recommendation: OverloadRecommendation = calculateOverload(log, readinessLevel)
-        return Prescription(recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false)
+        val info = PrescriptionInfo(
+            actionType = recommendation.actionType,
+            percentChange = recommendation.percentChange,
+            previousWeightKg = log.lastWeightKg,
+            recommendedWeightKg = recommendation.recommendedWeightKg
+        )
+        return Prescription(recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false, info)
     }
 
     // ---------------------------------------------------------------- set rows
@@ -398,7 +410,7 @@ class WorkoutViewModel(
                 if (_uiState.value.exercises.any { it.exercise.id == master.id }) continue
                 val fresh = buildNewExerciseState(master, workoutId)
                 if (discarded) return@launch
-                _uiState.update { it.copy(exercises = it.exercises + fresh) }
+                _uiState.update { it.copy(exercises = it.exercises + fresh.copy(origin = ExerciseOrigin.ADDED)) }
             }
         }
     }
@@ -550,7 +562,7 @@ class WorkoutViewModel(
             val fresh = buildNewExerciseState(chosen, workoutId)
             if (discarded) return@launch
             val at = _uiState.value.exercises.indexOfFirst { it.exercise.id == exerciseId }
-            if (at >= 0) updateExercise(at) { fresh }
+            if (at >= 0) updateExercise(at) { fresh.copy(origin = ExerciseOrigin.SWAPPED) }
         }
     }
 

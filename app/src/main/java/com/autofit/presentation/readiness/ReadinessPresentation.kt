@@ -50,10 +50,3 @@ fun stateBody(level: ReadinessLevel): String = when (level) {
     ReadinessLevel.YELLOW -> "Hold your weights steady today."
     ReadinessLevel.RED -> "Back off today so next week can go up."
 }
-
-/** Same thresholds the evaluator uses for the RHR signal, read from AutoFitConstants (no new numbers). */
-fun classifyRhrDeviation(deviationPercent: Float): ReadinessLevel = when {
-    deviationPercent <= AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT -> ReadinessLevel.GREEN
-    deviationPercent <= AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT -> ReadinessLevel.YELLOW
-    else -> ReadinessLevel.RED
-}

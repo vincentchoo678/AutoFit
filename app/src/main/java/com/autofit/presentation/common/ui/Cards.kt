@@ -1,6 +1,9 @@
 package com.autofit.presentation.common.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,10 +38,28 @@ private fun CardBox(
     )
 }
 
-/** Fill card, 14 dp radius, 16 dp padding. */
+/** Pressed-state Fill: a slight darkening, no coloured ripple. */
+private val FillPressed = Color(0xFFE9E9E9)
+
+/** Fill card, 14 dp radius, 16 dp padding. With [onClick] it darkens slightly while pressed. */
 @Composable
-fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    CardBox(AutoFitColors.Fill, modifier, content)
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    if (onClick == null) {
+        CardBox(AutoFitColors.Fill, modifier, content)
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    CardBox(
+        if (pressed) FillPressed else AutoFitColors.Fill,
+        modifier.clip(CardShape).clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        content
+    )
+}
 
 /** Card tinted with the flag colour at 6%. */
 @Composable

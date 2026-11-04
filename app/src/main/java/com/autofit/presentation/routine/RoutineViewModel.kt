@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.GeneratedRoutine
+import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.presentation.common.routineGenerationMessage
@@ -34,7 +35,9 @@ data class RoutineUiState(
     /** Last routine-generation failure, shown on the Generate screen. Cleared when a new attempt starts. */
     val generationFailure: GenerationFailure? = null,
     /** One-shot: set when a generation saved a routine; the Generate screen navigates away and clears it. */
-    val generationSucceeded: Boolean = false
+    val generationSucceeded: Boolean = false,
+    /** Lower-cased exercise name -> library entry, so the preview sheet can show muscle group and equipment. */
+    val exerciseInfo: Map<String, MasterExercise> = emptyMap()
 )
 
 data class GenerationFailure(val message: String, val rejectedName: String?)
@@ -50,6 +53,10 @@ class RoutineViewModel(
     val uiState: StateFlow<RoutineUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val info = masterExerciseRepository.getAll().associateBy { it.name.lowercase() }
+            _uiState.update { it.copy(exerciseInfo = info) }
+        }
         // The saved routine in Room is the single source of truth for what the screen shows.
         viewModelScope.launch {
             // Flow, so cards refresh after a workout finishes and we navigate back.

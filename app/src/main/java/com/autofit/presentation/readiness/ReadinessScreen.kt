@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.data.healthconnect.HealthConnectManager
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
 import com.autofit.presentation.common.flagColor
 import com.autofit.presentation.common.format.formatSignedDelta

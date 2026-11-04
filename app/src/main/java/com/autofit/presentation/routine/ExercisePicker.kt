@@ -11,16 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,12 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.isAvailableWith
 import com.autofit.presentation.common.BackTopAppBar
+import com.autofit.presentation.common.ui.ChoiceChip
+import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.theme.AutoFitColors
 
 private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
 
@@ -67,21 +70,26 @@ fun ExercisePicker(
             .sortedBy { it.name.lowercase() }
     }
 
-    Surface(modifier.fillMaxSize()) {
+    Surface(modifier.fillMaxSize(), color = AutoFitColors.Surface) {
         Column(Modifier.fillMaxSize()) {
             BackTopAppBar(title = "Add exercises", onBack = onClose)
 
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text("Search") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = AutoFitColors.Outline,
+                        focusedBorderColor = AutoFitColors.Ink
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(MUSCLE_FILTERS) { name ->
-                        FilterChip(selected = group == name, onClick = { group = name }, label = { Text(name) })
+                        ChoiceChip(label = name, selected = group == name, onClick = { group = name })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -90,13 +98,23 @@ fun ExercisePicker(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(checked = includeOtherEquipment, onCheckedChange = { includeOtherEquipment = it })
+                    Switch(
+                        checked = includeOtherEquipment,
+                        onCheckedChange = { includeOtherEquipment = it },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = AutoFitColors.Ink,
+                            checkedThumbColor = AutoFitColors.OnInk,
+                            uncheckedTrackColor = AutoFitColors.Fill,
+                            uncheckedThumbColor = AutoFitColors.TextDisabled,
+                            uncheckedBorderColor = AutoFitColors.Outline
+                        )
+                    )
                 }
             }
 
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 if (visible.isEmpty()) {
-                    item { Text("No exercises match.", modifier = Modifier.padding(16.dp)) }
+                    item { Text("No exercises match.", modifier = Modifier.padding(20.dp)) }
                 }
                 items(visible, key = { it.id }) { exercise ->
                     val isAdded = exercise.name.lowercase() in added
@@ -107,38 +125,35 @@ fun ExercisePicker(
                             .clickable(enabled = !isAdded) {
                                 selectedIds = if (isSelected) selectedIds - exercise.id else selectedIds + exercise.id
                             }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 exercise.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isAdded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (isAdded) AutoFitColors.TextDisabled else AutoFitColors.Ink
                             )
                             Text(
-                                "${exercise.primaryMuscleGroup} · ${exercise.equipmentType}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                exerciseDetailLine(exercise.primaryMuscleGroup, exercise.equipmentType),
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                         when {
                             isAdded -> Text("Added", style = MaterialTheme.typography.labelMedium)
-                            isSelected -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                            isSelected -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = AutoFitColors.Ink)
                         }
                     }
-                    HorizontalDivider()
+                    SectionDivider()
                 }
             }
 
-            Button(
+            PrimaryButton(
+                "Add (${selectedIds.size})",
                 onClick = { onConfirm(allExercises.filter { it.id in selectedIds }) },
                 enabled = selectedIds.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
-            ) {
-                Text("Add (${selectedIds.size})")
-            }
+                modifier = Modifier.padding(20.dp)
+            )
         }
     }
 }

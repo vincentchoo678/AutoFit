@@ -7,52 +7,60 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.ui.text.style.TextOverflow
-import com.autofit.domain.model.RoutineDay
-import com.autofit.domain.routine.formatRelativeDay
-import com.autofit.domain.routine.summarizeExercises
-import java.time.ZoneId
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.GeneratedRoutine
+import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.RoutineExercise
+import com.autofit.domain.model.TrainingGoal
+import com.autofit.domain.model.TrainingLocation
 import com.autofit.domain.model.UserProfile
+import com.autofit.domain.routine.formatRelativeDay
+import com.autofit.domain.routine.summarizeExercises
 import com.autofit.presentation.common.BackTopAppBar
+import com.autofit.presentation.common.ui.AppCard
+import com.autofit.presentation.common.ui.AutoFitSheet
+import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.ScreenHeader
+import com.autofit.presentation.common.ui.SecondaryButton
+import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.common.ui.StatusDotLine
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.workout.PlannedExercise
+import java.time.ZoneId
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutineSelectionScreen(
     viewModel: RoutineViewModel,
@@ -66,9 +74,9 @@ fun RoutineSelectionScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showRegenerateDialog by remember { mutableStateOf(false) }
-    var showBuildNewDialog by remember { mutableStateOf(false) }
-    var previewIndex by remember { mutableStateOf<Int?>(null) }
+    var showRegenerateDialog by rememberSaveable { mutableStateOf(false) }
+    var showBuildNewDialog by rememberSaveable { mutableStateOf(false) }
+    var previewIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
     // One-shot navigation: fires once when prepareWorkout() populates the
     // payload, then immediately clears it via onNavigatedToWorkout() so it
@@ -83,141 +91,151 @@ fun RoutineSelectionScreen(
 
     Column(modifier.fillMaxSize()) {
         BackTopAppBar(title = "Routine", onBack = onBack)
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("Your Routine", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        RoutineHomeContent(
+            state = uiState,
+            profile = userProfile,
+            onOpenDay = { previewIndex = it },
+            onGenerate = onGenerate,
+            onBuildOwn = onBuildOwn,
+            onEditRoutine = onEditRoutine,
+            onRegenerate = { showRegenerateDialog = true },
+            onBuildNew = { showBuildNewDialog = true },
+            modifier = Modifier.weight(1f)
+        )
+    }
 
-            val routine = uiState.routine
-
-            when {
-                uiState.isLoading || !uiState.hasLoadedSavedRoutine -> {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+    val previewDay = uiState.routine?.days?.getOrNull(previewIndex ?: -1)
+    if (previewDay != null) {
+        AutoFitSheet(onDismiss = { previewIndex = null }) {
+            DayPreviewContent(
+                day = previewDay,
+                lastDone = lastDoneText(uiState.lastDoneByDay[previewDay.dayName], System.currentTimeMillis(), ZoneId.systemDefault()),
+                exerciseInfo = uiState.exerciseInfo,
+                onStart = {
+                    // Same start path as the old tab flow: select the day, then prepareWorkout().
+                    viewModel.selectDay(previewIndex ?: 0)
+                    previewIndex = null
+                    viewModel.prepareWorkout()
                 }
-
-                routine == null -> {
-                    Text(
-                        "Generate a personalized routine based on your profile and recent training.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Button(
-                        onClick = onGenerate,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Generate with AI")
-                    }
-                    OutlinedButton(onClick = onBuildOwn, modifier = Modifier.fillMaxWidth()) {
-                        Text("Build my own")
-                    }
-                }
-
-                else -> {
-                    RoutineHeader(
-                        name = routine.routineName,
-                        dayCount = routine.days.size,
-                        onEdit = onEditRoutine,
-                        onRegenerate = { showRegenerateDialog = true },
-                        onBuildNew = { showBuildNewDialog = true }
-                    )
-                    val now = System.currentTimeMillis()
-                    val zone = ZoneId.systemDefault()
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        itemsIndexed(routine.days) { index, day ->
-                            DayCard(
-                                day = day,
-                                lastDone = lastDoneText(uiState.lastDoneByDay[day.dayName], now, zone),
-                                onClick = { previewIndex = index }
-                            )
-                        }
-                    }
-                }
-            }
-
-            val previewDay = uiState.routine?.days?.getOrNull(previewIndex ?: -1)
-            if (previewDay != null) {
-                ModalBottomSheet(onDismissRequest = { previewIndex = null }) {
-                    DayPreview(
-                        day = previewDay,
-                        lastDone = lastDoneText(uiState.lastDoneByDay[previewDay.dayName], System.currentTimeMillis(), ZoneId.systemDefault()),
-                        onStart = {
-                            // Same start path as the old tab flow: select the day, then prepareWorkout().
-                            viewModel.selectDay(previewIndex ?: 0)
-                            previewIndex = null
-                            viewModel.prepareWorkout()
-                        }
-                    )
-                }
-            }
-
-            if (showBuildNewDialog) {
-                AlertDialog(
-                    onDismissRequest = { showBuildNewDialog = false },
-                    title = { Text("Build new routine?") },
-                    text = { Text("This will replace your current routine when you save.") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showBuildNewDialog = false
-                            onBuildOwn()
-                        }) { Text("Continue") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showBuildNewDialog = false }) { Text("Cancel") }
-                    }
-                )
-            }
-
-            if (showRegenerateDialog) {
-                AlertDialog(
-                    onDismissRequest = { showRegenerateDialog = false },
-                    title = { Text("Regenerate routine?") },
-                    text = { Text("This replaces your current routine and uses one AI request.") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showRegenerateDialog = false
-                            onGenerate()
-                        }) { Text("Regenerate") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showRegenerateDialog = false }) { Text("Cancel") }
-                    }
-                )
-            }
-
-            uiState.errorMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
+            )
         }
+    }
+
+    if (showBuildNewDialog) {
+        AlertDialog(
+            onDismissRequest = { showBuildNewDialog = false },
+            containerColor = AutoFitColors.Surface,
+            title = { Text("Build new routine?") },
+            text = { Text("This will replace your current routine when you save.") },
+            confirmButton = {
+                TextAction("Continue", onClick = {
+                    showBuildNewDialog = false
+                    onBuildOwn()
+                })
+            },
+            dismissButton = { TextAction("Cancel", onClick = { showBuildNewDialog = false }) }
+        )
+    }
+
+    if (showRegenerateDialog) {
+        AlertDialog(
+            onDismissRequest = { showRegenerateDialog = false },
+            containerColor = AutoFitColors.Surface,
+            title = { Text("Regenerate routine?") },
+            text = { Text("This replaces your current routine and uses one AI request.") },
+            confirmButton = {
+                TextAction("Regenerate", onClick = {
+                    showRegenerateDialog = false
+                    onGenerate()
+                })
+            },
+            dismissButton = { TextAction("Cancel", onClick = { showRegenerateDialog = false }) }
+        )
     }
 }
 
 private fun lastDoneText(millis: Long?, now: Long, zone: ZoneId): String =
     if (millis == null) "Not done yet" else "Last done: ${formatRelativeDay(millis, now, zone)}"
 
+/** Stateless: header, empty state or day-card grid. */
+@Composable
+fun RoutineHomeContent(
+    state: RoutineUiState,
+    profile: UserProfile,
+    onOpenDay: (Int) -> Unit,
+    onGenerate: () -> Unit,
+    onBuildOwn: () -> Unit,
+    onEditRoutine: () -> Unit,
+    onRegenerate: () -> Unit,
+    onBuildNew: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val routine = state.routine
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        when {
+            state.isLoading || !state.hasLoadedSavedRoutine -> {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+                }
+            }
+
+            routine == null -> {
+                ScreenHeader(
+                    title = "No routine yet",
+                    subtitle = "Let AutoFit build one from your profile, or pick exercises yourself.",
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryButton("Generate with AI", onClick = onGenerate)
+                    SecondaryButton("Build my own", onClick = onBuildOwn)
+                }
+            }
+
+            else -> {
+                RoutineHeader(
+                    name = routine.routineName,
+                    subtitle = profileSubtitle(profile),
+                    onEdit = onEditRoutine,
+                    onRegenerate = onRegenerate,
+                    onBuildNew = onBuildNew
+                )
+                val now = System.currentTimeMillis()
+                val zone = ZoneId.systemDefault()
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    itemsIndexed(routine.days) { index, day ->
+                        DayCard(
+                            day = day,
+                            lastDone = lastDoneText(state.lastDoneByDay[day.dayName], now, zone),
+                            onClick = { onOpenDay(index) }
+                        )
+                    }
+                }
+            }
+        }
+
+        state.errorMessage?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @Composable
 private fun RoutineHeader(
     name: String,
-    dayCount: Int,
+    subtitle: String,
     onEdit: () -> Unit,
     onRegenerate: () -> Unit,
     onBuildNew: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Filled.Folder, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "$name ($dayCount)",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f)
-        )
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        // The saved routine has no AI/custom marker, so the overline is the neutral "Your routine".
+        ScreenHeader(title = name, overline = "Your routine", subtitle = subtitle, modifier = Modifier.weight(1f))
         Box {
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "Routine options")
@@ -233,45 +251,106 @@ private fun RoutineHeader(
 
 @Composable
 private fun DayCard(day: RoutineDay, lastDone: String, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(day.dayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                summarizeExercises(day.exercises.map { it.exerciseName }),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(lastDone, style = MaterialTheme.typography.labelSmall)
+    AppCard(onClick = onClick) {
+        Text(day.dayName, style = MaterialTheme.typography.titleMedium)
+        Text(
+            summarizeExercises(day.exercises.map { it.exerciseName }),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            color = AutoFitColors.TextBody,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+        )
+        Text(lastDone, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** Stateless sheet body: list-style rows, "all verified" footer, Start workout. */
+@Composable
+fun DayPreviewContent(
+    day: RoutineDay,
+    lastDone: String,
+    exerciseInfo: Map<String, MasterExercise>,
+    onStart: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            Text(day.dayName, style = MaterialTheme.typography.titleLarge)
+            Text(lastDone, style = MaterialTheme.typography.labelMedium)
         }
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(day.exercises) { exercise ->
+                RoutineExerciseRow(exercise, exerciseInfo[exercise.exerciseName.lowercase()])
+                SectionDivider()
+            }
+        }
+        StatusDotLine(previewFooter(day), AutoFitColors.Recovered)
+        PrimaryButton("Start workout", onClick = onStart)
     }
 }
 
 @Composable
-private fun DayPreview(day: RoutineDay, lastDone: String, onStart: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(day.dayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(lastDone, style = MaterialTheme.typography.bodyMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f, fill = false)) {
-            items(day.exercises) { RoutineExerciseRow(it) }
+private fun RoutineExerciseRow(exercise: RoutineExercise, info: MasterExercise?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
+            val detail = exerciseDetailLine(info?.primaryMuscleGroup, info?.equipmentType)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.labelMedium)
         }
-        Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Start workout") }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(setsRepsText(exercise.sets, exercise.repRangeLow, exercise.repRangeHigh), style = MaterialTheme.typography.titleSmall)
+            Text("RIR ${String.format(Locale.US, "%.1f", exercise.targetRir)}", style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
+// ---- Previews ----
+
+private val PreviewProfile = UserProfile(
+    ExperienceLevel.INTERMEDIATE, TrainingGoal.HYPERTROPHY, 4, TrainingLocation.GYM, emptySet()
+)
+
+private val PreviewRoutine = GeneratedRoutine(
+    "Upper / Lower Split",
+    listOf(
+        RoutineDay("Push A", listOf(
+            RoutineExercise("Barbell Bench Press", 4, 6, 10, 2f),
+            RoutineExercise("Overhead Press", 3, 8, 12, 2f),
+            RoutineExercise("Triceps Pushdown", 3, 10, 15, 1f),
+            RoutineExercise("Lateral Raise", 3, 12, 15, 1f)
+        )),
+        RoutineDay("Pull A", listOf(RoutineExercise("Barbell Row", 4, 6, 10, 2f), RoutineExercise("Lat Pulldown", 3, 8, 12, 2f))),
+        RoutineDay("Legs", listOf(RoutineExercise("Back Squat", 4, 5, 8, 2f)))
+    )
+)
+
 @Composable
-private fun RoutineExerciseRow(exercise: RoutineExercise) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                "${exercise.sets} x ${exercise.repRangeLow}-${exercise.repRangeHigh} @ RIR ${"%.1f".format(exercise.targetRir)}",
-                style = MaterialTheme.typography.bodySmall
-            )
+private fun HomePreviewHost(state: RoutineUiState) {
+    AutoFitTheme { RoutineHomeContent(state, PreviewProfile, {}, {}, {}, {}, {}, {}) }
+}
+
+@Preview(showBackground = true, heightDp = 700)
+@Composable
+private fun RoutineHomeAiPreview() = HomePreviewHost(
+    RoutineUiState(hasLoadedSavedRoutine = true, routine = PreviewRoutine, lastDoneByDay = mapOf("Push A" to System.currentTimeMillis()))
+)
+
+@Preview(showBackground = true, heightDp = 700)
+@Composable
+private fun RoutineHomeCustomPreview() = HomePreviewHost(
+    RoutineUiState(hasLoadedSavedRoutine = true, routine = PreviewRoutine.copy(routineName = "My Routine"))
+)
+
+@Preview(showBackground = true, heightDp = 500)
+@Composable
+private fun RoutineHomeEmptyPreview() = HomePreviewHost(RoutineUiState(hasLoadedSavedRoutine = true))
+
+@Preview(showBackground = true, heightDp = 640)
+@Composable
+private fun DayPreviewSheetPreview() {
+    AutoFitTheme {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            DayPreviewContent(PreviewRoutine.days.first(), "Last done: Yesterday", emptyMap(), {})
         }
     }
 }

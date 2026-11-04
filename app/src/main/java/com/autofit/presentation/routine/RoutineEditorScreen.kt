@@ -1,6 +1,8 @@
 package com.autofit.presentation.routine
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,65 +11,63 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.pointerInput
-import com.autofit.presentation.common.HoldReorderState
-import com.autofit.presentation.common.HoldToReorderHost
-import com.autofit.presentation.common.reorderHeader
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.routine.message
+import com.autofit.presentation.common.HoldToReorderHost
+import com.autofit.presentation.common.reorderHeader
+import com.autofit.presentation.common.ui.AppCard
+import com.autofit.presentation.common.ui.ChoiceChip
+import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.SecondaryButton
+import com.autofit.presentation.common.ui.StepperButton
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
+
+/** Validation messages: Fatigued text, 13 sp, no red boxes. */
+private val ValidationStyle = TextStyle(fontSize = 13.sp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +100,9 @@ fun RoutineEditorScreen(
     }
 
     if (state.isLoading) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = AutoFitColors.Ink, trackColor = AutoFitColors.Divider)
+        }
         return
     }
 
@@ -124,29 +126,31 @@ fun RoutineEditorScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
+            containerColor = AutoFitColors.Surface,
             title = { Text("Discard changes?") },
             confirmButton = {
-                TextButton(onClick = {
+                TextAction("Discard", color = AutoFitColors.Fatigued, onClick = {
                     showDiscardDialog = false
                     onClose()
-                }) { Text("Discard") }
+                })
             },
-            dismissButton = { TextButton(onClick = { showDiscardDialog = false }) { Text("Keep editing") } }
+            dismissButton = { TextAction("Keep editing", onClick = { showDiscardDialog = false }) }
         )
     }
 
     if (showDeleteDayDialog && day != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDayDialog = false },
+            containerColor = AutoFitColors.Surface,
             title = { Text("Delete ${day.dayName.ifBlank { "this day" }}?") },
             text = { Text("Its exercises are removed from the draft.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextAction("Delete", color = AutoFitColors.Fatigued, onClick = {
                     showDeleteDayDialog = false
                     viewModel.deleteSelectedDay()
-                }) { Text("Delete") }
+                })
             },
-            dismissButton = { TextButton(onClick = { showDeleteDayDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextAction("Cancel", onClick = { showDeleteDayDialog = false }) }
         )
     }
 
@@ -154,15 +158,16 @@ fun RoutineEditorScreen(
         var name by remember { mutableStateOf(day.dayName) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
+            containerColor = AutoFitColors.Surface,
             title = { Text("Rename day") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
-                TextButton(onClick = {
+                TextAction("OK", onClick = {
                     viewModel.renameSelectedDay(name)
                     showRenameDialog = false
-                }) { Text("OK") }
+                })
             },
-            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextAction("Cancel", onClick = { showRenameDialog = false }) }
         )
     }
 
@@ -171,10 +176,6 @@ fun RoutineEditorScreen(
             title = { Text("Edit routine") },
             navigationIcon = {
                 IconButton(onClick = requestClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            },
-            actions = {
-                Button(onClick = viewModel::save, enabled = !state.isSaving) { Text("Save") }
-                Box(Modifier.padding(end = 8.dp))
             },
             // MainActivity's Scaffold already pads for the status bar.
             windowInsets = WindowInsets(0, 0, 0, 0)
@@ -188,75 +189,77 @@ fun RoutineEditorScreen(
             onMove = viewModel::moveExerciseTo,
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { reorderState ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                OutlinedTextField(
-                    value = state.draft.routineName,
-                    onValueChange = viewModel::onRoutineNameChanged,
-                    label = { Text("Routine name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-            }
-
-            if (state.issues.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Fix these before saving:", fontWeight = FontWeight.SemiBold)
-                            state.issues.take(6).forEach { Text("• ${it.message()}", style = MaterialTheme.typography.bodySmall) }
-                            if (state.issues.size > 6) Text("…and ${state.issues.size - 6} more", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                    OutlinedTextField(
+                        value = state.draft.routineName,
+                        onValueChange = viewModel::onRoutineNameChanged,
+                        label = { Text("Routine name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
                 }
-            }
-            state.errorMessage?.let {
-                item { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
 
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (state.draft.days.isNotEmpty()) {
-                        ScrollableTabRow(
-                            selectedTabIndex = state.selectedDayIndex.coerceIn(0, state.draft.days.lastIndex),
-                            modifier = Modifier.weight(1f),
-                            edgePadding = 0.dp
-                        ) {
-                            state.draft.days.forEachIndexed { index, d ->
-                                Tab(
-                                    selected = index == state.selectedDayIndex,
-                                    onClick = { viewModel.selectDay(index) },
-                                    text = { Text(d.dayName.ifBlank { "Day ${index + 1}" }) }
-                                )
+                if (state.issues.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Fix these before saving:", style = MaterialTheme.typography.titleSmall, color = AutoFitColors.Fatigued)
+                            state.issues.take(6).forEach {
+                                Text("• ${it.message()}", style = ValidationStyle, color = AutoFitColors.Fatigued)
+                            }
+                            if (state.issues.size > 6) {
+                                Text("...and ${state.issues.size - 6} more", style = ValidationStyle, color = AutoFitColors.Fatigued)
                             }
                         }
-                    } else {
-                        Text("No days yet", modifier = Modifier.weight(1f))
                     }
-                    IconButton(
-                        onClick = viewModel::addDay,
-                        enabled = state.draft.days.size < AutoFitConstants.BUILDER_MAX_DAYS
-                    ) { Icon(Icons.Filled.Add, contentDescription = "Add day") }
                 }
-            }
+                state.errorMessage?.let {
+                    item { Text(it, color = AutoFitColors.Fatigued, style = ValidationStyle) }
+                }
 
-            if (day != null) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { showRenameDialog = true }) { Text("Rename day") }
-                        OutlinedButton(onClick = { showDeleteDayDialog = true }) { Text("Delete day") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.draft.days.isNotEmpty()) {
+                            // Day selector: Ink = selected, scrolls sideways when there are many days.
+                            Row(
+                                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                state.draft.days.forEachIndexed { index, d ->
+                                    ChoiceChip(
+                                        label = d.dayName.ifBlank { "Day ${index + 1}" },
+                                        selected = index == state.selectedDayIndex,
+                                        onClick = { viewModel.selectDay(index) }
+                                    )
+                                }
+                            }
+                        } else {
+                            Text("No days yet", modifier = Modifier.weight(1f))
+                        }
+                        IconButton(
+                            onClick = viewModel::addDay,
+                            enabled = state.draft.days.size < AutoFitConstants.BUILDER_MAX_DAYS
+                        ) { Icon(Icons.Filled.Add, contentDescription = "Add day") }
                     }
                 }
 
-                run {
+                if (day != null) {
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextAction("Rename day", onClick = { showRenameDialog = true })
+                            TextAction("Delete day", color = AutoFitColors.Fatigued, onClick = { showDeleteDayDialog = true })
+                        }
+                    }
+
                     itemsIndexed(day.exercises, key = { _, e -> e.exerciseName }) { index, exercise ->
                         EditorExerciseCard(
                             exercise = exercise,
-                            muscleGroup = state.allExercises.firstOrNull { it.name.equals(exercise.exerciseName, true) }
-                                ?.primaryMuscleGroup,
+                            detail = state.allExercises.firstOrNull { it.name.equals(exercise.exerciseName, true) }
+                                ?.let { exerciseDetailLine(it.primaryMuscleGroup, it.equipmentType) }.orEmpty(),
                             onSets = { viewModel.setSets(index, it) },
                             onRepLow = { viewModel.setRepLow(index, it) },
                             onRepHigh = { viewModel.setRepHigh(index, it) },
@@ -265,23 +268,25 @@ fun RoutineEditorScreen(
                             onRemove = { viewModel.removeExercise(index) }
                         )
                     }
-                }
 
-                item {
-                    Button(
-                        onClick = { showPicker = true },
-                        enabled = day.exercises.size < AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
-                    ) {
-                        Text(
-                            if (day.exercises.size < AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY) "Add exercises"
-                            else "Day is full (${AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY} exercises)"
+                    item {
+                        val hasRoom = day.exercises.size < AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY
+                        SecondaryButton(
+                            text = if (hasRoom) "Add exercises" else "Day is full (${AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY} exercises)",
+                            onClick = { showPicker = true },
+                            enabled = hasRoom,
+                            modifier = Modifier.padding(bottom = 16.dp)
                         )
                     }
                 }
             }
         }
-        }
+        PrimaryButton(
+            "Save",
+            onClick = viewModel::save,
+            enabled = !state.isSaving,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+        )
         SnackbarHost(snackbarHostState)
     }
 }
@@ -289,9 +294,9 @@ fun RoutineEditorScreen(
 /** Swipe left deletes (with Undo). Long-press the header to pick the card up and reorder. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorExerciseCard(
+internal fun EditorExerciseCard(
     exercise: RoutineExercise,
-    muscleGroup: String?,
+    detail: String,
     onSets: (Int) -> Unit,
     onRepLow: (Int) -> Unit,
     onRepHigh: (Int) -> Unit,
@@ -316,23 +321,23 @@ private fun EditorExerciseCard(
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error, RoundedCornerShape(12.dp)).padding(end = 20.dp),
+                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(14.dp)).padding(end = 20.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onError)
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk)
             }
         }
     ) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     // Long-press here picks the card up (see HoldToReorderHost); the swipe is on the whole card.
                     modifier = headerModifier
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        if (muscleGroup != null) Text(muscleGroup, style = MaterialTheme.typography.bodySmall)
+                        Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
+                        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.labelMedium)
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
@@ -352,14 +357,36 @@ private fun EditorExerciseCard(
     }
 }
 
+/** Shared stepper style: 34 dp circles, value 15.5 sp SemiBold. */
 @Composable
 private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onMinus) { Text("−") }
-            Text(value, modifier = Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onPlus) { Text("+") }
+            // The card is Fill, so the buttons use Surface to stay visible on it.
+            StepperButton("−", "Decrease $label", onMinus, enabled = true, container = AutoFitColors.Surface)
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(52.dp)
+            )
+            StepperButton("+", "Increase $label", onPlus, enabled = true, container = AutoFitColors.Surface)
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 360)
+@Composable
+private fun EditorCardPreview() {
+    AutoFitTheme {
+        Column(Modifier.padding(20.dp)) {
+            EditorExerciseCard(
+                exercise = RoutineExercise("Barbell Bench Press", 4, 6, 10, 2f),
+                detail = "Chest, Barbell",
+                onSets = {}, onRepLow = {}, onRepHigh = {}, onRir = {},
+                headerModifier = Modifier, onRemove = {}
+            )
         }
     }
 }

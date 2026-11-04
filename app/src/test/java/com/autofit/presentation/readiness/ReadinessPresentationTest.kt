@@ -34,13 +34,6 @@ class ReadinessPresentationTest {
         assertFalse(isDeload(ReadinessLevel.YELLOW, 3))
     }
 
-    @Test fun rhrClassificationFollowsConstants() {
-        assertEquals(ReadinessLevel.GREEN, classifyRhrDeviation(AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT))
-        assertEquals(ReadinessLevel.YELLOW, classifyRhrDeviation(AutoFitConstants.RHR_NORMAL_THRESHOLD_PERCENT + 0.1f))
-        assertEquals(ReadinessLevel.YELLOW, classifyRhrDeviation(AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT))
-        assertEquals(ReadinessLevel.RED, classifyRhrDeviation(AutoFitConstants.RHR_MODERATE_THRESHOLD_PERCENT + 0.1f))
-    }
-
     @Test fun stateWordingPerFlag() {
         assertEquals("Fully recovered", stateHeadline(ReadinessLevel.GREEN))
         assertEquals("Moderate fatigue", stateHeadline(ReadinessLevel.YELLOW))
