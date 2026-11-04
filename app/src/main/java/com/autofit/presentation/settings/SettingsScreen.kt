@@ -1,0 +1,141 @@
+package com.autofit.presentation.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.settings.AppSettings
+import com.autofit.domain.settings.SettingsRepository
+import com.autofit.domain.settings.togglePlate
+import com.autofit.presentation.common.BackTopAppBar
+import com.autofit.presentation.common.ui.ChoiceChip
+import com.autofit.presentation.common.ui.ScreenHeader
+import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.theme.AutoFitColors
+import com.autofit.presentation.theme.AutoFitTheme
+import com.autofit.presentation.workout.formatPlate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(private val repository: SettingsRepository) : ViewModel() {
+    private val _settings = MutableStateFlow(AppSettings())
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    init {
+        viewModelScope.launch { repository.observe().collect { _settings.value = it } }
+    }
+
+    fun setAutoWarmups(enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoWarmups(enabled) }
+    }
+
+    fun setBarWeight(kg: Double) {
+        viewModelScope.launch { repository.setBarWeightKg(kg) }
+    }
+
+    /** At least one plate must stay selected: [togglePlate] ignores removing the last one. */
+    fun togglePlateSelected(plate: Double) {
+        viewModelScope.launch { repository.setAvailablePlatesKg(togglePlate(_settings.value.availablePlatesKg, plate)) }
+    }
+
+    class Factory(private val repository: SettingsRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(repository) as T
+    }
+}
+
+@Composable
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    Column(modifier.fillMaxSize()) {
+        BackTopAppBar(title = "Settings", onBack = onBack)
+        SettingsContent(settings, viewModel::setAutoWarmups, viewModel::setBarWeight, viewModel::togglePlateSelected)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsContent(
+    settings: AppSettings,
+    onAutoWarmups: (Boolean) -> Unit,
+    onBarWeight: (Double) -> Unit,
+    onTogglePlate: (Double) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        ScreenHeader(title = "Settings")
+        Text("Workout", style = MaterialTheme.typography.labelMedium)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Automatic warm-up sets", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Added before your first heavy lift for each muscle. They never count toward progress.",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Switch(
+                checked = settings.autoWarmups,
+                onCheckedChange = onAutoWarmups,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AutoFitColors.Ink, checkedThumbColor = AutoFitColors.OnInk,
+                    uncheckedTrackColor = AutoFitColors.Fill, uncheckedThumbColor = AutoFitColors.TextDisabled,
+                    uncheckedBorderColor = AutoFitColors.Outline
+                )
+            )
+        }
+        SectionDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Bar weight", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoFitConstants.BAR_WEIGHT_OPTIONS_KG.forEach { kg ->
+                    ChoiceChip("${formatPlate(kg)} kg", selected = settings.barWeightKg == kg, onClick = { onBarWeight(kg) })
+                }
+            }
+        }
+        SectionDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Plates you have", style = MaterialTheme.typography.titleMedium)
+            Text("At least one plate stays selected.", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoFitConstants.DEFAULT_PLATES_KG.forEach { plate ->
+                    ChoiceChip("${formatPlate(plate)} kg", selected = plate in settings.availablePlatesKg, onClick = { onTogglePlate(plate) })
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 640)
+@Composable
+private fun SettingsPreview() {
+    AutoFitTheme { SettingsContent(AppSettings(availablePlatesKg = listOf(25.0, 20.0, 10.0, 5.0)), {}, {}, {}) }
+}

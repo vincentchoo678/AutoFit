@@ -126,7 +126,8 @@ fun RoutineEditorScreen(
                 showPicker = false
             },
             onClose = { showPicker = false },
-            modifier = modifier
+            modifier = modifier,
+            createExercise = { viewModel.createCustomExercise(it) }
         )
         return
     }

@@ -36,6 +36,13 @@ abstract class ExercisePerformanceDao {
     )
     abstract suspend fun getLastPerformanceForExercise(exerciseId: Long): ExercisePerformanceEntity?
 
+    /** All logged sets of an exercise, any workout (used only to decide whether a custom exercise can be deleted). */
+    @Query("SELECT COUNT(*) FROM exercise_performances WHERE exerciseId = :exerciseId")
+    abstract suspend fun countSetsForExercise(exerciseId: Long): Int
+
+    @Query("SELECT COUNT(DISTINCT workoutLogId) FROM exercise_performances WHERE exerciseId = :exerciseId")
+    abstract suspend fun countWorkoutsForExercise(exerciseId: Long): Int
+
     @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND setNumber = :setNumber")
     abstract suspend fun deleteSet(workoutLogId: Long, exerciseId: Long, setNumber: Int)
 

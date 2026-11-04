@@ -18,6 +18,12 @@ sealed interface SwapResult {
     /** Nothing in the library qualifies; no cache read and no AI call happened. */
     data object NoCandidates : SwapResult
 
+    /**
+     * There are local candidates but none the AI may see (only custom exercises, or the exercise being replaced is
+     * custom). No AI call happened; the user picks from the list.
+     */
+    data class LocalOnly(val candidates: List<MasterExercise>) : SwapResult
+
     data class Failed(
         val reason: AiFailureReason,
         /** Never empty: the fallback list. */

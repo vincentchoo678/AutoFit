@@ -96,6 +96,16 @@ class AutoFitApplication : Application() {
         com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository)
     }
 
+    val customExerciseManager: com.autofit.domain.exercise.CustomExerciseManager by lazy {
+        com.autofit.domain.exercise.CustomExerciseManager(masterExerciseRepository, routineRepository)
+    }
+
+    val settingsRepository: com.autofit.domain.settings.SettingsRepository by lazy {
+        com.autofit.data.settings.SharedPreferencesSettingsRepository(
+            getSharedPreferences(com.autofit.data.settings.SharedPreferencesSettingsRepository.FILE_NAME, MODE_PRIVATE)
+        )
+    }
+
     val historyRepository: com.autofit.domain.history.HistoryRepository by lazy {
         com.autofit.data.repository.HistoryRepositoryImpl(database.workoutLogDao(), database.masterExerciseDao())
     }
@@ -106,7 +116,8 @@ class AutoFitApplication : Application() {
 
     val masterExerciseRepository: MasterExerciseRepository by lazy {
         MasterExerciseRepositoryImpl(
-            masterExerciseDao = database.masterExerciseDao()
+            masterExerciseDao = database.masterExerciseDao(),
+            exercisePerformanceDao = database.exercisePerformanceDao()
         )
     }
 

@@ -36,7 +36,11 @@ import com.autofit.domain.model.isAvailableWith
 import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.domain.exercise.CustomExerciseResult
 import com.autofit.presentation.common.ui.SectionDivider
+import com.autofit.presentation.common.ui.TextAction
+import com.autofit.presentation.library.ExerciseDraft
+import com.autofit.presentation.library.ExerciseFormSheet
 import com.autofit.presentation.theme.AutoFitColors
 
 private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
@@ -52,9 +56,12 @@ fun ExercisePicker(
     alreadyInDay: Set<String>,
     onConfirm: (List<MasterExercise>) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Null hides the Create action. Custom exercises are local-only (never sent to the AI). */
+    createExercise: (suspend (ExerciseDraft) -> CustomExerciseResult)? = null
 ) {
     var query by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf("All") }
     var includeOtherEquipment by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
@@ -68,6 +75,20 @@ fun ExercisePicker(
             .filter { group == "All" || it.primaryMuscleGroup.equals(group, ignoreCase = true) }
             .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
             .sortedBy { it.name.lowercase() }
+    }
+
+    if (creating && createExercise != null) {
+        ExerciseFormSheet(
+            initialName = query.trim(),
+            editing = null,
+            submit = createExercise,
+            // Available immediately: it is added to the caller's list and pre-selected here.
+            onSaved = { created ->
+                creating = false
+                selectedIds = selectedIds + created.id
+            },
+            onDismiss = { creating = false }
+        )
     }
 
     Surface(modifier.fillMaxSize(), color = AutoFitColors.Surface) {
@@ -114,7 +135,14 @@ fun ExercisePicker(
 
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 if (visible.isEmpty()) {
-                    item { Text("No exercises match.", modifier = Modifier.padding(20.dp)) }
+                    item {
+                        Column(Modifier.padding(20.dp)) {
+                            Text("No exercises match.")
+                            if (createExercise != null && query.isNotBlank()) {
+                                TextAction("Create \"${query.trim()}\"", onClick = { creating = true })
+                            }
+                        }
+                    }
                 }
                 items(visible, key = { it.id }) { exercise ->
                     val isAdded = exercise.name.lowercase() in added

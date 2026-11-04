@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.exercise.CustomExerciseManager
+import com.autofit.domain.exercise.CustomExerciseResult
 import com.autofit.domain.model.AiOutcome
+import com.autofit.presentation.library.ExerciseDraft
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
@@ -24,7 +27,13 @@ import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.routine.defaultRoutineExercise
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.settings.AppSettings
+import com.autofit.domain.settings.SettingsRepository
 import com.autofit.domain.workout.FinishWorkoutUseCase
+import com.autofit.domain.workout.WarmupCandidate
+import com.autofit.domain.workout.WarmupStep
+import com.autofit.domain.workout.planWarmups
+import com.autofit.domain.workout.recomputeWarmups
 import com.autofit.domain.workout.LoggedSetRecord
 import com.autofit.domain.workout.PlannedRef
 import com.autofit.domain.workout.planResume
@@ -61,6 +70,12 @@ data class PlannedExercise(
     val targetRir: Float
 )
 
+/**
+ * One warm-up row. WARM-UP SETS NEVER COUNT: they live here, apart from [ActiveExerciseUiState.rows], and are never
+ * saved as performances, so no progression, volume, PR, readiness, history or AI path can see them.
+ */
+data class WarmupRowUiState(val id: Long, val label: String, val step: WarmupStep, val isDone: Boolean = false)
+
 data class ActiveExerciseUiState(
     val exercise: MasterExercise,
     val targetSets: Int,
@@ -78,8 +93,19 @@ data class ActiveExerciseUiState(
     /** Presentation-only: numbers from the existing prescription result, shown in the callout. */
     val prescription: PrescriptionInfo? = null,
     /** Presentation-only: drives the "Swapped in" / "Added" chip. */
-    val origin: ExerciseOrigin = ExerciseOrigin.PLANNED
+    val origin: ExerciseOrigin = ExerciseOrigin.PLANNED,
+    /** The last computed warm-up plan; compared to a fresh plan to know when a recompute actually changes anything. */
+    val warmupPlan: List<WarmupStep> = emptyList(),
+    /** Session-only warm-up rows (tickable, removable). Not saved, not counted. */
+    val warmups: List<WarmupRowUiState> = emptyList()
 )
+
+/**
+ * (ticked, total) WORKING sets of the session. Warm-up rows are deliberately not in [ActiveExerciseUiState.rows], so
+ * the progress bar, the "N sets" counts and the Finish warning (all built from rows) never include them.
+ */
+fun countWorkingSets(exercises: List<ActiveExerciseUiState>): Pair<Int, Int> =
+    exercises.sumOf { ex -> ex.rows.count { it.isDone } } to exercises.sumOf { it.rows.size }
 
 /** Timestamp-based so it stays correct across screen-off; never a decrementing counter. */
 data class RestTimerState(
@@ -111,7 +137,9 @@ data class WorkoutUiState(
     val allExercises: List<MasterExercise> = emptyList(),
     val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
     val isCompleted: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** Bar weight and plates for the plate calculator, read when the session starts. */
+    val settings: AppSettings = AppSettings()
 )
 
 private data class Prescription(
@@ -136,6 +164,8 @@ class WorkoutViewModel(
     private val suggestSwap: SuggestExerciseSwapUseCase,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val profileRepository: ProfileRepository,
+    private val customExercises: CustomExerciseManager,
+    private val settingsRepository: SettingsRepository,
     private val restAlert: RestAlert,
     private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase()
 ) : ViewModel() {
@@ -150,6 +180,8 @@ class WorkoutViewModel(
      * would be the unsafe direction to fail in.
      */
     private var readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW
+
+    private var settings: AppSettings = AppSettings()
 
     /**
      * The automatic assessment used for every prescription of this session. Computed ONCE at session start
@@ -188,11 +220,14 @@ class WorkoutViewModel(
             val resumed = resumeWorkoutId?.let { id -> workoutRepository.getUnfinishedWorkout()?.takeIf { it.id == id } }
             val startedAt = resumed?.startedAtMillis ?: System.currentTimeMillis()
             val workoutId = resumed?.id ?: workoutRepository.startWorkout(routineDayName, routineId)
-            val exerciseStates = if (resumed != null) {
+            settings = settingsRepository.current()
+            val builtStates = if (resumed != null) {
                 rebuildResumed(workoutId, allExercises)
             } else {
                 plannedExercises.map { planned -> buildExerciseState(planned, workoutId) }
             }
+            // Warm-ups are recomputed fresh every time (a resumed session does not restore warm-up ticks).
+            val exerciseStates = withWarmups(builtStates)
 
             _uiState.update {
                 it.copy(
@@ -204,6 +239,7 @@ class WorkoutViewModel(
                     readinessHasData = assessed.hasData,
                     allExercises = allExercises,
                     availableEquipment = equipment,
+                    settings = settings,
                     exercises = exerciseStates
                 )
             }
@@ -379,6 +415,62 @@ class WorkoutViewModel(
                 edited.copy(errorField = null)
             }
         }
+        // Editing the first set's weight changes the working weight the warm-ups are built from.
+        if (field == SetField.WEIGHT && setNumber == _uiState.value.exercises.getOrNull(exerciseIndex)?.rows?.firstOrNull()?.setNumber) {
+            refreshWarmups()
+        }
+    }
+
+    // ------------------------------------------------------------------ warm-ups
+
+    private fun candidatesOf(exercises: List<ActiveExerciseUiState>): List<WarmupCandidate> = exercises.map { ex ->
+        WarmupCandidate(
+            muscleGroup = ex.exercise.primaryMuscleGroup,
+            isCompound = ex.exercise.isCompound,
+            // Rep-based bodyweight work has no external weight to warm up to.
+            isWeighted = !ex.exercise.equipmentType.equals("Bodyweight", ignoreCase = true) &&
+                ex.prescription?.basis != OverloadBasis.REPS,
+            isBarbell = Equipment.BARBELL in ex.exercise.requiredEquipment,
+            workingKg = ex.rows.firstOrNull()?.kgText?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
+        )
+    }
+
+    /**
+     * Plans warm-ups for the whole session and applies them where the plan changed AND no working set of that exercise
+     * is ticked. An unchanged plan is left alone, which keeps the user's ticks and removed rows.
+     */
+    private fun withWarmups(exercises: List<ActiveExerciseUiState>): List<ActiveExerciseUiState> {
+        val plans = planWarmups(candidatesOf(exercises), settings.autoWarmups, settings.barWeightKg, settings.availablePlatesKg)
+        return exercises.mapIndexed { i, ex ->
+            val fresh = plans[i]
+            if (fresh == ex.warmupPlan) {
+                ex
+            } else {
+                val rebuilt = ex.copy(
+                    warmupPlan = fresh,
+                    warmups = fresh.mapIndexed { n, step -> WarmupRowUiState(nextRowId++, "W${n + 1}", step) }
+                )
+                recomputeWarmups(ex, rebuilt, anyWorkingSetTicked = ex.rows.any { it.isDone })
+            }
+        }
+    }
+
+    private fun refreshWarmups() {
+        _uiState.update { st -> st.copy(exercises = withWarmups(st.exercises)) }
+    }
+
+    /** Session-only: no rest timer, nothing is saved. */
+    fun onToggleWarmup(exerciseIndex: Int, warmupId: Long) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { ex ->
+            ex.copy(warmups = ex.warmups.map { if (it.id == warmupId) it.copy(isDone = !it.isDone) else it })
+        }
+    }
+
+    /** Swipe to remove one warm-up row (this session only). */
+    fun onRemoveWarmup(exerciseIndex: Int, warmupId: Long) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { ex -> ex.copy(warmups = ex.warmups.filterNot { it.id == warmupId }) }
     }
 
     fun onToggleSet(exerciseIndex: Int, setNumber: Int) {
@@ -502,7 +594,16 @@ class WorkoutViewModel(
                 restTimer = st.restTimer?.copy(exerciseIndex = remapTimerExerciseIndex(st.restTimer.exerciseIndex, from, to))
             )
         }
+        refreshWarmups() // "first compound for the muscle" depends on the order
     }
+
+    /** Creates a custom exercise from the picker; on success it joins this session's picker list at once. */
+    suspend fun createCustomExercise(draft: ExerciseDraft): CustomExerciseResult =
+        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound).also { result ->
+            if (result is CustomExerciseResult.Saved) {
+                _uiState.update { it.copy(allExercises = (it.allExercises + result.exercise).sortedBy { e -> e.name.lowercase() }) }
+            }
+        }
 
     /** Appends picked exercises for THIS session only (the saved routine is untouched). */
     fun addExercises(masters: List<MasterExercise>) {
@@ -514,6 +615,7 @@ class WorkoutViewModel(
                 val fresh = buildNewExerciseState(master, workoutId)
                 if (discarded) return@launch
                 _uiState.update { it.copy(exercises = it.exercises + fresh.copy(origin = ExerciseOrigin.ADDED)) }
+                refreshWarmups()
             }
         }
     }
@@ -607,6 +709,7 @@ class WorkoutViewModel(
                 is SwapResult.Suggested ->
                     SwapSheetState.Suggestion(id, name, result.exercise, result.reason, result.source == SwapSource.CACHE, result.candidates)
                 SwapResult.NoCandidates -> SwapSheetState.NoCandidates(name)
+                is SwapResult.LocalOnly -> SwapSheetState.CandidateList(id, name, result.candidates)
                 is SwapResult.Failed -> SwapSheetState.Failed(id, name, result.reason, result.candidates)
             }
             _uiState.update { it.copy(swapSheet = next) }
@@ -666,6 +769,7 @@ class WorkoutViewModel(
             if (discarded) return@launch
             val at = _uiState.value.exercises.indexOfFirst { it.exercise.id == exerciseId }
             if (at >= 0) updateExercise(at) { fresh.copy(origin = ExerciseOrigin.SWAPPED) }
+            refreshWarmups()
         }
     }
 
@@ -758,6 +862,8 @@ class WorkoutViewModel(
         private val suggestSwap: SuggestExerciseSwapUseCase,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val profileRepository: ProfileRepository,
+        private val customExercises: CustomExerciseManager,
+        private val settingsRepository: SettingsRepository,
         private val restAlert: RestAlert
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -774,6 +880,8 @@ class WorkoutViewModel(
                 suggestSwap = suggestSwap,
                 masterExerciseRepository = masterExerciseRepository,
                 profileRepository = profileRepository,
+                customExercises = customExercises,
+                settingsRepository = settingsRepository,
                 restAlert = restAlert
             ) as T
         }

@@ -103,6 +103,40 @@ object AutoFitConstants {
     /** A workout started less than this many hours ago can be resumed; older ones are saved or discarded. */
     const val RESUME_MAX_AGE_HOURS = 12
 
+    // ---- Exercise library ----
+    /** The seeded library must keep at least this many exercises (it only ever grows). */
+    const val LIBRARY_MIN_SIZE = 160
+
+    /** Per major muscle group, how many exercises each equipment profile must be able to do. */
+    const val MIN_EXERCISES_PER_GROUP_BODYWEIGHT = 3
+    const val MIN_EXERCISES_PER_GROUP_BANDS = 4
+    const val MIN_EXERCISES_PER_GROUP_DUMBBELLS = 4
+    const val MIN_EXERCISES_PER_GROUP_GYM = 8
+
+    // ---- Custom exercises ----
+    const val CUSTOM_NAME_MIN = 2
+    const val CUSTOM_NAME_MAX = 40
+
+    // ---- Warm-ups, plates and settings ----
+    /** Warm-ups only for a working weight of at least this many kg. */
+    const val WARMUP_MIN_WORKING_KG = 30.0
+
+    /** Non-barbell warm-up steps lighter than this are dropped. */
+    const val WARMUP_MIN_STEP_KG = 5.0
+
+    /** The single "Empty bar" warm-up set. */
+    const val WARMUP_EMPTY_BAR_REPS = 10
+
+    /** (fraction of the working weight, reps), light to heavy. */
+    val WARMUP_STEPS: List<Pair<Double, Int>> = listOf(0.40 to 8, 0.60 to 5, 0.80 to 3)
+
+    const val DEFAULT_BAR_KG = 20.0
+    val BAR_WEIGHT_OPTIONS_KG: List<Double> = listOf(20.0, 15.0, 10.0)
+    val DEFAULT_PLATES_KG: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+
+    /** The plate calculator's +/- stepper. */
+    const val PLATE_TARGET_STEP_KG = 2.5
+
     // ---- Rounding ----
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f

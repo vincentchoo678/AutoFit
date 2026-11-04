@@ -40,10 +40,30 @@ interface MasterExerciseDao {
     suspend fun count(): Int
 
     /** Updates an existing row IN PLACE (by name) so its id, and the workout history using it, are preserved. */
+    // isCustom = 0: the seed sync must never modify a user's own exercise.
     @Query(
         """UPDATE master_exercises
            SET primaryMuscleGroup = :muscle, equipmentType = :type, requiredEquipment = :required, isCompound = :compound
-           WHERE name = :name COLLATE NOCASE"""
+           WHERE name = :name COLLATE NOCASE AND isCustom = 0"""
     )
     suspend fun updateByName(name: String, muscle: String, type: String, required: String, compound: Boolean)
+
+    /** Names of the user's own exercises (the seed sync skips a seed row that collides with one). */
+    @Query("SELECT name FROM master_exercises WHERE isCustom = 1")
+    suspend fun customNames(): List<String>
+
+    /** ABORT on the unique name index: a clash is reported to the caller instead of silently ignored. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertOne(entity: MasterExerciseEntity): Long
+
+    // Name is NOT updatable: routines reference exercises by name. isCustom = 1: library rows are never edited here.
+    @Query(
+        """UPDATE master_exercises
+           SET primaryMuscleGroup = :muscle, equipmentType = :type, requiredEquipment = :required, isCompound = :compound
+           WHERE id = :id AND isCustom = 1"""
+    )
+    suspend fun updateCustom(id: Long, muscle: String, type: String, required: String, compound: Boolean)
+
+    @Query("DELETE FROM master_exercises WHERE id = :id AND isCustom = 1")
+    suspend fun deleteCustom(id: Long)
 }

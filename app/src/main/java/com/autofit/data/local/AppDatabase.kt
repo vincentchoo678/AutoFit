@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
         UserProfileEntity::class,
         BodyMeasurementEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -142,6 +142,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Every existing exercise is a library exercise. Columns are ADDED, never rebuilt, so ids survive.
+                db.execSQL("ALTER TABLE `master_exercises` ADD COLUMN `isCustom` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -163,7 +170,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .addCallback(AutoFitDatabaseCallback(applicationScope))
                 .build()
         }

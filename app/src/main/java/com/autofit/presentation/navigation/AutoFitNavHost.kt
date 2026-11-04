@@ -44,6 +44,12 @@ import com.autofit.presentation.history.HistoryViewModel
 import com.autofit.presentation.history.WorkoutDetailScreen
 import com.autofit.presentation.history.WorkoutDetailViewModel
 import com.autofit.domain.measurements.MeasurementType
+import com.autofit.presentation.settings.SettingsScreen
+import com.autofit.presentation.settings.SettingsViewModel
+import com.autofit.presentation.library.ExerciseDetailScreen
+import com.autofit.presentation.library.ExerciseDetailViewModel
+import com.autofit.presentation.library.LibraryScreen
+import com.autofit.presentation.library.LibraryViewModel
 import com.autofit.presentation.measurements.MeasurementDetailScreen
 import com.autofit.presentation.measurements.MeasurementDetailViewModel
 import com.autofit.presentation.measurements.MeasurementsScreen
@@ -78,6 +84,11 @@ private object AutoFitRoutes {
     const val PROFILE_HUB = "profile_hub"
     const val HOW_AI = "how_ai"
     const val MEASUREMENTS = "measurements"
+    const val LIBRARY = "library"
+    const val SETTINGS = "settings"
+    const val ARG_LIBRARY_EXERCISE_ID = "libraryExerciseId"
+    const val LIBRARY_DETAIL_PATTERN = "library_exercise/{$ARG_LIBRARY_EXERCISE_ID}"
+    fun libraryExercise(id: Long) = "library_exercise/$id"
     const val MEASUREMENT_DETAIL = "measurement_detail"
     const val ARG_MEASUREMENT_TYPE = "measurementType"
     const val MEASUREMENT_DETAIL_PATTERN = "$MEASUREMENT_DETAIL/{$ARG_MEASUREMENT_TYPE}"
@@ -290,7 +301,9 @@ fun AutoFitNavHost(
                 onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
                 onOpenHealthConnect = { navController.navigate(AutoFitRoutes.READINESS) },
                 onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
-                onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) }
+                onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) },
+                onOpenLibrary = { navController.navigate(AutoFitRoutes.LIBRARY) },
+                onOpenSettings = { navController.navigate(AutoFitRoutes.SETTINGS) }
             )
         }
 
@@ -330,6 +343,42 @@ fun AutoFitNavHost(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) }
+            )
+        }
+
+        composable(AutoFitRoutes.SETTINGS) {
+            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(application.settingsRepository))
+            SettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(AutoFitRoutes.LIBRARY) {
+            val viewModel: LibraryViewModel = viewModel(
+                factory = LibraryViewModel.Factory(
+                    application.masterExerciseRepository, application.profileRepository, application.customExerciseManager
+                )
+            )
+            LibraryScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onOpenExercise = { navController.navigate(AutoFitRoutes.libraryExercise(it)) }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.LIBRARY_DETAIL_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_LIBRARY_EXERCISE_ID) { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong(AutoFitRoutes.ARG_LIBRARY_EXERCISE_ID) ?: -1L
+            val viewModel: ExerciseDetailViewModel = viewModel(
+                factory = ExerciseDetailViewModel.Factory(
+                    id, application.masterExerciseRepository, application.profileRepository,
+                    application.historyRepository, application.customExerciseManager
+                )
+            )
+            ExerciseDetailScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onOpenProgress = { navController.navigate(AutoFitRoutes.exerciseProgress(it)) }
             )
         }
 
@@ -551,7 +600,8 @@ fun AutoFitNavHost(
                     routineId = editorRoutineId,
                     routineRepository = application.routineRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
-                    profileRepository = application.profileRepository
+                    profileRepository = application.profileRepository,
+                    customExercises = application.customExerciseManager
                 )
             )
             // Back to Routine selection, which observes the saved routine and updates by itself.
@@ -600,6 +650,8 @@ fun AutoFitNavHost(
                         suggestSwap = application.suggestExerciseSwap,
                         masterExerciseRepository = application.masterExerciseRepository,
                         profileRepository = application.profileRepository,
+                        customExercises = application.customExerciseManager,
+                        settingsRepository = application.settingsRepository,
                         restAlert = VibratorRestAlert(application)
                     )
                 )

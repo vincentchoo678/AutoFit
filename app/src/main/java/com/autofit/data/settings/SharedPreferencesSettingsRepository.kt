@@ -1,0 +1,55 @@
+package com.autofit.data.settings
+
+import android.content.SharedPreferences
+import com.autofit.domain.settings.AppSettings
+import com.autofit.domain.settings.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Settings on the platform SharedPreferences (no new dependency), behind the domain [SettingsRepository] port.
+ * The current value is kept in a StateFlow that is refreshed after every write, so observers update at once.
+ */
+class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) : SettingsRepository {
+
+    private val state = MutableStateFlow(read())
+
+    override fun observe(): Flow<AppSettings> = state.asStateFlow()
+
+    override suspend fun current(): AppSettings = state.value
+
+    override suspend fun setAutoWarmups(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_WARMUPS, enabled).apply()
+        state.value = read()
+    }
+
+    override suspend fun setBarWeightKg(kg: Double) {
+        prefs.edit().putFloat(KEY_BAR_KG, kg.toFloat()).apply()
+        state.value = read()
+    }
+
+    override suspend fun setAvailablePlatesKg(plates: List<Double>) {
+        if (plates.isEmpty()) return // at least one plate must stay selected
+        prefs.edit().putString(KEY_PLATES, plates.joinToString(",")).apply()
+        state.value = read()
+    }
+
+    private fun read(): AppSettings {
+        val defaults = AppSettings()
+        val plates = prefs.getString(KEY_PLATES, null)
+            ?.split(",")?.mapNotNull { it.trim().toDoubleOrNull() }?.filter { it > 0 }?.takeIf { it.isNotEmpty() }
+        return AppSettings(
+            autoWarmups = prefs.getBoolean(KEY_AUTO_WARMUPS, defaults.autoWarmups),
+            barWeightKg = prefs.getFloat(KEY_BAR_KG, defaults.barWeightKg.toFloat()).toDouble(),
+            availablePlatesKg = plates ?: defaults.availablePlatesKg
+        )
+    }
+
+    companion object {
+        const val FILE_NAME = "autofit_settings"
+        private const val KEY_AUTO_WARMUPS = "auto_warmups"
+        private const val KEY_BAR_KG = "bar_weight_kg"
+        private const val KEY_PLATES = "available_plates_kg"
+    }
+}

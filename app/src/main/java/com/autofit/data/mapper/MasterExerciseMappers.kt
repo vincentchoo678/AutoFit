@@ -9,7 +9,8 @@ fun MasterExerciseEntity.toDomain(): MasterExercise = MasterExercise(
     primaryMuscleGroup = primaryMuscleGroup,
     equipmentType = equipmentType,
     isCompound = isCompound,
-    requiredEquipment = parseEquipmentSet(requiredEquipment)
+    requiredEquipment = parseEquipmentSet(requiredEquipment),
+    isCustom = isCustom
 )
 
 fun MasterExercise.toEntity(): MasterExerciseEntity = MasterExerciseEntity(
@@ -18,5 +19,6 @@ fun MasterExercise.toEntity(): MasterExerciseEntity = MasterExerciseEntity(
     primaryMuscleGroup = primaryMuscleGroup,
     equipmentType = equipmentType,
     isCompound = isCompound,
-    requiredEquipment = requiredEquipment.toDbString()
+    requiredEquipment = requiredEquipment.toDbString(),
+    isCustom = isCustom
 )

@@ -15,20 +15,26 @@ class SuggestExerciseSwapUseCase(
         availableEquipment: Set<Equipment>,
         exercisesInWorkout: Set<String>
     ): SwapResult {
+        // Everything doable locally, ranked and uncapped, custom exercises included: the "Pick from a list" list.
         val candidates = selectSwapCandidates(current, library, availableEquipment, exercisesInWorkout)
         if (candidates.isEmpty()) return SwapResult.NoCandidates
+
+        // AI BOUNDARY: custom exercises are user-entered text and never go to the AI, neither as a candidate nor as
+        // the exercise being replaced. Then the user simply picks from the list.
+        val aiCandidates = capForAi(candidates) // custom removed, then capped: the cap is for the AI list only
+        if (current.isCustom || aiCandidates.isEmpty()) return SwapResult.LocalOnly(candidates)
 
         // CACHE FIRST, but re-checked against TODAY's candidates: a cached row may need equipment
         // the user no longer has, or already be in this workout. Stale rows are left alone and
         // simply skipped; a fresh AI answer is saved next to them and ranks in time.
-        val byName = candidates.associateBy { it.name.lowercase() }
+        val byName = aiCandidates.associateBy { it.name.lowercase() }
         val cachedHit = cache.getCachedSubstitutes(current.id).firstNotNullOfOrNull { byName[it.name.lowercase()] }
         if (cachedHit != null) {
             cache.recordCacheHit(current.id, cachedHit.id)
             return SwapResult.Suggested(cachedHit, reason = null, source = SwapSource.CACHE, candidates = candidates)
         }
 
-        val choice = when (val outcome = ai.chooseSubstitute(current, candidates)) {
+        val choice = when (val outcome = ai.chooseSubstitute(current, aiCandidates)) {
             is AiOutcome.Failure -> return SwapResult.Failed(outcome.reason, candidates)
             is AiOutcome.Success -> outcome.data
         }

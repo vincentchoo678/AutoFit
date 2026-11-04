@@ -3,6 +3,7 @@ package com.autofit.data.local
 import com.autofit.data.local.entity.MasterExerciseSeedData
 import com.autofit.data.mapper.parseEquipmentSet
 import com.autofit.data.mapper.toDomain
+import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.isAvailableWith
 import org.junit.Assert.assertEquals
@@ -49,8 +50,96 @@ class MasterExerciseSeedDataTest {
     }
 
     @Test
-    fun libraryHas84ExercisesIncludingTheOriginal27() {
-        assertEquals(84, seed.size)
+    fun libraryKeepsTheOriginal84_andHasGrownToAtLeast160() {
+        // Only ADD: history and routines reference exercises, and the seed sync matches by name.
+        val original84 = listOf(
+            "Barbell Bench Press",
+            "Dumbbell Bench Press",
+            "Incline Dumbbell Press",
+            "Push-Up",
+            "Cable Fly",
+            "Barbell Row",
+            "Lat Pulldown",
+            "Pull-Up",
+            "Seated Cable Row",
+            "Deadlift",
+            "Barbell Squat",
+            "Leg Press",
+            "Romanian Deadlift",
+            "Walking Lunge",
+            "Leg Extension",
+            "Leg Curl",
+            "Overhead Press",
+            "Dumbbell Shoulder Press",
+            "Lateral Raise",
+            "Face Pull",
+            "Barbell Curl",
+            "Dumbbell Curl",
+            "Triceps Pushdown",
+            "Close-Grip Bench Press",
+            "Plank",
+            "Hanging Leg Raise",
+            "Cable Crunch",
+            "Bodyweight Squat",
+            "Reverse Lunge",
+            "Bulgarian Split Squat",
+            "Glute Bridge",
+            "Single-Leg Glute Bridge",
+            "Standing Calf Raise",
+            "Pike Push-Up",
+            "Diamond Push-Up",
+            "Decline Push-Up",
+            "Superman",
+            "Dead Bug",
+            "Bicycle Crunch",
+            "Mountain Climber",
+            "Side Plank",
+            "Lying Leg Raise",
+            "Bench Dip",
+            "Dumbbell Row",
+            "Goblet Squat",
+            "Dumbbell Romanian Deadlift",
+            "Dumbbell Floor Press",
+            "Dumbbell Fly",
+            "Hammer Curl",
+            "Overhead Triceps Extension",
+            "Rear Delt Fly",
+            "Dumbbell Shrug",
+            "Arnold Press",
+            "Dumbbell Calf Raise",
+            "Dumbbell Bulgarian Split Squat",
+            "Dumbbell Step-Up",
+            "Dumbbell Hip Thrust",
+            "Incline Dumbbell Curl",
+            "Dumbbell Skull Crusher",
+            "Chin-Up",
+            "Hanging Knee Raise",
+            "Incline Barbell Bench Press",
+            "Front Squat",
+            "Barbell Hip Thrust",
+            "Lying Barbell Triceps Extension",
+            "Band Pull-Apart",
+            "Band Row",
+            "Band Chest Press",
+            "Band Biceps Curl",
+            "Band Triceps Pushdown",
+            "Kettlebell Swing",
+            "Kettlebell Goblet Squat",
+            "Kettlebell Overhead Press",
+            "Machine Chest Press",
+            "Pec Deck",
+            "Machine Shoulder Press",
+            "Machine Row",
+            "Hack Squat",
+            "Seated Calf Raise",
+            "Cable Lateral Raise",
+            "Cable Curl",
+            "Overhead Cable Triceps Extension",
+            "Straight-Arm Pulldown",
+            "Cable Pull-Through"
+        )
+        assertEquals(original84, seed.take(84).map { it.name })
+        assertTrue("library has ${seed.size} exercises", seed.size >= AutoFitConstants.LIBRARY_MIN_SIZE)
         val original27 = listOf(
             "Barbell Bench Press", "Dumbbell Bench Press", "Incline Dumbbell Press", "Push-Up", "Cable Fly",
             "Barbell Row", "Lat Pulldown", "Pull-Up", "Seated Cable Row", "Deadlift",
@@ -79,5 +168,40 @@ class MasterExerciseSeedDataTest {
         assertEquals(setOf(Equipment.DUMBBELLS, Equipment.BENCH), requirementsOf("Dumbbell Bench Press"))
         assertEquals(setOf(Equipment.PULL_UP_BAR), requirementsOf("Pull-Up"))
         assertEquals(emptySet<Equipment>(), requirementsOf("Push-Up"))
+    }
+
+    // ---- Coverage per equipment profile (v8 library expansion) ----
+
+    private val majorGroups = listOf("Chest", "Back", "Shoulders", "Arms", "Legs", "Core")
+    // Biceps and triceps live under "Arms"; quads, hamstrings and glutes under "Legs".
+
+    private fun assertCoverage(profileName: String, owned: Set<Equipment>, minimum: Int) {
+        val available = domain.filter { it.isAvailableWith(owned) }
+        majorGroups.forEach { group ->
+            val n = available.count { it.primaryMuscleGroup == group }
+            assertTrue("$profileName: $group has $n, needs $minimum", n >= minimum)
+        }
+    }
+
+    @Test
+    fun coverage_bodyweightOnly() =
+        assertCoverage("bodyweight only", emptySet(), AutoFitConstants.MIN_EXERCISES_PER_GROUP_BODYWEIGHT)
+
+    @Test
+    fun coverage_bandsOnly() =
+        assertCoverage("bands only", setOf(Equipment.RESISTANCE_BANDS), AutoFitConstants.MIN_EXERCISES_PER_GROUP_BANDS)
+
+    @Test
+    fun coverage_dumbbellsOnly() =
+        assertCoverage("dumbbells only", setOf(Equipment.DUMBBELLS), AutoFitConstants.MIN_EXERCISES_PER_GROUP_DUMBBELLS)
+
+    @Test
+    fun coverage_fullGym() =
+        assertCoverage("full gym", Equipment.entries.toSet(), AutoFitConstants.MIN_EXERCISES_PER_GROUP_GYM)
+
+    @Test
+    fun equipmentTypesAreKnownValues() {
+        val known = setOf("Barbell", "Dumbbell", "Bodyweight", "Cable", "Machine", "Band", "Kettlebell")
+        seed.forEach { assertTrue("${it.name} has equipment type '${it.equipmentType}'", it.equipmentType in known) }
     }
 }

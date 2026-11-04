@@ -42,13 +42,18 @@ class RoutinePayloadBuilder(
         // Only offer exercises whose requirements the user FULLY has. CloudAiRepositoryImpl
         // re-checks the response against this same list (fail-closed), after the master-list guardrail.
         val owned = profile.availableEquipment
-        val allowed = masterExerciseRepository.getAll()
-            .filter { it.isAvailableWith(owned) }
+        val library = masterExerciseRepository.getAll()
+        // AI BOUNDARY: custom exercises are user-entered text and are NEVER sent to the AI, so they are left out of
+        // the allowed list. (The equipment guardrail then also rejects any AI answer that names one.)
+        val allowed = library
+            .filter { it.isAvailableWith(owned) && !it.isCustom }
             .map { it.name }
+        // The same rule applies to the two recent workouts: a custom exercise's name must not leak through them.
+        val customNames = library.filter { it.isCustom }.map { it.name.lowercase() }.toSet()
 
         return RoutineGenerationRequestPayload(
             profile = profile.toDto(),
-            recentWorkouts = recentWorkouts.map { it.toCompressedDto() },
+            recentWorkouts = recentWorkouts.map { it.toCompressedDto(customNames) },
             allowedExercises = allowed
         )
     }
@@ -62,8 +67,9 @@ private fun UserProfile.toDto(): ProfileMetadataDto = ProfileMetadataDto(
     equipmentAccess = availableEquipment.sortedBy { it.ordinal }.map { it.toDbToken() }
 )
 
-private fun CompletedWorkoutSummary.toCompressedDto(): CompressedWorkoutDto {
+private fun CompletedWorkoutSummary.toCompressedDto(customNames: Set<String>): CompressedWorkoutDto {
     val exercises = sets
+        .filter { it.exerciseName.lowercase() !in customNames }
         .groupBy { it.exerciseName }
         .map { (name, setList) ->
             CompressedExerciseDto(

@@ -26,7 +26,12 @@ data class MasterExerciseEntity(
      * Comma-separated Equipment tokens (see data/mapper/EquipmentMappers.kt); empty = bodyweight.
      * The SQL default must stay '' to match MIGRATION_3_4's ADD COLUMN.
      */
-    @ColumnInfo(defaultValue = "''") val requiredEquipment: String = ""
+    @ColumnInfo(defaultValue = "''") val requiredEquipment: String = "",
+    /**
+     * True for exercises the USER created (free text). They are never sent to the AI and the seed sync never
+     * touches them. The SQL default must stay 0 to match MIGRATION_7_8's ADD COLUMN.
+     */
+    @ColumnInfo(defaultValue = "0") val isCustom: Boolean = false
 )
 
 /**
@@ -149,6 +154,118 @@ object MasterExerciseSeedData {
         ex("Cable Curl", "Arms", "Cable", "CABLE_STATION", false),
         ex("Overhead Cable Triceps Extension", "Arms", "Cable", "CABLE_STATION", false),
         ex("Straight-Arm Pulldown", "Back", "Cable", "CABLE_STATION", false),
-        ex("Cable Pull-Through", "Legs", "Cable", "CABLE_STATION", true)
+        ex("Cable Pull-Through", "Legs", "Cable", "CABLE_STATION", true),
+
+        // ---- Added in v8: Bodyweight: back, chest, shoulders, arms (thin spots first) ----
+        ex("Inverted Row (Table)", "Back", "Bodyweight", BW, true),
+        ex("Doorframe Row", "Back", "Bodyweight", BW, true),
+        ex("Towel Row", "Back", "Bodyweight", BW, true),
+        ex("Prone Y Raise", "Back", "Bodyweight", BW, false),
+        ex("Reverse Snow Angel", "Back", "Bodyweight", BW, false),
+        ex("Wide Push-Up", "Chest", "Bodyweight", BW, true),
+        ex("Incline Push-Up", "Chest", "Bodyweight", BW, true),
+        ex("Archer Push-Up", "Chest", "Bodyweight", BW, true),
+        ex("Push-Up Plus", "Chest", "Bodyweight", BW, false),
+        ex("Wall Handstand Push-Up", "Shoulders", "Bodyweight", BW, true),
+        ex("Shoulder Tap", "Shoulders", "Bodyweight", BW, false),
+        ex("Plank Up-Down", "Shoulders", "Bodyweight", BW, true),
+        ex("Bear Crawl", "Shoulders", "Bodyweight", BW, true),
+        ex("Pseudo Planche Push-Up", "Arms", "Bodyweight", BW, true),
+        ex("Bodyweight Triceps Extension", "Arms", "Bodyweight", BW, false),
+        ex("Isometric Towel Curl", "Arms", "Bodyweight", BW, false),
+
+        // ---- Added in v8: Bodyweight: core, legs and glutes at home ----
+        ex("Hollow Hold", "Core", "Bodyweight", BW, false),
+        ex("V-Up", "Core", "Bodyweight", BW, false),
+        ex("Reverse Crunch", "Core", "Bodyweight", BW, false),
+        ex("Bird Dog", "Core", "Bodyweight", BW, false),
+        ex("Russian Twist", "Core", "Bodyweight", BW, false),
+        ex("Flutter Kick", "Core", "Bodyweight", BW, false),
+        ex("Jump Squat", "Legs", "Bodyweight", BW, true),
+        ex("Wall Sit", "Legs", "Bodyweight", BW, false),
+        ex("Cossack Squat", "Legs", "Bodyweight", BW, true),
+        ex("Single-Leg Romanian Deadlift", "Legs", "Bodyweight", BW, true),
+        ex("Hamstring Walkout", "Legs", "Bodyweight", BW, false),
+        ex("Donkey Kick", "Legs", "Bodyweight", BW, false),
+        ex("Lateral Lunge", "Legs", "Bodyweight", BW, true),
+        ex("Curtsy Lunge", "Legs", "Bodyweight", BW, true),
+        ex("Frog Pump", "Legs", "Bodyweight", BW, false),
+        ex("Single-Leg Calf Raise", "Legs", "Bodyweight", BW, false),
+
+        // ---- Added in v8: More resistance bands ----
+        ex("Band Pulldown", "Back", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Deadlift", "Back", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Face Pull", "Shoulders", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Lateral Raise", "Shoulders", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Overhead Press", "Shoulders", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Squat", "Legs", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Good Morning", "Legs", "Band", "RESISTANCE_BANDS", true),
+        ex("Band Glute Kickback", "Legs", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Fly", "Chest", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Overhead Triceps Extension", "Arms", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Woodchop", "Core", "Band", "RESISTANCE_BANDS", false),
+        ex("Band Pallof Press", "Core", "Band", "RESISTANCE_BANDS", false),
+
+        // ---- Added in v8: More dumbbells ----
+        ex("Dumbbell Pullover", "Back", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Renegade Row", "Back", "Dumbbell", "DUMBBELLS", true),
+        ex("Chest-Supported Dumbbell Row", "Back", "Dumbbell", "DUMBBELLS,BENCH", true),
+        ex("Dumbbell Deadlift", "Back", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Front Raise", "Shoulders", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Upright Row", "Shoulders", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Push Press", "Shoulders", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Sumo Squat", "Legs", "Dumbbell", "DUMBBELLS", true),
+        ex("Dumbbell Glute Bridge", "Legs", "Dumbbell", "DUMBBELLS", true),
+        ex("Concentration Curl", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Zottman Curl", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Triceps Kickback", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Wrist Curl", "Arms", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Russian Twist", "Core", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Side Bend", "Core", "Dumbbell", "DUMBBELLS", false),
+        ex("Dumbbell Squeeze Press", "Chest", "Dumbbell", "DUMBBELLS", true),
+        ex("Decline Dumbbell Press", "Chest", "Dumbbell", "DUMBBELLS,BENCH", true),
+
+        // ---- Added in v8: Gym: cable, machine and barbell variety ----
+        ex("Cable Crossover", "Chest", "Cable", "CABLE_STATION", false),
+        ex("Low-to-High Cable Fly", "Chest", "Cable", "CABLE_STATION", false),
+        ex("Smith Machine Bench Press", "Chest", "Machine", "MACHINES", true),
+        ex("Incline Machine Press", "Chest", "Machine", "MACHINES", true),
+        ex("Single-Arm Cable Row", "Back", "Cable", "CABLE_STATION", true),
+        ex("Close-Grip Lat Pulldown", "Back", "Cable", "CABLE_STATION", true),
+        ex("T-Bar Row", "Back", "Barbell", "BARBELL", true),
+        ex("Pendlay Row", "Back", "Barbell", "BARBELL", true),
+        ex("Assisted Pull-Up Machine", "Back", "Machine", "MACHINES", true),
+        ex("Rack Pull", "Back", "Barbell", "BARBELL", true),
+        ex("Sumo Deadlift", "Back", "Barbell", "BARBELL", true),
+        ex("Good Morning", "Legs", "Barbell", "BARBELL", true),
+        ex("Reverse Pec Deck", "Shoulders", "Machine", "MACHINES", false),
+        ex("Barbell Upright Row", "Shoulders", "Barbell", "BARBELL", true),
+        ex("Push Press", "Shoulders", "Barbell", "BARBELL", true),
+        ex("Cable Rear Delt Fly", "Shoulders", "Cable", "CABLE_STATION", false),
+        ex("Barbell Shrug", "Shoulders", "Barbell", "BARBELL", false),
+        ex("Preacher Curl", "Arms", "Barbell", "BARBELL,BENCH", false),
+        ex("Machine Preacher Curl", "Arms", "Machine", "MACHINES", false),
+        ex("Cable Hammer Curl", "Arms", "Cable", "CABLE_STATION", false),
+        ex("Machine Triceps Dip", "Arms", "Machine", "MACHINES", true),
+        ex("Cable Triceps Kickback", "Arms", "Cable", "CABLE_STATION", false),
+        ex("Reverse Barbell Curl", "Arms", "Barbell", "BARBELL", false),
+        ex("Leg Press Calf Raise", "Legs", "Machine", "MACHINES", false),
+        ex("Smith Machine Squat", "Legs", "Machine", "MACHINES", true),
+        ex("Barbell Lunge", "Legs", "Barbell", "BARBELL", true),
+        ex("Barbell Glute Bridge", "Legs", "Barbell", "BARBELL", true),
+        ex("Hip Abduction Machine", "Legs", "Machine", "MACHINES", false),
+        ex("Hip Adduction Machine", "Legs", "Machine", "MACHINES", false),
+        ex("Glute Kickback Machine", "Legs", "Machine", "MACHINES", false),
+        ex("Cable Woodchop", "Core", "Cable", "CABLE_STATION", false),
+        ex("Cable Pallof Press", "Core", "Cable", "CABLE_STATION", false),
+        ex("Decline Sit-Up", "Core", "Bodyweight", "BENCH", false),
+        ex("Machine Crunch", "Core", "Machine", "MACHINES", false),
+
+        // ---- Added in v8: More kettlebell ----
+        ex("Kettlebell Windmill", "Core", "Kettlebell", "KETTLEBELL", false),
+        ex("Kettlebell Turkish Get-Up", "Core", "Kettlebell", "KETTLEBELL", true),
+        ex("Kettlebell Row", "Back", "Kettlebell", "KETTLEBELL", true),
+        ex("Kettlebell Halo", "Shoulders", "Kettlebell", "KETTLEBELL", false),
+        ex("Kettlebell Clean", "Legs", "Kettlebell", "KETTLEBELL", true)
     )
 }

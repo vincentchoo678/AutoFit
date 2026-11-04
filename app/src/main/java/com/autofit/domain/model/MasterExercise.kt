@@ -13,7 +13,9 @@ data class MasterExercise(
     val equipmentType: String,
     val isCompound: Boolean,
     /** Everything the exercise needs; empty = bodyweight, always available. */
-    val requiredEquipment: Set<Equipment>
+    val requiredEquipment: Set<Equipment>,
+    /** User-created. Never sent to the AI (not in the allowed list, not a swap candidate for the AI). */
+    val isCustom: Boolean = false
 )
 
 /** True only if the user has EVERY piece of equipment the exercise requires. */

@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.exercise.CustomExerciseManager
+import com.autofit.domain.exercise.CustomExerciseResult
+import com.autofit.presentation.library.ExerciseDraft
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.MasterExercise
@@ -70,7 +73,8 @@ class RoutineEditorViewModel(
     private val routineId: Long?,
     private val routineRepository: RoutineRepository,
     private val masterExerciseRepository: MasterExerciseRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val customExercises: CustomExerciseManager
 ) : ViewModel() {
 
     private val library = RoutineLibrary(routineRepository)
@@ -97,6 +101,14 @@ class RoutineEditorViewModel(
             }
         }
     }
+
+    /** Creates a custom exercise from the picker; on success it joins the picker list at once. */
+    suspend fun createCustomExercise(draft: ExerciseDraft): CustomExerciseResult =
+        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound).also { result ->
+            if (result is CustomExerciseResult.Saved) {
+                _uiState.update { it.copy(allExercises = (it.allExercises + result.exercise).sortedBy { e -> e.name.lowercase() }) }
+            }
+        }
 
     // ---------------------------------------------------------------- draft edits
 
@@ -243,10 +255,11 @@ class RoutineEditorViewModel(
         private val routineId: Long?,
         private val routineRepository: RoutineRepository,
         private val masterExerciseRepository: MasterExerciseRepository,
-        private val profileRepository: ProfileRepository
+        private val profileRepository: ProfileRepository,
+        private val customExercises: CustomExerciseManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            RoutineEditorViewModel(routineId, routineRepository, masterExerciseRepository, profileRepository) as T
+            RoutineEditorViewModel(routineId, routineRepository, masterExerciseRepository, profileRepository, customExercises) as T
     }
 }

@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.settings.AppSettings
+import com.autofit.presentation.common.format.formatKg
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
@@ -118,6 +122,8 @@ class WorkoutActions(
     val onToggle: (exercise: Int, set: Int) -> Unit = { _, _ -> },
     val onAddSet: (exercise: Int) -> Unit = {},
     val onDeleteSet: (exercise: Int, set: Int) -> Unit = { _, _ -> },
+    val onToggleWarmup: (exercise: Int, warmupId: Long) -> Unit = { _, _ -> },
+    val onRemoveWarmup: (exercise: Int, warmupId: Long) -> Unit = { _, _ -> },
     val onRemoveRest: (exercise: Int, set: Int) -> Unit = { _, _ -> },
     val onAdjustSetRest: (exercise: Int, set: Int, delta: Int) -> Unit = { _, _, _ -> },
     val onApplyRestToAll: (exercise: Int, set: Int) -> Unit = { _, _ -> },
@@ -236,7 +242,8 @@ fun WorkoutScreen(
                 showPicker = false
             },
             onClose = { showPicker = false },
-            modifier = modifier
+            modifier = modifier,
+            createExercise = { viewModel.createCustomExercise(it) }
         )
         return
     }
@@ -251,6 +258,8 @@ fun WorkoutScreen(
             onToggle = viewModel::onToggleSet,
             onAddSet = viewModel::onAddSet,
             onDeleteSet = viewModel::onDeleteSet,
+            onToggleWarmup = viewModel::onToggleWarmup,
+            onRemoveWarmup = viewModel::onRemoveWarmup,
             onRemoveRest = viewModel::onRemoveRest,
             onAdjustSetRest = viewModel::onAdjustSetRest,
             onApplyRestToAll = viewModel::onApplyRestToAll,
@@ -275,8 +284,7 @@ fun WorkoutBody(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val ticked = state.exercises.sumOf { ex -> ex.rows.count { it.isDone } }
-    val total = state.exercises.sumOf { it.rows.size }
+    val (ticked, total) = countWorkingSets(state.exercises) // working sets only: warm-ups are never counted
 
     Column(modifier.fillMaxSize()) {
         // 4 dp progress bar at the very top: ticked sets / all sets.
@@ -355,6 +363,9 @@ fun WorkoutBody(
                         restTimer = timer,
                         nowMillis = nowMillis,
                         headerModifier = Modifier.reorderHeader(reorderState, index),
+                        settings = state.settings,
+                        onToggleWarmup = { id -> actions.onToggleWarmup(index, id) },
+                        onRemoveWarmup = { id -> actions.onRemoveWarmup(index, id) },
                         onFieldChanged = { set, field, text -> actions.onFieldChanged(index, set, field, text) },
                         onToggle = { set -> actions.onToggle(index, set) },
                         onAddSet = { actions.onAddSet(index) },
@@ -407,6 +418,9 @@ private fun ExerciseBlock(
     restTimer: RestTimerState?,
     nowMillis: Long,
     headerModifier: Modifier,
+    settings: AppSettings,
+    onToggleWarmup: (Long) -> Unit,
+    onRemoveWarmup: (Long) -> Unit,
     onFieldChanged: (Int, SetField, String) -> Unit,
     onToggle: (Int) -> Unit,
     onAddSet: () -> Unit,
@@ -420,10 +434,23 @@ private fun ExerciseBlock(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var restDialogSet by remember { mutableStateOf<Int?>(null) }
+    var platesOpen by rememberSaveable { mutableStateOf(false) }
+    var plateTarget by rememberSaveable { mutableStateOf(settings.barWeightKg) }
+    val isBarbellLift = Equipment.BARBELL in state.exercise.requiredEquipment
     val anyDone = state.rows.any { it.isDone }
     val isBodyweight = state.exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
     // The "next" set is the first one not yet ticked; later ones get the faint outline.
     val nextSetNumber = state.rows.firstOrNull { !it.isDone }?.setNumber
+
+    if (platesOpen) {
+        PlatesSheet(
+            targetKg = plateTarget,
+            barKg = settings.barWeightKg,
+            plates = settings.availablePlatesKg,
+            onTargetChange = { plateTarget = it },
+            onDismiss = { platesOpen = false }
+        )
+    }
 
     restDialogSet?.let { setNumber ->
         val row = state.rows.firstOrNull { it.setNumber == setNumber }
@@ -461,6 +488,14 @@ private fun ExerciseBlock(
             if (state.isSwapping) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AutoFitColors.Ink)
             }
+            if (isBarbellLift) {
+                TextAction("Plates", onClick = {
+                    // Start from the first set's weight when it is a number, else from the empty bar.
+                    plateTarget = state.rows.firstOrNull()?.kgText?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
+                        ?: settings.barWeightKg
+                    platesOpen = true
+                })
+            }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Exercise options")
@@ -492,6 +527,8 @@ private fun ExerciseBlock(
         )
 
         TableHeader(isBodyweight)
+
+        WarmupRows(state.warmups, onToggleWarmup, onRemoveWarmup)
 
         Column(Modifier.animateContentSize()) {
             state.rows.forEach { row ->
@@ -554,6 +591,77 @@ private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean,
                 )
             }
         }
+    }
+}
+
+/**
+ * Warm-up rows above the working sets: "W1, W2...", muted, Previous blank, RIR "-". Tickable and removable for this
+ * session only; they are not saved and not counted (see WarmupRowUiState).
+ */
+@Composable
+private fun WarmupRows(warmups: List<WarmupRowUiState>, onToggle: (Long) -> Unit, onRemove: (Long) -> Unit) {
+    if (warmups.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Warm-up (not counted)", style = MaterialTheme.typography.labelSmall)
+        warmups.forEach { w -> key(w.id) { SwipeableWarmupRow(w, onToggle, onRemove) } }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, onRemove: (Long) -> Unit) {
+    val currentOnRemove by rememberUpdatedState(onRemove)
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { target ->
+            if (target == SwipeToDismissBoxValue.EndToStart) {
+                currentOnRemove(row.id)
+                true
+            } else {
+                false
+            }
+        }
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(AutoFitColors.Fatigued, RoundedCornerShape(8.dp)).padding(end = 16.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) { Text("Remove", style = MaterialTheme.typography.labelLarge, color = AutoFitColors.OnInk) }
+        }
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(AutoFitColors.Surface).padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                row.label, Modifier.weight(W_SET), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextSecondary
+            )
+            Spacer(Modifier.weight(W_PREV)) // Previous column stays blank for warm-ups
+            WarmupValue(formatKg(row.step.weightKg), Modifier.weight(W_FIELD))
+            WarmupValue(row.step.reps.toString(), Modifier.weight(W_FIELD))
+            Text(
+                "-", Modifier.weight(W_FIELD), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium, color = AutoFitColors.TextDisabled
+            )
+            Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
+                TickCircle(done = row.isDone, isNext = false, onToggle = { onToggle(row.id) })
+            }
+        }
+    }
+}
+
+/** A lighter, read-only value box (warm-up weights and reps are fixed by the plan). */
+@Composable
+private fun WarmupValue(text: String, modifier: Modifier) {
+    Box(
+        modifier.height(38.dp).background(AutoFitColors.Fill.copy(alpha = 0.5f), FieldShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AutoFitColors.TextSecondary, textAlign = TextAlign.Center))
     }
 }
 

@@ -94,6 +94,8 @@ fun ProfileHubScreen(
     onOpenHealthConnect: () -> Unit,
     onOpenMeasurements: () -> Unit,
     onOpenHowAi: () -> Unit,
+    onOpenLibrary: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,7 +103,7 @@ fun ProfileHubScreen(
         viewModel.refreshHealthConnect()
         onPauseOrDispose { }
     }
-    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier)
+    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings)
 }
 
 @Composable
@@ -112,7 +114,9 @@ fun ProfileHubContent(
     onOpenHealthConnect: () -> Unit,
     onOpenMeasurements: () -> Unit,
     onOpenHowAi: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenLibrary: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -140,6 +144,10 @@ fun ProfileHubContent(
             HubRow("Health Connect", state.healthConnectStatus, onOpenHealthConnect)
             SectionDivider()
             HubRow("Body measurements", null, onOpenMeasurements)
+            SectionDivider()
+            HubRow("Exercise library", null, onOpenLibrary)
+            SectionDivider()
+            HubRow("Settings", null, onOpenSettings)
             SectionDivider()
             HubRow("How AutoFit uses AI", null, onOpenHowAi)
         }
