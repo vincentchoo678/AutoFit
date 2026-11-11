@@ -125,7 +125,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `MigrationTest` | Instrumented | 11 | 0 | every Room migration 1->9 (8->9 rebuilds exercise_performances with nullable RIR) on the real exported schemas with rows, plus the full chain on the real database class |
+| `MigrationTest` | Instrumented | 12 | 0 | every Room migration 1->10 (8->9 rebuilds exercise_performances with nullable RIR; 9->10 adds the import columns) on the real exported schemas with rows, plus the full chain on the real database class |
 
 ## DAO / SQL rules (instrumented)
 
@@ -144,7 +144,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `SmokeTest` | Instrumented | 8 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion |
+| `SmokeTest` | Instrumented | 10 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion |
 
 ## Other
 
@@ -176,12 +176,24 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | `WorkoutFlexViewModelTest` | JVM | 19 | 0 | remove during a workout: immediate with Undo and expiry, confirm when sets are ticked, totals and rest timer, last exercise, the stored exercise list and Resume, local only |
 | `WorkoutSummaryFlexTest` | JVM | 14 | 0 | the summary card: Update saves exactly once in the same routine, Keep and leaving save nothing, blocked reason, quick workout / deleted / edited routine show no card |
 
+## Strong import
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `StrongCsvParserTest` | JVM | 13 | 0 | RFC 4180 parsing: BOM, quoted names with commas / apostrophes / emoji, durations, decimal reps, empty RPE, invalid rows counted |
+| `StrongImportPlanTest` | JVM | 18 | 0 | grouping by date, renumbering, warm-ups and drop sets, F and RPE to RIR, lb conversion, cardio rows, duplicates, all-or-nothing workouts |
+| `StrongNamesTest` | JVM | 15 | 0 | name matching: exact, bracket rule, alias table (every target exists), Assisted never merged, inference for custom exercises |
+| `ImportViewModelTest` | JVM | 17 | 0 | preview counts, review gating, import in batches, re-import adds nothing, remove one batch only, custom exercises created first and cleaned up |
+| `ImportFormatTest` | JVM | 8 | 0 | preview, skipped and result wording |
+| `ImportedWorkoutMappersTest` | JVM | 6 | 0 | imported rows: flagged, PRs, no effort evidence, progression treats unknown RIR as on target, AI summary leaves them out |
+| `ImportRulesTest` | Instrumented | 10 | 0 | imported workouts on real Room: completed and tagged, no readiness rows, feed last performance, duplicates, remove one batch (cascade), one transaction per batch |
+
 ## Totals
 
 | | Tests | Ignored | Failed |
 |---|---:|---:|---:|
-| JVM (`testDebugUnitTest`) | 666 | 0 | 0 |
-| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 36 | 0 | 0 |
-| **All** | **702** | **0** | **0** |
+| JVM (`testDebugUnitTest`) | 743 | 0 | 0 |
+| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 49 | 0 | 0 |
+| **All** | **792** | **0** | **0** |
 
 No test is currently ignored. (The two bugs found by the quality-tests run were fixed; see the note in the quality-tests report.)
