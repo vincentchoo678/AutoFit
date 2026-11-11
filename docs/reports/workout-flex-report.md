@@ -50,3 +50,9 @@ Not committed. `ClaudeAiClient.kt` model strings and `local.properties` were not
 - `connectedDebugAndroidTest` through Gradle was not used (it uninstalls the app; the owner's Pixel_8 install was not touched). On the fresh second emulator the first `am instrument` runs were killed by the system (signal 9, two emulators in 3.9 GB RAM, no app exception in the log); the third attempt passed all 36. I closed that emulator.
 - The spec mentions the "adherence done count" and "edit of history" mode. Neither exists in this codebase yet (the adherence and edit-workout specs are not implemented). Removed exercises have no logged rows, so they will count as skipped once adherence exists. The card only ever appears for a live session (it needs the stored session state), so it can never appear for a history edit.
 - The saved routine of a resumed workout is compared with the snapshot stored at the START, so an edit made during the interruption hides the card, as specified.
+
+## Re-verification (second /implement-spec run)
+- Found the feature already implemented and committed; no code changed in this run.
+- `assembleDebug` + `testDebugUnitTest`: BUILD SUCCESSFUL, 743 tests, 0 failures, 0 skipped (summed from build/test-results).
+- Gap still open: spec's `BEGINNER_TARGET_RIR` for NEW/SOME cannot be applied; the codebase has only BEGINNER/INTERMEDIATE levels and no such constant (beginner mode from CLAUDE.md is not in code). Added items use the editor default. Needs an owner decision.
+- Instrumented tests were not run in this pass (no device check done).
