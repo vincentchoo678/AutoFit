@@ -54,10 +54,10 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `MasterExerciseSeedDataTest` | JVM | 12 | 0 | the seed list is valid, unique and tagged |
+| `MasterExerciseSeedDataTest` | JVM | 17 | 0 | the seed list is valid, unique and tagged |
 | `MasterExerciseSeederCustomTest` | JVM | 2 | 0 | seed sync never touches custom rows |
 | `CustomExerciseTest` | JVM | 11 | 0 | custom exercise name rules, usage and delete guard |
-| `EquipmentAvailabilityTest` | JVM | 5 | 0 | required-equipment availability |
+| `EquipmentAvailabilityTest` | JVM | 6 | 0 | required-equipment availability |
 | `RoutineEditingTest` | JVM | 29 | 0 | routine builder edit rules and limits |
 | `RoutineHomeTest` | JVM | 14 | 0 | routine home list rules |
 | `RoutineLibraryTest` | JVM | 12 | 0 | new routine = new row, activation rules, last done per routine |
@@ -125,7 +125,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `MigrationTest` | Instrumented | 10 | 0 | every Room migration 1->8 on the real exported schemas with rows, plus the full chain on the real database class |
+| `MigrationTest` | Instrumented | 11 | 0 | every Room migration 1->9 (8->9 rebuilds exercise_performances with nullable RIR) on the real exported schemas with rows, plus the full chain on the real database class |
 
 ## DAO / SQL rules (instrumented)
 
@@ -153,12 +153,27 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | `ExampleInstrumentedTest` | Instrumented | 1 | 0 | app context / package name |
 | `ExampleUnitTest` | JVM | 1 | 0 | template test |
 
+## Cardio
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `CardioOverloadTest` | JVM | 16 | 0 | local cardio progression: +10% capped, hold on hard or below target, Red/deload, distance never matters |
+| `CardioRoutineTest` | JVM | 11 | 0 | cardio routine rules [H]: 5-60 min, one cardio item a day, strength every day, add/undo caps |
+| `SavedRoutineJsonTest` | JVM | 6 | 0 | old routine JSON still loads as strength, cardio items round-trip, the AI schema stays strict |
+| `CardioExclusionTest` | JVM | 10 | 0 | cardio never reaches volume, PRs, e1RM, best improver, RIR delta or set counts; cardio-week and history text |
+| `CardioInputTest` | JVM | 6 | 0 | parsing of the cardio card (minutes, optional km, effort) |
+| `CardioSwapTest` | JVM | 4 | 0 | cardio swaps are local-only: no cache read, no AI call |
+| `CardioMappersTest` | JVM | 8 | 0 | exhaustive mappers for effort, tracking type, equipment tokens and the pool tick |
+| `RoutinePayloadCardioTest` | JVM | 2 | 0 | the routine-generation payload offers no cardio exercise and no cardio token |
+| `CardioTodayFormatTest` | JVM | 2 | 0 | Today cardio-week wording |
+| `CardioWorkoutViewModelTest` | JVM | 10 | 0 | cardio card in the workout: one tick, no rest/warm-ups, progression, resume, local swap, finish |
+
 ## Totals
 
 | | Tests | Ignored | Failed |
 |---|---:|---:|---:|
-| JVM (`testDebugUnitTest`) | 524 | 0 | 0 |
-| Instrumented (`connectedDebugAndroidTest`, Pixel_8 AVD) | 31 | 0 | 0 |
-| **All** | **555** | **0** | **0** |
+| JVM (`testDebugUnitTest`) | 605 | 0 | 0 |
+| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 32 | 0 | 0 |
+| **All** | **637** | **0** | **0** |
 
 No test is currently ignored. (The two bugs found by the quality-tests run were fixed; see the note in the quality-tests report.)
