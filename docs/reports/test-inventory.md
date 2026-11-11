@@ -144,7 +144,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `SmokeTest` | Instrumented | 4 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion |
+| `SmokeTest` | Instrumented | 8 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion |
 
 ## Other
 
@@ -168,12 +168,20 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | `CardioTodayFormatTest` | JVM | 2 | 0 | Today cardio-week wording |
 | `CardioWorkoutViewModelTest` | JVM | 10 | 0 | cardio card in the workout: one tick, no rest/warm-ups, progression, resume, local swap, finish |
 
+## Workout flex
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `SessionFlexTest` | JVM | 28 | 0 | template diff (removed, added, swapped, mixed, reorder and set edits = no change, cardio), applying an update (swap keeps the slot numbers, added defaults, other days untouched), validation blocking, and when the summary card is hidden |
+| `WorkoutFlexViewModelTest` | JVM | 19 | 0 | remove during a workout: immediate with Undo and expiry, confirm when sets are ticked, totals and rest timer, last exercise, the stored exercise list and Resume, local only |
+| `WorkoutSummaryFlexTest` | JVM | 14 | 0 | the summary card: Update saves exactly once in the same routine, Keep and leaving save nothing, blocked reason, quick workout / deleted / edited routine show no card |
+
 ## Totals
 
 | | Tests | Ignored | Failed |
 |---|---:|---:|---:|
-| JVM (`testDebugUnitTest`) | 605 | 0 | 0 |
-| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 32 | 0 | 0 |
-| **All** | **637** | **0** | **0** |
+| JVM (`testDebugUnitTest`) | 666 | 0 | 0 |
+| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 36 | 0 | 0 |
+| **All** | **702** | **0** | **0** |
 
 No test is currently ignored. (The two bugs found by the quality-tests run were fixed; see the note in the quality-tests report.)
