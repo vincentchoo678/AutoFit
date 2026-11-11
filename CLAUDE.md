@@ -7,11 +7,16 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 
 - LOCAL (Kotlin + Room, works offline): progressive overload math, readiness flags (Green/Yellow/Red),
   RIR evaluation, RHR baseline deviation, fatigue streaks.
-- CLOUD AI (Claude API): ONLY (a) initial routine generation and (b) exercise substitution suggestions.
-- The cloud AI must NEVER do arithmetic, autoregulation, load prescription or readiness decisions.
+- CLOUD AI (Claude API): ONLY (a) routine generation, (b) exercise substitution suggestions, and
+  (c) adherence-based routine revision: proposing an EASIER version of the current routine's STRUCTURE
+  (remove exercises, fewer sets, at most one day fewer) within limits computed locally. The phone measures
+  adherence, decides whether a revision is needed, sets the limits, validates the proposal and the user
+  must accept it. Training principles live in `docs/training-principles.md`.
+- The cloud AI must NEVER do arithmetic, load prescription, readiness decisions or session-level
+  autoregulation (weights, reps per session, deloads). It never receives or returns weights for prescription.
 - If a change would move math into the cloud path, or route natural-language work through local math, stop and ask.
 
-## 2. Layering (Clean Architecture + MVVM + Repository)~
+## 2. Layering (Clean Architecture + MVVM + Repository)
 
 - `domain/`: pure Kotlin only. NO android.*, androidx.*, Room, OkHttp or Health Connect imports.
   Contains models, use cases, repository INTERFACES, validators.
@@ -25,10 +30,14 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 
 ## 3. Non-negotiable behaviours
 
-1. TOKEN PRUNING: any payload sent to the cloud contains ONLY profile metadata + the LAST TWO COMPLETED
-   workouts, compressed per exercise (top weight, rep range, avg RIR, set count). Never send full history.
-   The only workout-history read path for the AI is `WorkoutRepository.getRecentCompletedWorkouts(limit = 2)`.
-   Do not add a "get all history" path for AI use.
+1. TOKEN PRUNING: payloads are minimal and per job. Generation: profile metadata + the LAST TWO COMPLETED
+   workouts compressed per exercise (top weight, rep range, avg RIR, set count) + allowed names; the only
+   workout-history read path for it is `WorkoutRepository.getRecentCompletedWorkouts(limit = 2)`.
+   Swap: profile metadata + current exercise + candidate names (no history).
+   Adherence revision: profile metadata + the CURRENT routine + a locally computed 7-day adherence summary
+   (per day planned/done, per exercise planned sets / done sets / times skipped) + the limits. No weights,
+   no dates beyond the week, no per-set rows. Never send full history, heart rate, readiness rows,
+   measurements, custom exercise names or free text. Do not add a "get all history" path for AI use.
 2. CACHE-FIRST SWAPS: check `ExerciseSwapCacheDao` BEFORE any network call. Call the AI only on a cache miss.
    Persist a swap only AFTER it passes master-list validation.
 3. HALLUCINATION GUARDRAIL: every exercise name returned by the AI is validated against the Room
@@ -42,6 +51,13 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
    Permission is requested LAZILY from the readiness screen on user tap, never on app start.
 6. UNEVALUATED READINESS DEFAULTS TO YELLOW (maintain), never GREEN.
 7. A swapped exercise never inherits the old exercise's target weight; recompute from its own history.
+8. ADHERENCE REVISIONS ARE BOUNDED AND FAIL-CLOSED: a proposed revision must pass the local diff guardrail
+   (only exercises from the current routine, each kept exercise's sets equal or one fewer, rep range unchanged,
+   target RIR equal or +0.5, weekly sets within the local limits, days equal or one fewer, every muscle group kept)
+   plus all routine structure checks; otherwise it is rejected whole and the phone-only fallback is used.
+   A revision never adds volume, and it is saved as a NEW routine only when the user taps "Use new".
+9. ROUTINE STRUCTURE CHECKS: every AI routine passes the hard rules in `docs/training-principles.md`
+   (marked [H]); a failure rejects the whole routine. Soft targets ([S]) only produce gentle reminders.
 
 ## 4. Documented design decisions (do not "fix" these without asking)
 
@@ -52,6 +68,11 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - `consecutiveRedFlags` counts consecutive EVALUATIONS, not strictly consecutive calendar days. Intentional.
 - Readiness `reasoning` text is regenerated from stored numbers on read, not persisted verbatim. Intentional.
 - First-time exercises have no auto-computed weight; the user enters a starting weight manually.
+- Beginners (experience NEW / SOME, unless "Show RIR (advanced)" is on) never see or enter RIR. They progress by rep
+  completion (`prescribeBeginner`); an optional Easy/Good/Hard tap is stored as estimated RIR (`rirSource = EFFORT_TAP`).
+  A Yellow that comes only from "no data" does not freeze beginner progression. Other levels are unchanged.
+- Cardio is tracked as duration (+ optional distance) and effort; it is excluded from all strength maths.
+- Finished workouts can be edited in the Workout screen's edit mode; edits never change saved readiness rows.
 - The Claude API key ships in the APK via BuildConfig. Accepted FYP trade-off; keep it noted in the report.
 - All tunable thresholds live in `domain/common/AutoFitConstants.kt`. Change numbers there only.
 
