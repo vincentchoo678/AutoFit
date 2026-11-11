@@ -1,0 +1,45 @@
+# beginner-effort report
+
+Spec: `docs/beginner-effort-spec.md`. Not committed. No AI change (the payload code and prompt are untouched), model strings and `local.properties` untouched, no new dependencies.
+
+## What it does
+- **Who:** `isSimplifiedMode(level, showRirAdvanced)` is true for NEW and SOME unless Settings "Show RIR (advanced)" is on. RETURNING and CONSISTENT always see RIR.
+- **Workout (simplified):** no RIR column (header, rows and warm-up rows), target line "3 sets of 10-12 reps", the RIR field is never typed or validated. After the last working set of an exercise is ticked, "How did that feel?" Easy / Good / Hard appears. After a tap it folds into a "Felt Good, change" chip that reopens the three choices, so it can be changed until Finish. An untapped row goes away once a set of a later exercise is ticked.
+- **Storage:** a tap writes the estimated RIR (Easy 3, Good 2, Hard 0) with source `EFFORT_TAP` to every working set of that exercise in the workout (changing the tap overwrites; a set ticked later picks the estimate up). No tap: RIR null and source null. A resumed session restores the tap from the stored sets.
+- **Progression (`prescribeBeginner`, pure):** all table rows implemented (see tests). Red returns null so the existing reduction and deload rules run unchanged; bodyweight reps and cardio keep their own rules; the barbell loadable snap still runs afterwards; no history is first-time behaviour as before.
+- **Wording:** summary shows "You rated 4 of 6 exercises (mostly Good)" (hidden when nothing was rated) and no "Average RIR"; readiness "Based on" reads "Last session effort: mostly Good (Mon, Push A)", the "RIR-only mode" pill and "RIR delta" stat become "Effort-only mode" / "Last effort"; the Today signals caption, routine editor ("Target RIR" stepper), routine preview and history set rows hide RIR. Prescription sentences are reworded (`plainRationale`).
+- **Settings:** "Show RIR (advanced)" switch in the Workout section with the caption "Reps in reserve: how many more reps you could have done".
+
+## Schema 11 to 12
+```sql
+ALTER TABLE `exercise_performances` ADD COLUMN `rirSource` TEXT
+```
+Nullable, no default; every existing set is "unknown". `app/schemas/.../12.json` was exported by the build and diffed against `11.json`: the only differences are the `exercise_performances` `createSql`, the new `rirSource` field entry and the identity hash. Strong import now writes `IMPORTED_RPE` for any imported set that carries an RIR.
+
+## Files (main)
+- Domain: `model/Effort.kt` (new: `EffortTap`, `RirSource`, `effortFromRir`, `mostlyEffort`, `SIMPLIFIED_LEVELS`, `isSimplifiedMode`), `overload/BeginnerProgression.kt` (new: `prescribeBeginner`, `lastEffortOf`, `plainRationale`), `overload/BodyweightOverload.kt` (`PrescribeOverloadUseCase` gets `simplified` and `hasRealSignal`), `workout/SessionSummary.kt` (nullable RIR, `ratedExercises`, `strengthExercises`, `mostlyEffort`), `workout/ResumeLogic.kt`, `workout/WorkoutHelpers.kt` (`rirRequired`), `readiness/AssessReadinessUseCase.kt` (`lastEffort`), `history/HistoryModels.kt`, `settings/AppSettings.kt`, `repository/WorkoutRepository.kt` (`logSet(rirAchieved: Float?, ..., rirSource)`, `setExerciseEffort`), `common/AutoFitConstants.kt` (`EFFORT_*_RIR`, `BEGINNER_TARGET_RIR`, `BEGINNER_LOAD_STEP_PCT`), `model/PreviousSet.kt`.
+- Data: `WorkoutLogEntity.kt` (`rirSource`), `AppDatabase.kt` (v12, `MIGRATION_11_12`), `ExercisePerformanceDao.kt` (`setEffortForExercise`), `RirSourceMappers.kt` (new), `WorkoutMappers.kt` and `HistoryMappers.kt` (null RIR stays null), `WorkoutRepositoryImpl.kt`, `ImportRepositoryImpl.kt`, `SharedPreferencesSettingsRepository.kt`.
+- Presentation: `WorkoutViewModel.kt` (`simplified`, `onEffortTap`, prescription inputs, resume), `WorkoutScreen.kt`, `EffortRow.kt` (new), `PrescriptionCallout.kt` (`targetSummary(rir: Float?)`), `WorkoutSummaryScreen.kt`, `ReadinessScreen.kt`, `TodayFormat.kt` and `TodayScreen.kt`, `RoutineEditorScreen.kt`, `RoutineSelectionScreen.kt`, `WorkoutDetailScreen.kt`, `SettingsScreen.kt`, `common/SimplifiedMode.kt` (new: `LocalSimplifiedMode`, `EffortWording`), `MainActivity.kt` (provides `LocalSimplifiedMode` from profile + settings).
+
+## Verification (real output)
+- `.\gradlew.bat assembleDebug testDebugUnitTest assembleDebugAndroidTest`: BUILD SUCCESSFUL. Unit tests summed from `build/test-results` (cleared first): **899 tests, 0 failures, 0 skipped** (832 before).
+- Instrumented: debug and test APKs installed with `adb install -r` (nothing uninstalled), then `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner` on the emulator: **OK (79 tests)** (66 before): `MigrationTest` 17, `DaoRulesTest` 18, `ImportRulesTest` 11, `SmokeTest` 32, `ExampleInstrumentedTest` 1.
+
+New unit tests (+67): `BeginnerProgressionTest` (every table row, Yellow with a real signal vs no data, Hard blocks an increase, cap at the top, Red and no history fall through, routing in `PrescribeOverloadUseCase` including bodyweight reps and the barbell snap, every simplified route's sentence has no "RIR"), `WorkoutEffortViewModelTest` (simplified for NEW / SOME only, the Settings override, a set ticks with a blank RIR and is stored null, classic still logs typed RIR as LOGGED, tap writes and remembers, changing it overwrites, ignored before a tick and in advanced mode, a later set carries the estimate, per exercise, resume restores it, prescription simplified vs classic on the same history), `BeginnerEffortSummaryTest`, `BeginnerEffortMappersTest` (no-tap sets stay null, never reach the AI payload path), `AssessReadinessUseCaseTest` (+3: a no-tap session is no RIR signal), `EffortWordingTest` (every simplified string has no "RIR"), `RirSourceMappersTest`, `WorkoutHelpersTest` (+2), `SettingsRepositoryTest` (+1). New instrumented tests (+13): `MigrationTest` 11 to 12 plus contiguity `1..11` and chain to 12, `DaoRulesTest` (tap updates only that exercise in that workout, overwrite, clear, never cardio), `ImportRulesTest` (`IMPORTED_RPE`), `SmokeTest` (+9: simplified workout has no RIR text and the sets-and-reps target, advanced still shows RIR, effort row appears after the last set and reports the tap, folds into a "Felt Good, change" chip, not shown while sets are open or in advanced mode, summary caption and no "Average RIR" when simplified, hidden when nothing was rated, advanced keeps "Average RIR").
+
+Existing tests: the only edits are mechanical signature updates (`logSet` fakes and `setExerciseEffort` in four test files, `FakeSettings.setShowRirAdvanced`). No assertion was weakened or removed. The RETURNING / CONSISTENT regression is the unchanged existing overload, bodyweight, loadable and readiness tests plus `advanced_rationales_areUntouched` and `prescription_classic_sameHistory_keepsTheOldBehaviour`.
+
+## Choices beyond the spec (please review)
+- **Effort row behaviour:** the spec says it "disappears after a tap" and "can be changed until Finish". I fold it into one "Felt Good, change" chip instead of removing it, and hide an unrated row once a later exercise has a ticked set.
+- **A Hard tap is a strong readiness signal:** Hard is stored as RIR 0 and compared with the routine's target (2), so a session of mostly Hard exercises gives a delta around -2, which `classifyRirDelta` calls Red (the thresholds are the spec's "same as logged RIR"). Nothing was changed there, but expect "Hard" to push the next readiness to Red or Yellow.
+- **Estimated RIR reaches the AI payload as `avgRir`:** the routine-generation payload code is unchanged; rated sets now carry 3 / 2 / 0 there. Unrated sets (null RIR) are dropped by the existing filter and never sent.
+- `IMPORTED_RPE` is also used for imported failure sets (RIR 0 without an RPE), because they also carry an estimated RIR.
+- `plainRationale` rewrites the few RIR phrases of the Yellow, Green and bodyweight sentences when simplified (the maths is unchanged); advanced users see the old text.
+- New exercises added during a simplified workout take `BEGINNER_TARGET_RIR` (2) as their hidden target instead of the compound / isolation defaults (2.0 / 1.0).
+- Simplified mode is fixed for a workout session (settings are read once at start); the app-wide wording follows the Settings switch immediately.
+- A beginner session with no taps at all produces no RIR signal; readiness is then RHR-only, or Yellow "not enough data", and progression still moves by rep completion.
+
+## Not verified
+- Looks (the effort chips, the narrower set table without the RIR column, dark mode) were not checked by eye; smoke tests only assert text and clicks.
+- The owner emulator checklist (including the 5% weight increase over two real sessions, the barbell loadable snap in practice and switching profile to CONSISTENT) was not run. The debug app on the emulator was updated in place with `adb install -r` but not launched, so its own database migrates to version 12 on its first start.
+- `reasons` / reasoning text stored with a readiness row (`Assessment.reasons`) can still say "RIR"; it is never displayed, so I left it.
