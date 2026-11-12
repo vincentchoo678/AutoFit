@@ -1,128 +1,130 @@
 # AutoFit: project state and handoff
 
-Last updated: 4 Nov 2026, after restyle-a, restyle-b and the Health Connect check. **If this file disagrees with the code, the code wins**; fix this file.
-Rules for the coding agent live in `CLAUDE.md`. Planning notes and UX decisions live in `docs/UX_PLAN.md`. Each change was specified in `docs/*-spec.md` and reported in `docs/reports/`.
+Last updated: 12 Nov 2026, after routine-prompt (+ fix) and import-fix. **If this file disagrees with the code, the code wins**; fix this file.
+Rules for the coding agent: `CLAUDE.md` (the contract). Training rules: `docs/training-principles.md` (v0.4). Each change has a `docs/<name>-spec.md`
+and a `docs/reports/<name>-report.md`; the reports hold the details this file only summarises.
 
 ## 0. Status at a glance
-- Deadline: about 9 Dec 2026 (5 weeks from 4 Nov).
-- Done and committed: routine builder, routine-home, gestures-workout, swap-fix, restyle-a/b, RHR-classifier move, HC seeder, bodyweight-progression, auto-readiness, navigation-history, dashboard-measurements, polish, multi-routine, resume-workout, exercise-library, smart-workout, workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tests (last one: 2 animation bugs to fix, then commit). Tests: **524 JVM** (2 ignored = the open bugs) + **31 instrumented** (10 migration, 16 DAO/SQL, 4 Compose UI smoke, 1 template). Inventory: `docs/reports/test-inventory.md`.
-- Health Connect with real data: **PASSED** on the emulator (4 Nov) using the debug seeder: Green +1.7%, Yellow +5.0%, Red +8.3% against a 60 bpm baseline; repeated Red gives deload; cleared data and revoked permission both degrade to RIR-only without crashing.
-- Next (queue, 11 Nov): cardio -> strong-import -> profile-v2 -> beginner-effort -> edit-workout -> routine-prompt -> adherence-review (supervisor approval) -> nfr-release. Specs in `docs/`. Supervisor meeting pending (see `docs/supervisor-meeting-checklist.md`, `docs/fyp-alignment.md`). Training principles: `docs/training-principles.md` (v0.4).
+- Deadline: FYP Project II, about 9 Dec 2026. Planned code freeze: **21 Nov** (bug fixes only after that).
+- Rubric: system 50, report 30, presentation 10, progress 10. AI use must be disclosed in the report.
+- **Done and committed** (all checked on the emulator by the owner): everything up to quality-tests (see section 6), then cardio, workout-flex,
+  strong-import, progress-polish (+ fix), profile-v2, beginner-effort, edit-workout, routine-prompt (+ fix), import-fix.
+- **Tests (12 Nov): 1030 JVM unit tests, 92 instrumented, all passing** (instrumented: migrations, DAO/SQL rules, import rules, Compose UI smoke).
+  Inventory: `docs/reports/test-inventory.md` (last regenerated at strong-import; regenerate before the testing chapter).
+- **Remaining specs:** `adherence-review-spec.md` (ONLY after supervisor approval), `nfr-release-spec.md` (NFR timing, real token logging from the
+  API `usage` field, release build, README). Optional: add Chest Dip / Back Extension to the library; local "How to" sheet (free-exercise-db, public
+  domain); fully local swap (compare against the AI swap for the report).
+- **Other to-dos:** supervisor meeting (`docs/supervisor-meeting-checklist.md`: AI-use disclosure, cardio scope change, adherence-review approval,
+  NFR-02 token reframing); GitHub v1.0.0 private repo (secret scan first, never commit `local.properties`); report (architecture and readiness
+  data-flow diagrams, testing chapter, light and dark screenshots); `docs/dev-log.md` and `docs/meetings.md`.
 
 ## 1. What AutoFit is
-Android FYP app (Kotlin, Jetpack Compose, Room, Health Connect, cloud generative AI) that generates a workout routine for the user's profile
-and then autoregulates every session: progressive overload from local maths, readiness flags (Green/Yellow/Red) from resting heart rate and RIR.
+Android FYP app (Kotlin, Jetpack Compose, Room, Health Connect, Claude API). It generates a weekly routine for the user's profile and then
+autoregulates every session: progressive overload from local maths, readiness flags (Green / Yellow / Red) from resting heart rate and RIR or effort.
 
-**Hybrid boundary (never blur):** local Kotlin does all arithmetic, readiness and load prescription (works offline). The cloud AI is used ONLY for
-(a) initial routine generation and (b) exercise substitution suggestions. The AI never computes loads or readiness. For swaps, local code decides the acceptable candidates; the AI only chooses one of them.
+**Hybrid boundary (never blur):** local Kotlin does all arithmetic, readiness and load prescription (works offline). The cloud AI does ONLY
+(a) routine generation (structure: split, exercises, sets, rep range, target RIR, cardio minutes and effort), (b) swap suggestions (it picks one of
+the locally chosen candidates), and (c) later, if approved, a bounded adherence revision. It never computes or receives weights for prescription.
 
-## 2. Stack and build facts
-- AGP 9 with built-in Kotlin (no `kotlin-android` plugin, no kapt; KSP 2.3.4). Room 2.8.5, Compose BOM 2026.09.00, Navigation 2.10.2, Health Connect client 1.1.0, OkHttp 4.12.0, kotlinx-serialization-json 1.9.0. minSdk 26, compileSdk/targetSdk 36, Java 17.
-- Windows commands from the project root: `.\gradlew.bat assembleDebug --console=plain` and `.\gradlew.bat testDebugUnitTest --console=plain`.
-- Claude API key: `CLAUDE_API_KEY` in `local.properties` (gitignored) -> `BuildConfig`. It ships inside the APK (accepted FYP trade-off, document in the report). `.claude/settings.json` denies the agent reading `local.properties`. Set a monthly spend limit on the Console key.
-- Model strings in `ClaudeAiClient.kt` are maintained by the owner: do not change.
-- Dev workflow: design and specs in a Claude chat; implementation and verification by Claude Code in Android Studio's terminal (`/implement-spec docs/<name>-spec.md`, reports to `docs/reports/`); the owner tests on the emulator (Pixel 8, API 37) without uninstalling and commits after each green task. Sonnet is enough for spec-driven work; switch to Opus only for stubborn bugs.
+## 2. Stack, build and workflow
+- AGP 9 with built-in Kotlin (no `kotlin-android`, no kapt; KSP). Room 2.8.5, Compose BOM 2026.09.00, Navigation 2.10.2, Health Connect 1.1.0,
+  OkHttp 4.12.0, kotlinx-serialization 1.9.0. minSdk 26, target/compile 36, Java 17. Test-only: room-testing, androidx.test runner/core 1.7.0,
+  coroutines-test, espresso 3.7.0 (3.6.1 crashes on API 37).
+- Windows, project root: `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest`. Instrumented: `assembleDebugAndroidTest`, install both
+  APKs with `adb install -r`, then `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`.
+  **Never a Gradle `connected*` task** (it uninstalls the app and wipes emulator data). `adb` is not on PATH by default:
+  `$env:Path += ";$env:LOCALAPPDATA\Android\Sdk\platform-tools"`.
+- API key: `CLAUDE_API_KEY` in `local.properties` (gitignored) -> `BuildConfig`; ships in the APK (accepted FYP trade-off, in the report).
+  Model strings in `ClaudeAiClient.kt` are owner-maintained. `docs/private/` (owner's Strong CSV) is gitignored and never read by Claude Code.
+- Workflow: specs written in a Claude chat (Senior Android Architect role) -> local Claude Code `/implement-spec docs/<name>-spec.md` (plan mode,
+  build + tests, report in `docs/reports/`, no commit) -> owner reviews, tests on the Pixel 8 emulator (API 37) without uninstalling, commits.
+- Commit history caveat: until 12 Nov the app code since quality-tests was uncommitted (only docs were); commit `d075bab` holds all of it at once.
 
 ## 3. Architecture
-Clean Architecture + MVVM + Repository. Manual DI in `AutoFitApplication` (no Hilt).
-- `domain/`: pure Kotlin only (models, use cases, repository/service interfaces ("ports"), validators, pure helpers).
-- `data/`: Room entities/DAOs, repository implementations, mappers, Health Connect, AI client + DTOs.
-- `presentation/`: Compose screens and ViewModels exposing `StateFlow` state; navigation in `AutoFitNavHost`.
-- Data enums/strings convert to domain with exhaustive `when` mappers, never `valueOf(name)`. All tunable numbers live in `domain/common/AutoFitConstants.kt`.
-- User-facing AI error wording lives in `presentation/common/AiErrorMessages.kt` (exhaustive `when` over `AiFailureReason`), not in the domain.
-- Swap pieces: domain `SwapCandidateSelector` (`selectSwapCandidates`), `SuggestExerciseSwapUseCase`, ports `SwapAiService` and `SwapCacheRepository`; data `ClaudeSwapAiService`, `SwapCacheRepositoryImpl`, `SwapPrompt.kt` (`buildSwapPrompt`, `parseSwapResponse`), `AiErrorMapping.kt` (`mapAiException`, `mapHttpStatus`). The old `data/ai/ExerciseSwapEngine` and `CloudAiRepository.getExerciseSwap` were removed (the engine used the DAO directly and could not be tested with fakes).
-- Design system (restyle-a/b): tokens in `presentation/theme/` (`AutoFitColors`, `Theme`, `Type`; light only), shared composables in `presentation/common/ui/`, pure Locale.US formatters in `presentation/common/format/`, flag colours in `ReadinessColors.kt`. Pure text builders for screens (`ReadinessPresentation`, `RoutineHomePresentation`, `PrescriptionCallout`) are unit-tested.
-- Navigation: bottom bar Today / Routine / History / Profile (`AutoFitBottomBar`); tabs keep their own stacks (`popUpTo(today){saveState}`, `restoreState`); back on a tab root goes to Today; the bar is hidden on Readiness, Workout, Summary, Generate, editor, picker and Profile edit. Summary "Done" pops to Today.
-- History: `HistoryRepository` (domain port) / `HistoryRepositoryImpl`, DAO `observeCompletedWithPerformances` (commented LOCAL UI ONLY, never AI); `HistoryMath` (Epley e1RM up to 15 reps, `setScore`, `bestSet`, `detectPersonalRecords`: first session never a PR, max one PR per exercise per workout; `weekStart` Monday, `workoutsPerWeek`); shared Canvas `LineChart`.
-- Routines: `RoutineRepository` (`observeRoutines`, `observeActiveRoutine`, `saveNew`, `setActive` (@Transaction), `rename`, `duplicate`, `delete`), `RoutineLibrary.saveNew(routine, source, activate)`, `validateRoutineName` (1-40 chars). Generate / Regenerate / Build always save a NEW routine (nothing is overwritten). "Last done" and "Up next" match `routineId` + day name.
-- Resume: `ResumeLogic.kt` (`classifyUnfinished` with `RESUME_MAX_AGE_HOURS = 12`, `ResolveUnfinishedWorkoutUseCase`, `SaveUnfinishedWorkoutUseCase`, `planResume`, `startDecision`); every workout start goes through `requestStart` in the nav host, so only one unfinished workout can exist. Progression reads (`getLastPerformanceForExercise`, `getRecentPerformancesForExercise`) use COMPLETED workouts only.
-- Exercise library: 184 seeded exercises (Chest 23, Back 30, Shoulders 28, Arms 29, Legs 49, Core 25; original 84 names pinned by a test) + custom exercises (`isCustom`; create/edit; no rename because routines store names; delete only when unused). **Custom exercises are never sent to the AI** (excluded from the generation allowed list, the last-two-workouts payload and AI swap candidates; swapping away from a custom exercise is local-only). Swap candidates are ranked (same compound/isolation, same equipment type, then name); only the AI list is capped at 20.
-- Settings (`SettingsRepository` on SharedPreferences): auto warm-ups, bar weight, plates owned, default rest (compound 2:00 / isolation 1:30), rest notifications, theme (System/Light/Dark).
-- Smart workout: `planWarmups` (40/60/80 %, first compound per muscle, working weight >= 30 kg, barbell steps loadable via `platesPerSide`, never saved or counted), `platesPerSide` plate calculator, `toLoadableBarbellWeight` (after the unchanged overload maths, barbell only: increases always go up, reductions always go down, ties to the lighter; callout shows the actual % and a "Rounded to ..." note).
-- Workout refinements: collapsible warm-ups, rest steps of 5 s with hold-to-repeat, "Add 2:00 rest" / "Reset", Finish sheet with Automatic or manual times (`validateWorkoutTimes`: <= 6 h, >= 1 min, <= 30 days back, no future, no crossing midnight); a backdated workout saves no readiness row; "Edit date and time" in Workout detail; bottom "Finish workout"; completion animation (ring, check, haptic, count-up, PR chip; tap to skip; skipped with reduced motion).
-- Rest notification: `RestTimerService` (foreground service type `specialUse`, subtype "Workout rest timer"), app-owned `RestTimerHolder` (the ViewModel stays the source of truth), channels "Rest timer" (silent countdown chronometer, +15s / Skip) and "Rest over" (high, vibration), `POST_NOTIFICATIONS` asked on the first rest, no double vibration in the foreground.
-- Dark mode: `AutoFitPalette` via `AutoFitTheme.colors` (no hard-coded colours outside the theme), dark palette >= 4.5:1 contrast (tested).
-- Readiness classification: `classifyRirDelta` and `classifyRhrDeviation` are public pure domain functions used by both `EvaluateReadinessUseCase` and the Readiness screen (one copy of each rule).
-- Debug tooling: `data/healthconnect/DebugRhrSeeder.kt` + a "Test data (debug)" card on Readiness (only when `BuildConfig.DEBUG`); write permission declared only in `app/src/debug/AndroidManifest.xml`. The card uses the seeder from `AutoFitApplication` directly, deliberately outside the ViewModel (debug-only).
-- Source folders were originally dumped flat under `com/autofit`; a PowerShell script moved files into folders matching each file's `package` line.
+Clean Architecture + MVVM + Repository, manual DI in `AutoFitApplication`.
+- `domain/` pure Kotlin (models, use cases, ports, validators); `data/` Room, repositories, mappers, Health Connect, AI client and DTOs;
+  `presentation/` Compose screens + ViewModels exposing `StateFlow`. Data enums map to domain enums with exhaustive `when` (never `valueOf`).
+  All tunable numbers in `domain/common/AutoFitConstants.kt` (including every number in the routine prompt).
+- **AI generation path:** `RoutinePayloadBuilder` (profile incl. experienceDescription, trainingLocation, age, gender, dailyActivity; last two
+  completed workouts compressed; `allowedExercises` and `allowedCardio`, equipment-filtered, never custom) -> `ClaudeAiClient` (system prompt
+  `data/ai/prompt/RoutinePrompt.kt`, `ROUTINE_PROMPT_VERSION = 2`; structured outputs via `output_config.format` with the schema from
+  `RoutineSchema.kt`, exercise names as an enum; thinking disabled; `max_tokens` 8192; anthropic-version 2023-06-01, no beta header; one retry
+  without the enum on HTTP 400 "Schema is too complex") -> DTO parse -> `validateRoutineStructure` (hard rules [H]) -> master-list + allowed-list
+  guardrail. A structure failure gets ONE repair call with a note ("Day count was 6, must be 4."); hallucinated names, network errors and
+  unreadable answers are never retried. Soft targets [S] only produce the "A few gentle reminders" card (routine screen and editor).
+- **Swap path:** `selectSwapCandidates` (same muscle group, equipment-available, not already in the workout, ranked) -> cache-first
+  (`ExerciseSwapCacheDao`) -> AI picks one (`max_tokens` 4096, no `output_config`) -> validated -> cached. Swaps away from custom exercises are local.
+- **Import:** `domain/importing/` (RFC 4180 parser, `buildImportPlan`, `resolveImport`, `matchStrongName`: exact -> "<Movement> (<Equipment>)" ->
+  alias table, never fuzzy; "Assisted" matches exactly only). Imported workouts are completed, `routineId = null`, tagged `importSource` /
+  `importBatchId`, removable per batch (also removes the unused custom exercises it created). Strong RPE becomes RIR with `rirSource = IMPORTED_RPE`.
+- **History / progress:** `HistoryMath` (Epley e1RM, PRs), `ProgressRange` (1M/3M/6M/1Y/All/Custom), `ChartAxis` (label collision rule),
+  `ProgressView`; Est. 1RM is the only strength metric (Top weight removed), Reps for unloaded bodyweight, Minutes for cardio.
+- Other pieces unchanged since 4 Nov: resume logic (12 h), routines library (many routines, one active), smart workout (warm-ups, plates, loadable
+  barbell snap), rest notification service, dark mode palette, Health Connect debug seeder (debug builds only).
 
-## 4. Database (Room, version 8, schemas exported to `app/schemas/`; migrations listed in `AppDatabase.MIGRATIONS`)
-Tables: `workout_logs`, `exercise_performances` (one row per SET; `targetRir` nullable; cascade-deleted with their workout log), `readiness_history`, `master_exercises` (84 seeded exercises, each with `requiredEquipment` and `primaryMuscleGroup`),
-`exercise_swap_cache`, `saved_routines` (many routines; `routineName`, `routineJson`, `isActive` (one active), `createdAtMillis`, `source` AI/CUSTOM/UNKNOWN), `user_profile` (single row, id = 1), `body_measurements` (WEIGHT/BODY_FAT/WAIST, value, measuredAt). `workout_logs.routineId` is nullable with NO foreign key (null = quick workout; deleting a routine never touches history).
-Migrations: 1->2 saved_routines; 2->3 user_profile; 3->4 requiredEquipment + trainingLocation (also clears the old profile row on purpose); 4->5 targetRir; 5->6 body_measurements; 6->7 `saved_routines.source` (existing rows UNKNOWN) + `workout_logs.routineId` (legacy workouts back-filled with the routine active at migration); 7->8 `master_exercises.isCustom` (default 0). Every migration and the full 1->8 chain are covered by instrumented `MigrationTestHelper` tests.
-No destructive migration (it can skip the seed callback). The exercise library is synced at every app start by name, preserving ids (history references them).
-Only dashboard-measurements (v6) and multi-routine (v7) changed the schema; migrations are not JVM-tested and were checked on the emulator by updating over existing data.
+## 4. Database (Room v12, schemas in `app/schemas/`, all migrations in `AppDatabase.MIGRATIONS`, each covered by `MigrationTest`)
+Tables: `workout_logs`, `exercise_performances` (one row per set; a cardio log is one row), `readiness_history`, `master_exercises` (206 seeded:
+184 strength + 22 cardio, plus custom), `exercise_swap_cache`, `saved_routines`, `user_profile` (single row), `body_measurements`.
+Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchieved`, `durationSec`, `distanceMeters`, `effort`); 9->10 import
+(`importSource`, `importBatchId` + index); 10->11 profile-v2 (BEGINNER->SOME, INTERMEDIATE->CONSISTENT; `dailyActivity`, `age`, `gender`);
+11->12 beginner-effort (`rirSource`). No destructive migration; the library is synced by name at every start, ids preserved.
 
 ## 5. Behaviour decisions (documented, do not "fix" without asking)
-- **Readiness fusion:** RHR deviation vs 7-day baseline (<=3% fresh, <=7% moderate, >7% fatigued) and RIR delta (>=0 fresh, >=-1 moderate, < -1 fatigued); worst signal wins; no RHR data means RIR-only fallback. RIR classification is a shared pure function `classifyRirDelta`.
-- **Overload:** Green +2.5% to 5% (beginner base 5.0, intermediate 2.5, +0.5 per RIR surplus capped, so intermediate tops out at 4.0%); Yellow: +1 rep if the RIR target was met, else maintain; Red: -15%; two or more consecutive Reds: deload (-20% load, reps x0.7 = "70% volume"; the set count is NOT cut). Weights round to 1.25 kg.
-- **Bodyweight overload (rep-based):** applies when the exercise is bodyweight and last session's best set had 0 added kg (`PrescribeOverloadUseCase` routes; `prescribeBodyweightReps`, `OverloadBasis.REPS`). Green +1 rep (+2 with RIR surplus >= 2), Yellow +1 rep if the RIR target was met else hold, both capped at the rep-range top (then "add 2.5 kg or keep at max reps", `topOfRange`); Red reps x0.85; deload reps x0.80 (sets unchanged); minimum 1 rep. With added load the weighted path is used on the added kg.
-- `consecutiveRedFlags` counts consecutive EVALUATIONS, not calendar days. Readiness reasoning text is regenerated from stored numbers.
-- **Readiness not evaluated TODAY defaults to YELLOW** (the workout uses only today's assessment, never an older one).
-- **Automatic readiness (auto-readiness):** `AssessReadinessUseCase` gathers today's RHR (only if HC is granted) + `sessionRirDelta` of the last completed session (via `getLastCompletedSessionSummary`, not the AI path) if it finished within `RIR_SIGNAL_MAX_AGE_DAYS = 7`, then calls the unchanged `EvaluateReadinessUseCase` (a missing signal is neutralised: RHR-only passes RIR delta 0; RIR-only passes an empty baseline). No signals = YELLOW "Not enough data yet". Assessing never saves; `FinishWorkoutUseCase` saves the assessment used, so the red streak counts red SESSIONS (`consecutiveReds` = saved streak + 1 if current is Red; deload at 2). No manual steppers or Evaluate button.
-- New readiness rows store `targetRir = 0`, `actualRir = RIR delta`, so delta = actual - target holds for old and new rows. `readiness_history` has a unique date index, so two workouts finished on one day share one row (the streak still counts both).
-- A swapped or newly added exercise computes its prescription from its own history (shared `buildNewExerciseState`). First-time exercises need a manually entered starting weight.
-- **Token pruning:** routine-generation payloads contain only profile metadata plus the last two completed workouts, compressed per exercise (top weight, rep range, average RIR, set count), plus the allowed exercise names. Swap payloads send no history: profile metadata, the current exercise and the candidate names only.
-- **Guardrails (fail closed):** every AI exercise name must exist in the master list AND be in the allowed list sent (the equipment-filtered library); otherwise the whole routine is rejected. Malformed or truncated AI output is `INVALID_RESPONSE`. Manual (custom) routines bypass the AI guardrail by construction (picked from the library).
-- **Swaps:**
-  - Candidates = same `primaryMuscleGroup`, available with the user's equipment (`MasterExercise.isAvailableWith`), excluding the current exercise and any exercise already in the workout; sorted by name; capped at `MAX_SWAP_CANDIDATES = 20`. Candidates use the equipment loaded when the workout started.
-  - No candidates -> "no alternative matches your equipment", with no cache read and no AI call.
-  - Cache-first: all cached rows for the exercise are checked against TODAY's candidates; stale rows are skipped (not deleted) and overwritten by the next valid AI answer.
-  - The AI must return a name from the candidate list (case-insensitive, no fuzzy matching), else `HALLUCINATED_EXERCISE`. The canonical master-list name is used. The cache is written only after validation.
-  - Manual picks from the fallback list are never cached.
-  - A swap replaces the exercise for the current session only; the saved routine is unchanged.
-  - Swap is disabled while any set of that exercise is ticked (so logged sets are never re-attributed).
-- **AI failures:** `AiFailureReason` includes `NETWORK`, `TIMEOUT`, `RATE_LIMITED` (429), `AUTH` (401/403), `SERVER` (5xx/529), `INVALID_RESPONSE` (also covers max_tokens truncation), `HALLUCINATED_EXERCISE`, `UNKNOWN`. Raw exception text goes only to `Log.w` (no headers, no key) and never reaches the UI.
-- AI client: `MAX_TOKENS = 4096` (2048 truncated routines), 90 s read timeout.
-- **Equipment model:** profile is Gym (everything) or Home (ticked equipment from dumbbells, barbell & plates, bench, pull-up bar, resistance bands, kettlebell; bodyweight always included). Each exercise declares required equipment; available iff all requirements are owned.
-- Health Connect is optional and lazy: permission is requested from the Readiness screen on user tap; any failure degrades to RIR-only.
-- **Workout gestures (owner decisions, final):** swiping a set deletes the set and its rest divider; rest is removed separately by swiping that set's rest divider (shows "No rest", the set stays); swiping a ticked set is allowed (unlog + renumber in one repository transaction); at least one set per exercise is kept. Leaving a workout asks "Discard workout?" and deletes the session (no resume feature).
+- Readiness: worst signal wins (RHR deviation vs 7-day baseline: <=3 % fresh, <=7 % moderate, >7 % fatigued; RIR delta: >=0, >=-1, < -1).
+  No RHR = RIR-only. Not evaluated today = YELLOW. `consecutiveRedFlags` counts evaluations. Reasoning text regenerated from numbers.
+- Overload: Green +2.5 to 5 % (BEGINNER tier 5.0 base; CONSISTENT = INTERMEDIATE tier, capped at 4.0 %); Yellow +1 rep if RIR target met else
+  hold; Red -15 %; 2+ consecutive Reds deload (-20 % load, reps x0.7). Bodyweight progression is rep-based. Barbell results snap to loadable weights.
+- Experience levels NEW / SOME / RETURNING / CONSISTENT (first three use the BEGINNER tier). NEW and SOME never see RIR (unless "Show RIR
+  (advanced)"): rep-completion progression (`prescribeBeginner`) and an optional Easy / Good / Hard tap stored as RIR 3 / 2 / 0
+  (`rirSource = EFFORT_TAP`). A "no data" Yellow does not freeze beginner progression.
+- Cardio: duration (+ optional distance) and effort; excluded from all strength maths and PRs; at most one cardio item per day, 5-60 min,
+  every day has strength work. The AI may plan cardio (minutes and effort only).
+- Routine hard rules (editor and AI): 3-8 items per day, sets 1-5, reps 3-30, rep-range width 2-6, RIR 0-4 in 0.5 steps, name <= 40,
+  day count = daysPerWeek for AI routines.
+- Workout flex: remove an exercise mid-session (Undo if nothing logged); on Summary "Update routine" / "Keep original" when the day changed.
+- Edit workout: finished workouts are edited in the Workout screen's edit mode; edits never change saved readiness rows.
+- Token pruning, cache-first swaps, fail-closed guardrails, optional and lazy Health Connect, custom exercises never sent to the AI: see CLAUDE.md.
+- AI failures: `NETWORK`, `TIMEOUT`, `RATE_LIMITED`, `AUTH`, `SERVER`, `INVALID_RESPONSE` (incl. `max_tokens` and `refusal`),
+  `HALLUCINATED_EXERCISE`, `INVALID_ROUTINE_STRUCTURE`, `UNKNOWN`. Debug-only logging (`ClaudeAiClient` tag) shows status, stop_reason, usage
+  and the first 500 characters of the reply; never the key, headers or request body.
 
 ## 6. What is built (screens)
-All screens follow the ui-design-v3 mockups (monochrome, colour only for readiness flags); built features were kept where the mockups predate them.
-- **Profile setup** (first launch gate, editable later): experience, goal, days/week, Gym/Home + equipment. Changing the profile with a saved routine offers "Regenerate now / Keep".
-- **Readiness (read-only):** assesses on open/resume/permission result; HC connect card, state card, stats, prescription card (deload adds the volume card), "Based on" card (RHR line, last-session effort line, or not-enough-data), Choose today's workout / Start deload session, debug test-data card in debug builds.
-- **Today:** unfinished-workout card (Resume/Discard, or Save it/Discard after 12 h), automatic readiness card, Up next (active routine) with Start, Start an empty workout, this week's circles + goal streak, local insights (template text, no AI), workouts-per-week bar chart with goal line, Body card (weight + 30-day change + sparkline + quick log), recent personal bests.
-- **Routines tab:** active routine (Built for you / Your routine, Active chip, day grid, preview, Start), Start an empty workout, Other routines (Set as active, Edit, Rename, Duplicate, Delete), New routine (Generate with AI / Build my own / Duplicate) with a "Make active?" dialog; editor has a routine name field and Move day left/right.
-- **Body measurements:** weight, body fat, waist; log sheet with validation; detail chart + swipe-delete. Not used by any algorithm and never sent to the AI.
-- **History:** month-grouped workout cards (duration, volume, PR chip, best set per exercise, PR pills), Calendar sheet (workout days, jump to day), Workout detail (all sets, PR pill, delete with confirm), Exercise progress (Est. 1RM / Top weight / Reps chart, stats, session list).
-- **Profile hub:** training-profile card with Edit, Health Connect status row, How AutoFit uses AI (static transparency page), app version. Body measurements row.
-- **Routine home:** routine "folder" header with name and day count, "..." menu (Edit routine, Regenerate with AI with confirm, Build new routine); two-column grid of day cards (day name, exercise summary, "Last done" or "Not done yet"); tapping a card opens a preview sheet with Start workout. Empty state keeps Generate with AI / Build my own.
-- **Routine editor + exercise picker:** days, sets, rep range, target RIR, equipment-aware picker, validation; swipe an exercise card to delete; long-press drag to reorder.
-- **Workout:** row per set (Set | Previous | kg/+kg | Reps | RIR | tick), tick/untick = log/undo, rest divider under each set, per-exercise rest timer (3:00 compound, 1:30 isolation, editable, vibrates), running duration, swipe to delete sets and rest, long-press reorder mode, Add Exercises (picker), Cancel/Discard workout (deletes the session), finish confirmation, today's readiness line, bodyweight "+kg" column with reps-only Previous.
-- **Swap sheet** (mockup 11): Loading / Suggestion (Confirm, Cancel, "Saved suggestion" caption when cached) / Failed with friendly message + candidate list / Pick from a list / No candidates.
-- **Workout summary:** duration, sets, volume, session effort vs target RIR, per-exercise best sets.
-- **Generate screen** (`generate?autoStart=` route, shares `RoutineViewModel`): idle (profile chips, "Only your last two sessions are sent"), loading ("Checking every exercise against the library"), failed (friendly message; for a hallucination the rejected name is shown, via `AiOutcome.Failure.rejectedName`). Back while loading cancels.
-- Workout shows a session progress bar, a prescription callout per exercise (flag-tinted), "Swapped in" / "Added" chips, styled tick states and rest dividers.
-- Tests: 524 JVM (domain, mappers, presentation text, ViewModels with fakes and `MainDispatcherRule`) + 31 instrumented (migrations, DAO/SQL rules, Compose UI smoke). See `docs/reports/test-inventory.md`.
+Profile setup and hub (experience, goal, days, Gym / Home + equipment incl. cardio machines and pool, age, gender, daily activity; Import workout
+history; How AutoFit uses AI); Readiness (automatic, HC connect, "Based on", effort-only mode for beginners); Today (resume card, readiness,
+Up next, week circles, insights, workouts-per-week chart, Body card, recent PBs); Routines (active + others, Generate with AI / Build my own /
+Duplicate, routine home grid, editor with gentle reminders); Workout (sets, rest timers and notification, warm-ups, plates, swap sheet, cardio
+block, remove exercise, Easy / Good / Hard for beginners); Summary (flex card, effort summary, completion animation); History (cards, calendar,
+detail, edit workout, exercise progress with ranges); Body measurements; Import (preview, review with "Create all as custom" / "Skip all",
+Apply pinned at the bottom, remove a batch); Settings (warm-ups, bar and plates, rest defaults, notifications, theme, Show RIR (advanced)).
+Built before 4 Nov (details in their reports): routine builder, routine-home, gestures, swap-fix, restyle-a/b, HC seeder, bodyweight
+progression, auto-readiness, navigation-history, dashboard-measurements, polish, multi-routine, resume-workout, exercise-library, smart-workout,
+workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tests.
 
-## 7. Known gaps and limitations (for the report)
-1. Bodyweight progression is rep-based; no progression to harder variations, and "add load" is only a suggestion (home users may have no way to add weight).
-2. Resume does not remember swaps made before an interruption (the swapped-in exercise comes back as an extra exercise); typed-but-unticked values are not restored. The "progression reads completed workouts only" rule lives in SQL and is checked on the emulator, not by a JVM test.
-3. Rest timer: no background notification; vibration only while the process is alive. No ViewModel or UI tests (ViewModel wiring is checked on the emulator only). Room migrations are not JVM-tested.
-4. Health Connect was verified with seeded data on the emulator, not with a real wearable. "Skip for now" applies to the Readiness screen only (the Workout still reads HC if granted). Two workouts finished on one day share one readiness row (the streak still counts both).
-5. Light theme only (no dark mode, no dynamic colour).
-6. Baseline bpm is not stored, so it shows "--" after an app restart (the Resting HR % still shows).
-7. Routines saved before v7 have source UNKNOWN (shown as "Your routine"). Day reordering uses Move left/right buttons, not drag. History cards do not show the routine name or a readiness dot (workout logs store no readiness flag). Measurements cannot be backdated.
-8. Swap candidates use the equipment loaded at workout start. Domain `SwapSource` shares its name with the data enum (import alias). Back/biceps are thin in the 84-exercise library for no-equipment users.
-9. HTTP error mapping (429/529, timeouts) is unit-tested but not seen against real API responses. Back during generation discards the result, but the HTTP call may still finish (and be billed).
-10. Editor validation messages are listed at the top, not under each item. Reorder-mode buttons sit under the list, not in the drag overlay.
-11. The Claude API key ships in the APK (accepted FYP trade-off). The mockup's free-text "Anything to mention?" box was not built (it would add user text to the AI payload).
-12. `RoutineIssue.message()` puts UI wording in the domain layer; the debug seeder card bypasses the ViewModel (debug-only).
-13. Muscle groups are broad (Arms = biceps + triceps, Legs = quads + hamstrings + glutes), so swap lists can mix them.
-14. Light-mode contrast: the amber Moderate headline (about 4.06:1) and grey text on Fill (4.13:1) are under 4.5:1 unless the amber fix was applied.
-15. A manually timed workout cannot cross midnight. Dumbbells and machines keep 1.25 kg rounding (only barbells are snapped to loadable weights).
-16. The rest notification uses the `specialUse` foreground-service type, which would need a Play Console declaration if published. Instrumented tests ran on one emulator (Pixel 8, API 37) only. The "auto-start generation once" rule lives in the nav host and is checked on the emulator only.
+## 7. Measured facts for the report
+- Routine prompt v2: about 10,000 characters (the chars/4 estimate of ~2,500 tokens is too low). **Real API input for one generation: about
+  7,500 tokens** (system prompt + payload + schema + structured-output overhead); output about 1,500 tokens for a 3-day routine. The pruned
+  `recentWorkouts` part alone is about 300 tokens (NFR-02 is about this part). nfr-release will log real `usage` numbers.
+- Routine bug of 12 Nov: with thinking on, the model used all 4096 tokens on a thinking block and returned no JSON (`stop_reason=max_tokens`).
+  Fixed by disabling thinking for the routine call and raising `max_tokens` to 8192.
+- Owner's Strong export: 6,200 rows, 462 workouts, 86 exercise names; after import-fix about 62 auto-match and 24 go to review.
+- Health Connect passed with seeded data on 4 Nov (Green / Yellow / Red, deload, revoke degrades to RIR-only).
 
-## 8. Plan to the deadline (about 9 Dec)
-1. Week of 4 Nov: commit the seeder; take report screenshots (section 9); optional last feature: rep-based progression for bodyweight exercises (pure domain + tests) if started by 11 Nov.
-2. **Code freeze 21 Nov.** After that only bug fixes.
-3. Weeks of 11 and 18 Nov: report chapters on design and implementation (architecture diagram, hybrid boundary, guardrails, token pruning, cache-first swaps, readiness and overload algorithms).
-4. Week of 25 Nov: testing and evaluation chapter (unit-test table, emulator test cases incl. the HC check, mockup vs build), limitations and future work (section 7, History screen, rest notification, real-wearable testing).
-5. Week of 2 Dec: proofread, demo video/recording, buffer.
+## 8. Known gaps and limitations (for the report)
+1. Bodyweight progression is rep-based only; no progression to harder variations.
+2. Health Connect verified with seeded data only, not a real wearable. Two workouts on one day share one readiness row.
+3. The API key ships in the APK. Back during generation may still let the HTTP call finish (and be billed).
+4. HTTP error mapping (429 / 529 / timeouts) is unit-tested only. One emulator (Pixel 8, API 37) for all instrumented tests.
+5. Muscle groups are broad (Arms, Legs), so swap lists can mix them. Library lacks some gym staples (e.g. Chest Dip, Back Extension).
+6. Imported custom exercises are never sent to the AI, so imported history only partly informs generation.
+7. Measured 12 Nov: 3 of 5 generations needed the repair call (8 calls for 5 taps) because soft rep ranges (8-15, 12-20) broke the hard width rule; fixed by routine-prompt-v3 (re-measure after).
+8. Rest notification uses the `specialUse` foreground-service type (Play Console declaration needed if published).
+9. Dumbbells and machines keep 1.25 kg rounding; only barbells snap to loadable weights. A manual workout time cannot cross midnight.
+10. The free-text "Anything to mention?" box was not built (it would add user text to the AI payload).
 
 ## 9. Design assets
-Mockups `ui-design-v3` (11 SVG screens, 360x800) are in `docs/design/ui-design-v3/`. Report screenshots go in `docs/screenshots/`, named with the mockup number (e.g. `05_workout.png`), so the report can show mockup vs build. Clean fake-data images can be taken from the `@Preview`s listed in the restyle-a/b reports; use emulator captures where real data matters (readiness with seeded HC data, workout mid-session).
+Mockups `docs/design/ui-design-v3/` (11 SVG screens). Report screenshots go in `docs/screenshots/`, named after the mockup number, in light and dark.
 
 ## 10. How to continue in a new chat
-Open with: "I'm continuing the AutoFit FYP. I'm attaching docs/PROJECT_STATE.md, docs/UX_PLAN.md and CLAUDE.md. Work as Senior Android Architect: you write specs, my local Claude Code implements them. First task: <task>." Attach any spec or report relevant to the task.
+Attach CLAUDE.md, this file and `docs/training-principles.md`. If the chat is linked to the laptop, it can read `docs/` and `docs/reports/`
+itself (project folder `C:\Users\User\StudioProjects\AutoFit`). Put what to run FIRST in every answer; keep specs concise with an
+"Owner emulator checklist" and say whether a schema change is expected.
