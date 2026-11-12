@@ -61,6 +61,25 @@ class StrongNamesTest {
         assertEquals("Walking", matched("Walking")) // exact; the alias row is a safety net
     }
 
+    @Test fun importFixAliases_matchTheirTargets_andAmbiguousNamesStayInReview() {
+        mapOf(
+            "Calf Press on Seated Leg Press" to "Leg Press Calf Raise",
+            "Incline Row (Dumbbell)" to "Chest-Supported Dumbbell Row",
+            "Incline Curl (Dumbbell)" to "Incline Dumbbell Curl",
+            "Triceps Pushdown (Cable - Straight Bar)" to "Triceps Pushdown",
+            "Flat Leg Raise" to "Lying Leg Raise",
+            "Close Grip Pull Down" to "Close-Grip Lat Pulldown",
+            "Seated Overhead Press (Dumbbell)" to "Dumbbell Shoulder Press",
+            "Strict Military Press (Barbell)" to "Overhead Press",
+            "Seated Calf Raise (Plate Loaded)" to "Seated Calf Raise",
+            "Lat Pulldown - Wide Grip (Cable)" to "Lat Pulldown"
+        ).forEach { (strong, target) ->
+            assertEquals(strong, NameMatch.Matched(target, MatchRule.ALIAS), match(strong))
+        }
+        assertFalse(match("Triceps Extension") is NameMatch.Matched)
+        assertFalse(match("Chest Dip") is NameMatch.Matched)
+    }
+
     @Test fun everyAliasTarget_existsInTheLibrary_andIsNotAmbiguous() {
         val byKey = names.associateBy { canonicalKey(it) }
         StrongAliases.table.forEach { (strong, target) ->

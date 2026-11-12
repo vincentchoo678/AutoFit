@@ -336,9 +336,9 @@ class SmokeTest {
         compose.setContent { AutoFitTheme { com.autofit.presentation.routine.GentleRemindersCard((1..5).map(::reminder)) } }
         compose.onNodeWithText("A few gentle reminders").assertIsDisplayed()
         compose.onNodeWithText("5").assertIsDisplayed() // the count, while collapsed
-        compose.onAllNodesWithText("Reminder number", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Reminder number", substring = true, useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("A few gentle reminders").performClick()
-        compose.onAllNodesWithText("Reminder number", substring = true).assertCountEquals(3) // max 3 lines
+        compose.onAllNodesWithText("Reminder number", substring = true, useUnmergedTree = true).assertCountEquals(3) // max 3 lines
         compose.onNodeWithText("Hide").assertIsDisplayed()
     }
 
@@ -449,9 +449,22 @@ class SmokeTest {
         compose.onNodeWithText("Exercises: 61 matched, 1 need a decision").assertIsDisplayed()
         compose.onNodeWithText("Skipped: 900 warm-ups, 12 drop sets").assertIsDisplayed()
         compose.onNodeWithText("Farmer's Walk (Dumbbell)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Apply").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Apply").assertIsNotEnabled()
         compose.onNodeWithText("Skip").performScrollTo().performClick()
-        compose.onNodeWithText("Apply").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Apply").assertIsEnabled()
+    }
+
+    @Test fun import_preview_withManyReviewItems_showsApplyWithoutScrolling() {
+        val items = (1..30).map { reviewItem.copy(key = "exercise $it", name = "Exercise $it") }
+        compose.setContent {
+            AutoFitTheme {
+                ImportContent(
+                    ImportUiState(stage = ImportStage.PREVIEW, fileName = "s.csv", preview = importPreview, review = items),
+                    java.time.ZoneId.of("UTC"), ImportActions()
+                )
+            }
+        }
+        compose.onNodeWithText("Apply").assertIsDisplayed() // no performScrollTo: the bar is pinned
     }
 
     @Test fun import_review_showsTheTwoBulkButtons_andHowManyNamesTheyApplyTo() {

@@ -2,6 +2,7 @@ package com.autofit.presentation.importing
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -116,8 +118,9 @@ class ImportActions(
 fun ImportContent(state: ImportUiState, zone: ZoneId, actions: ImportActions, modifier: Modifier = Modifier) {
     var pickerFor by remember { mutableStateOf<ReviewItem?>(null) }
 
+    Column(modifier.fillMaxSize()) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ScreenHeader(title = "Import workout history", subtitle = "Supports CSV exports from the Strong app.")
@@ -188,11 +191,6 @@ fun ImportContent(state: ImportUiState, zone: ZoneId, actions: ImportActions, mo
                         )
                     }
                 }
-
-                PrimaryButton("Apply", onClick = actions.onApply, enabled = state.canApply)
-                if (!state.canApply && state.review.isNotEmpty()) {
-                    Text("Decide every exercise above to continue.", style = MaterialTheme.typography.labelSmall)
-                }
             }
         }
 
@@ -211,6 +209,20 @@ fun ImportContent(state: ImportUiState, zone: ZoneId, actions: ImportActions, mo
                 }
             }
         }
+    }
+
+    // Pinned outside the scroll area so Apply is reachable however long the review list is.
+    if (state.stage == ImportStage.PREVIEW) {
+        Column(Modifier.fillMaxWidth().background(AutoFitTheme.colors.Surface).navigationBarsPadding()) {
+            SectionDivider()
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PrimaryButton("Apply", onClick = actions.onApply, enabled = state.canApply)
+                if (!state.canApply && state.review.isNotEmpty()) {
+                    Text("Decide every exercise above to continue.", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
     }
 
     state.confirmRemove?.let { batch ->

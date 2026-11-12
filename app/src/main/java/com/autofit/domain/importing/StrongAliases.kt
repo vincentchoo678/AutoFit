@@ -16,9 +16,13 @@ object StrongAliases {
         "preacher curl (machine)" to "Machine Preacher Curl",
         "triceps pushdown (cable)" to "Triceps Pushdown",
         "skull crusher (barbell)" to "Lying Barbell Triceps Extension",
+        "incline curl (dumbbell)" to "Incline Dumbbell Curl",
+        "triceps pushdown (cable straight bar)" to "Triceps Pushdown",
         // Shoulders
         "lateral raise (dumbbell)" to "Lateral Raise",
         "overhead press (dumbbell)" to "Dumbbell Shoulder Press",
+        "seated overhead press (dumbbell)" to "Dumbbell Shoulder Press",
+        "strict military press (barbell)" to "Overhead Press",
         "arnold press (dumbbell)" to "Arnold Press",
         "rear delt fly (dumbbell)" to "Rear Delt Fly",
         "reverse fly (machine)" to "Reverse Pec Deck",
@@ -42,6 +46,9 @@ object StrongAliases {
         "seated row (machine)" to "Machine Row",
         "iso lateral row (machine)" to "Machine Row",
         "lat pulldown (cable)" to "Lat Pulldown",
+        "lat pulldown wide grip (cable)" to "Lat Pulldown",
+        "close grip pull down" to "Close-Grip Lat Pulldown",
+        "incline row (dumbbell)" to "Chest-Supported Dumbbell Row",
         "straight arm pulldown (cable)" to "Straight-Arm Pulldown",
         // Legs
         "goblet squat (dumbbell)" to "Goblet Squat",
@@ -50,6 +57,9 @@ object StrongAliases {
         "hip abduction (machine)" to "Hip Abduction Machine",
         "hip adduction (machine)" to "Hip Adduction Machine",
         "squat (smith machine)" to "Smith Machine Squat",
+        "calf press on seated leg press" to "Leg Press Calf Raise",
+        "seated calf raise (plate loaded)" to "Seated Calf Raise",
+        "flat leg raise" to "Lying Leg Raise",
         // Cardio (cardio spec 4b)
         "running (treadmill)" to "Treadmill Run",
         "walking" to "Walking",
