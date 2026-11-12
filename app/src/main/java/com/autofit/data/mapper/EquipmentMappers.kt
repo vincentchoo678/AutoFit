@@ -14,6 +14,13 @@ fun Equipment.toDbToken(): String = when (this) {
     Equipment.KETTLEBELL -> "KETTLEBELL"
     Equipment.CABLE_STATION -> "CABLE_STATION"
     Equipment.MACHINES -> "MACHINES"
+    Equipment.TREADMILL -> "TREADMILL"
+    Equipment.STATIONARY_BIKE -> "STATIONARY_BIKE"
+    Equipment.ROWER -> "ROWER"
+    Equipment.ELLIPTICAL -> "ELLIPTICAL"
+    Equipment.STAIR_CLIMBER -> "STAIR_CLIMBER"
+    Equipment.JUMP_ROPE -> "JUMP_ROPE"
+    Equipment.POOL -> "POOL"
 }
 
 fun equipmentFromDbToken(token: String): Equipment? = when (token.trim()) {
@@ -25,6 +32,13 @@ fun equipmentFromDbToken(token: String): Equipment? = when (token.trim()) {
     "KETTLEBELL" -> Equipment.KETTLEBELL
     "CABLE_STATION" -> Equipment.CABLE_STATION
     "MACHINES" -> Equipment.MACHINES
+    "TREADMILL" -> Equipment.TREADMILL
+    "STATIONARY_BIKE" -> Equipment.STATIONARY_BIKE
+    "ROWER" -> Equipment.ROWER
+    "ELLIPTICAL" -> Equipment.ELLIPTICAL
+    "STAIR_CLIMBER" -> Equipment.STAIR_CLIMBER
+    "JUMP_ROPE" -> Equipment.JUMP_ROPE
+    "POOL" -> Equipment.POOL
     else -> null
 }
 

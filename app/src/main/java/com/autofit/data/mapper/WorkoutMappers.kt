@@ -2,6 +2,7 @@ package com.autofit.data.mapper
 
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.WorkoutWithPerformances
+import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.LoggedSetSummary
@@ -27,7 +28,7 @@ fun ExercisePerformanceEntity.toPerformanceLog(
     exerciseName = exerciseName,
     lastWeightKg = weightKg,
     lastReps = reps,
-    lastRirAchieved = rirAchieved,
+    lastRirAchieved = rirAchieved ?: targetRir, // imported sets have no RIR: unknown = on target, never a hard session
     targetRir = targetRir,
     experienceLevel = experienceLevel,
     consecutiveRedFlags = consecutiveRedFlags
@@ -48,8 +49,10 @@ fun WorkoutWithPerformances.toSessionSummary(exerciseNamesById: Map<Long, String
             setNumber = p.setNumber,
             weightKg = p.weightKg,
             reps = p.reps,
-            rirAchieved = p.rirAchieved,
-            targetRir = p.targetRir
+            rirAchieved = p.rirAchieved, // null stays null: no RIR and no tap means no effort signal
+            targetRir = p.targetRir,
+            cardio = p.durationSec?.let { CardioResult(it, p.distanceMeters, cardioEffortFromDb(p.effort)) },
+            rirSource = rirSourceFromDb(p.rirSource)
         )
     }
     return buildSessionSummary(
@@ -76,13 +79,14 @@ fun WorkoutWithPerformances.toSummary(exerciseNamesById: Map<Long, String>): Com
     return CompletedWorkoutSummary(
         routineDayName = workoutLog.routineDayName,
         completedAt = Instant.ofEpochMilli(completedMillis).atZone(ZoneId.systemDefault()).toLocalDate(),
-        sets = performances.map { performance ->
+        // AI payload path: cardio rows are dropped here so they can never reach the token-pruned history.
+        sets = performances.filter { it.durationSec == null && it.rirAchieved != null }.map { performance ->
             LoggedSetSummary(
                 exerciseName = exerciseNamesById[performance.exerciseId] ?: "Unknown Exercise",
                 setNumber = performance.setNumber,
                 weightKg = performance.weightKg,
                 reps = performance.reps,
-                rirAchieved = performance.rirAchieved
+                rirAchieved = performance.rirAchieved ?: 0f
             )
         }
     )

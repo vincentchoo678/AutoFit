@@ -12,7 +12,7 @@ import androidx.room.Relation
  * workout is in progress — only completed workouts are eligible for the
  * Cloud AI token-pruned payload (see [com.autofit.data.local.dao.WorkoutLogDao]).
  */
-@Entity(tableName = "workout_logs")
+@Entity(tableName = "workout_logs", indices = [Index("importBatchId")])
 data class WorkoutLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val routineDayName: String,
@@ -20,7 +20,11 @@ data class WorkoutLogEntity(
     val completedAtMillis: Long? = null,
     val notes: String? = null,
     /** The routine this workout came from. Null for quick workouts. Deliberately NO foreign key: deleting a routine never touches history. */
-    val routineId: Long? = null
+    val routineId: Long? = null,
+    /** "STRONG_CSV" for an imported workout, null for one recorded in AutoFit. */
+    val importSource: String? = null,
+    /** One id per import run, so a whole run can be removed. Null for AutoFit workouts. */
+    val importBatchId: String? = null
 ) {
     val isCompleted: Boolean get() = completedAtMillis != null
 }
@@ -63,10 +67,18 @@ data class ExercisePerformanceEntity(
     val setNumber: Int,
     val weightKg: Float,
     val reps: Int,
-    val rirAchieved: Float,
+    /** Null for a cardio row (no RIR). Strength rows always have a value. Nullable since schema v9. */
+    val rirAchieved: Float?,
     val timestampMillis: Long,
     /** RIR the routine prescribed for this set. Null on rows logged before schema v5. */
-    val targetRir: Float? = null
+    val targetRir: Float? = null,
+    /** Cardio only (schema v9): ONE row per cardio log, setNumber 1, weight 0, reps 0. */
+    val durationSec: Int? = null,
+    val distanceMeters: Int? = null,
+    /** EASY / MODERATE / HARD as text; null for strength rows and for imported cardio rows without effort. */
+    val effort: String? = null,
+    /** Where [rirAchieved] came from: LOGGED (typed), EFFORT_TAP (estimated), IMPORTED_RPE; null = unknown (schema v12). */
+    val rirSource: String? = null
 )
 
 /**

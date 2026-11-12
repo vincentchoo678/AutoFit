@@ -22,7 +22,8 @@ class SuggestExerciseSwapUseCase(
         // AI BOUNDARY: custom exercises are user-entered text and never go to the AI, neither as a candidate nor as
         // the exercise being replaced. Then the user simply picks from the list.
         val aiCandidates = capForAi(candidates) // custom removed, then capped: the cap is for the AI list only
-        if (current.isCustom || aiCandidates.isEmpty()) return SwapResult.LocalOnly(candidates)
+        // Cardio swaps are local-only: other available cardio exercises, no cache and no AI call.
+        if (current.isCustom || current.isCardio || aiCandidates.isEmpty()) return SwapResult.LocalOnly(candidates)
 
         // CACHE FIRST, but re-checked against TODAY's candidates: a cached row may need equipment
         // the user no longer has, or already be in this workout. Stale rows are left alone and

@@ -111,9 +111,35 @@ class FakeWorkoutRepo : WorkoutRepository {
         completedBetween += Triple(workoutId, startedAtMillis, completedAtMillis)
     }
     override suspend fun completeWorkout(workoutId: Long) { completed += workoutId }
-    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float, targetRir: Float) {
-        logSetCalls += LoggedSetRecord(exerciseId, setNumber, weightKg, reps, rirAchieved, targetRir, 0L)
+    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float?, targetRir: Float, rirSource: com.autofit.domain.model.RirSource?) {
+        logSetCalls += LoggedSetRecord(exerciseId, setNumber, weightKg, reps, rirAchieved, targetRir, 0L, rirSource = rirSource)
     }
+
+    /** Edit workout: every Save the ViewModel made (workoutId, exercises, times). */
+    val replaceCalls = mutableListOf<Triple<Long, List<com.autofit.domain.workout.EditedExercise>, com.autofit.domain.workout.WorkoutTimes?>>()
+    override suspend fun replaceWorkout(workoutId: Long, exercises: List<com.autofit.domain.workout.EditedExercise>, times: com.autofit.domain.workout.WorkoutTimes?) {
+        replaceCalls += Triple(workoutId, exercises, times)
+    }
+
+    /** "Previous" for edit mode: the session BEFORE the edited workout, per exercise (empty when not set). */
+    var previousBefore: MutableMap<Long, List<PreviousSet>> = mutableMapOf()
+    val previousBeforeCalls = mutableListOf<Triple<Long, Long, Long>>()
+    override suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<PreviousSet> {
+        previousBeforeCalls += Triple(exerciseId, excludeWorkoutId, beforeMillis)
+        return previousBefore[exerciseId].orEmpty()
+    }
+
+    /** Every effort tap the ViewModel wrote (workoutId, exerciseId, tap); null = cleared. */
+    val effortCalls = mutableListOf<Triple<Long, Long, com.autofit.domain.model.EffortTap?>>()
+    override suspend fun setExerciseEffort(workoutId: Long, exerciseId: Long, tap: com.autofit.domain.model.EffortTap?) {
+        effortCalls += Triple(workoutId, exerciseId, tap)
+    }
+    val cardioCalls = mutableListOf<Triple<Long, Long, com.autofit.domain.model.CardioResult>>()
+    var lastCardio: MutableMap<Long, com.autofit.domain.model.CardioResult> = mutableMapOf()
+    override suspend fun logCardio(workoutId: Long, exerciseId: Long, result: com.autofit.domain.model.CardioResult) {
+        cardioCalls += Triple(workoutId, exerciseId, result)
+    }
+    override suspend fun getLastCardioResult(exerciseId: Long) = lastCardio[exerciseId]
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) { unlogCalls += Triple(workoutId, exerciseId, setNumber) }
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long) = previousSets[exerciseId].orEmpty()
     override suspend fun buildPerformanceLogForExercise(exerciseId: Long, exerciseName: String, targetRir: Float, experienceLevel: ExperienceLevel) =
@@ -123,6 +149,8 @@ class FakeWorkoutRepo : WorkoutRepository {
     override suspend fun getLastCompletedSessionSummary() = lastSession
     override fun observeLastDoneByDay(): Flow<Map<String, Long>> = flowOf(emptyMap())
     override suspend fun deleteSetAndRenumber(workoutId: Long, exerciseId: Long, setNumber: Int) = Unit
+    val removedExercises = mutableListOf<Pair<Long, Long>>()
+    override suspend fun removeExerciseFromWorkout(workoutId: Long, exerciseId: Long) { removedExercises += workoutId to exerciseId }
     override suspend fun discardWorkout(workoutId: Long) { discarded += workoutId }
 }
 
@@ -182,6 +210,7 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override suspend fun setRestNotifications(enabled: Boolean) { state.value = state.value.copy(restNotifications = enabled) }
     override suspend fun markNotificationPermissionAsked() { state.value = state.value.copy(notificationPermissionAsked = true) }
     override suspend fun setTheme(choice: ThemeChoice) { state.value = state.value.copy(theme = choice) }
+    override suspend fun setShowRirAdvanced(enabled: Boolean) { state.value = state.value.copy(showRirAdvanced = enabled) }
 }
 
 class FakeSwapCache : SwapCacheRepository {
@@ -242,7 +271,9 @@ class StatefulRoutines : RoutineRepository {
         list.value = list.value + SavedRoutine(id, routine, source, createdAtMillis = id, isActive = false)
         return id
     }
+    val updateCalls = mutableListOf<Pair<Long, GeneratedRoutine>>()
     override suspend fun update(id: Long, routine: GeneratedRoutine) {
+        updateCalls += id to routine
         list.value = list.value.map { if (it.id == id) it.copy(routine = routine) else it }
     }
     override suspend fun setActive(id: Long) {
@@ -300,4 +331,43 @@ class InMemoryPrefs : android.content.SharedPreferences {
         override fun commit(): Boolean { apply(); return true }
         override fun apply() { map.putAll(pending) }
     }
+}
+
+/** In-memory [com.autofit.domain.workout.SessionFlexStore]: single slot like the real one. */
+class FakeSessionStore : com.autofit.domain.workout.SessionFlexStore {
+    var state: com.autofit.domain.workout.SessionFlexState? = null
+    var saves = 0
+    override suspend fun load(workoutId: Long) = state?.takeIf { it.workoutId == workoutId }
+    override suspend fun save(state: com.autofit.domain.workout.SessionFlexState) { this.state = state; saves++ }
+    override suspend fun clear(workoutId: Long) { if (state?.workoutId == workoutId) state = null }
+}
+
+/** In-memory [com.autofit.domain.importing.ImportRepository]: keeps what was inserted, per batch. */
+class FakeImportRepository : com.autofit.domain.importing.ImportRepository {
+    class Stored(val batchId: String, val workout: com.autofit.domain.importing.InsertWorkout)
+
+    val stored = mutableListOf<Stored>()
+    private val created = mutableMapOf<String, List<Long>>()
+    var insertBatchCalls = 0
+
+    /** Workouts that were NOT imported (recorded in AutoFit), by start second. */
+    var existing: Set<Long> = emptySet()
+
+    override suspend fun existingStartSeconds(): Set<Long> = existing + stored.map { it.workout.startMillis / 1000 }
+    override suspend fun insertBatch(batchId: String, workouts: List<com.autofit.domain.importing.InsertWorkout>) {
+        insertBatchCalls++
+        stored += workouts.map { Stored(batchId, it) }
+    }
+    override suspend fun batches(): List<com.autofit.domain.importing.ImportBatchInfo> =
+        stored.groupBy { it.batchId }.map { (id, list) ->
+            com.autofit.domain.importing.ImportBatchInfo(id, list.size, list.minOf { it.workout.startMillis }, list.maxOf { it.workout.startMillis })
+        }
+    override suspend fun removeBatch(batchId: String): Int {
+        val n = stored.count { it.batchId == batchId }
+        stored.removeAll { it.batchId == batchId }
+        return n
+    }
+    override suspend fun recordCreatedExercises(batchId: String, exerciseIds: List<Long>) { if (exerciseIds.isNotEmpty()) created[batchId] = exerciseIds }
+    override suspend fun createdExercises(batchId: String): List<Long> = created[batchId].orEmpty()
+    override suspend fun forgetCreatedExercises(batchId: String) { created.remove(batchId) }
 }

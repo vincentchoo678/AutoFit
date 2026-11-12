@@ -15,10 +15,8 @@ fun profileSubtitle(profile: UserProfile): String {
         TrainingGoal.STRENGTH -> "Strength"
         TrainingGoal.GENERAL_FITNESS -> "General fitness"
     }
-    val level = when (profile.experienceLevel) {
-        ExperienceLevel.BEGINNER -> "beginner"
-        ExperienceLevel.INTERMEDIATE -> "intermediate"
-    }
+    val level = profile.experienceLevel.label.lowercase() // "some experience", "consistent", ...
+
     val place = when (profile.trainingLocation) {
         TrainingLocation.GYM -> "full gym access"
         TrainingLocation.HOME -> "home equipment"
@@ -33,7 +31,7 @@ fun exerciseDetailLine(muscleGroup: String?, equipment: String?): String =
 /** "5 exercises, 16 sets, all verified". True for AI and custom routines: both are library-only by construction. */
 fun previewFooter(day: RoutineDay): String {
     val exercises = day.exercises.size
-    val sets = day.exercises.sumOf { it.sets }
+    val sets = day.exercises.filterNot { it.isCardio }.sumOf { it.sets } // cardio has no sets
     return "$exercises ${if (exercises == 1) "exercise" else "exercises"}, " +
         "$sets ${if (sets == 1) "set" else "sets"}, all verified"
 }

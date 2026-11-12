@@ -1,11 +1,11 @@
 package com.autofit.data.repository
 
-import com.autofit.data.ai.dto.AiRoutineResponseDto
+import com.autofit.data.mapper.SavedRoutineJson
+import com.autofit.data.mapper.toSavedJson
 import com.autofit.data.local.dao.SavedRoutineDao
 import com.autofit.data.local.entity.SavedRoutineEntity
 import com.autofit.data.mapper.toDb
 import com.autofit.data.mapper.toDomain
-import com.autofit.data.mapper.toDto
 import com.autofit.data.mapper.toSavedRoutine
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.repository.RoutineRepository
@@ -55,5 +55,5 @@ class RoutineRepositoryImpl(
     override suspend fun delete(id: Long) = savedRoutineDao.deleteById(id)
 
     private fun encode(routine: GeneratedRoutine): String =
-        json.encodeToString(AiRoutineResponseDto.serializer(), routine.toDto())
+        json.encodeToString(SavedRoutineJson.serializer(), routine.toSavedJson())
 }

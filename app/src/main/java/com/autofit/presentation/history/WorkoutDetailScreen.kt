@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.autofit.domain.model.RirSource
 import com.autofit.domain.history.CompletedExercise
 import com.autofit.domain.history.CompletedWorkout
 import com.autofit.domain.history.HistoryRepository
@@ -49,6 +50,7 @@ import com.autofit.domain.history.PrKey
 import com.autofit.domain.history.detectPersonalRecords
 import com.autofit.domain.workout.WorkoutTimes
 import com.autofit.domain.workout.validateWorkoutTimes
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.format.formatVolume
 import com.autofit.presentation.workout.EditWorkoutTimesSheet
 import com.autofit.presentation.common.ui.FlagPill
@@ -114,9 +116,21 @@ fun WorkoutDetailScreen(
     viewModel: WorkoutDetailViewModel,
     onBack: () -> Unit,
     onOpenExercise: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Opens the edit screen for this workout. */
+    onEdit: () -> Unit = {},
+    /** True once after an edit was saved: shows "Workout updated". */
+    showUpdated: Boolean = false,
+    onUpdatedShown: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    LaunchedEffect(showUpdated) {
+        if (showUpdated) {
+            onUpdatedShown()
+            snackbar.showSnackbar("Workout updated")
+        }
+    }
     // After a delete (or if the workout vanishes) there is nothing to show: pop back once.
     LaunchedEffect(state is WorkoutDetailUiState.NotFound) {
         if (state is WorkoutDetailUiState.NotFound) onBack()
@@ -127,11 +141,14 @@ fun WorkoutDetailScreen(
                 CircularProgressIndicator(color = AutoFitTheme.colors.Ink, trackColor = AutoFitTheme.colors.Divider)
             }
 
-        is WorkoutDetailUiState.Loaded -> WorkoutDetailContent(
-            workout = s.workout, prs = s.prs, zone = ZoneId.systemDefault(),
-            onBack = onBack, onOpenExercise = onOpenExercise, onDelete = viewModel::delete,
-            onSaveTimes = viewModel::saveTimes, modifier = modifier
-        )
+        is WorkoutDetailUiState.Loaded -> Box(modifier.fillMaxSize()) {
+            WorkoutDetailContent(
+                workout = s.workout, prs = s.prs, zone = ZoneId.systemDefault(),
+                onBack = onBack, onOpenExercise = onOpenExercise, onDelete = viewModel::delete,
+                onSaveTimes = viewModel::saveTimes, onEdit = onEdit
+            )
+            androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
@@ -145,7 +162,8 @@ fun WorkoutDetailContent(
     onOpenExercise: (Long) -> Unit,
     onDelete: () -> Unit,
     onSaveTimes: (WorkoutTimes) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEdit: () -> Unit = {}
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -188,6 +206,7 @@ fun WorkoutDetailContent(
                 Box {
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Workout options") }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Edit workout") }, onClick = { menuOpen = false; onEdit() })
                         DropdownMenuItem(text = { Text("Edit date and time") }, onClick = { menuOpen = false; editingTimes = true })
                         DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; confirmDelete = true })
                     }
@@ -234,12 +253,23 @@ private fun ExerciseBlock(workout: CompletedWorkout, ex: CompletedExercise, prs:
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open progress", tint = AutoFitTheme.colors.TextSecondary)
         }
         ex.sets.forEach { set ->
+            if (ex.isCardio) {
+                // One row "20 min, easy"; cardio has no set number, PR or RIR.
+                Text(formatSetText(ex, set), style = MaterialTheme.typography.bodyLarge)
+                return@forEach
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(set.setNumber.toString(), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary, modifier = Modifier.width(28.dp))
                 Text(formatSetText(ex, set), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 if (PrKey(workout.id, ex.exerciseId, set.setNumber) in prs) PrPill(Modifier.padding(end = 10.dp))
-                Text("RIR ${String.format(Locale.US, "%.0f", set.rir)}".let { if (set.rir % 1f != 0f) "RIR ${String.format(Locale.US, "%.1f", set.rir)}" else it },
-                    style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
+                // Imported sets without RPE have no RIR: show nothing rather than a made-up number.
+                // Simplified mode never shows RIR, and a tapped effort is only an estimate, never a number.
+                set.rir?.takeIf { !LocalSimplifiedMode.current && set.rirSource != RirSource.EFFORT_TAP }?.let { rir ->
+                    Text(
+                        if (rir % 1f != 0f) "RIR ${String.format(Locale.US, "%.1f", rir)}" else "RIR ${String.format(Locale.US, "%.0f", rir)}",
+                        style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary
+                    )
+                }
             }
         }
     }

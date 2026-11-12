@@ -43,7 +43,7 @@ import com.autofit.presentation.library.ExerciseDraft
 import com.autofit.presentation.library.ExerciseFormSheet
 import com.autofit.presentation.theme.AutoFitTheme
 
-private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
+private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio")
 
 /**
  * Full-screen multi-select picker over the master exercise library. Names already in the day are

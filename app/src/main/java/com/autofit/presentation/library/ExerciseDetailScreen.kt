@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 data class ExerciseDetailUiState(
     val isLoading: Boolean = true,
     val exercise: MasterExercise? = null,
-    val owned: Set<Equipment> = Equipment.entries.toSet(),
+    val owned: Set<Equipment> = Equipment.GYM_ALL,
     val sessionCount: Int = 0,
     val bestSetText: String? = null,
     /** Custom exercises only: why Delete is unavailable (null = it may be deleted). */
@@ -77,7 +77,7 @@ class ExerciseDetailViewModel(
     init {
         viewModelScope.launch {
             profileRepository.observeProfile().collect { p ->
-                _state.update { it.copy(owned = p?.availableEquipment ?: Equipment.entries.toSet()) }
+                _state.update { it.copy(owned = p?.availableEquipment ?: Equipment.GYM_ALL) }
             }
         }
         viewModelScope.launch {

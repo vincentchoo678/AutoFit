@@ -15,6 +15,8 @@ enum class AiFailureReason {
     SERVER,
     INVALID_RESPONSE,
     HALLUCINATED_EXERCISE,
+    /** Well-formed JSON, but it broke a hard training rule (day count, sets, rep range, cardio ...). */
+    INVALID_ROUTINE_STRUCTURE,
     UNKNOWN
 }
 

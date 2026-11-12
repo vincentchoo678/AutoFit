@@ -12,7 +12,7 @@ import org.junit.Test
 class ProfileMappersTest {
 
     private fun profile(
-        level: ExperienceLevel = ExperienceLevel.BEGINNER,
+        level: ExperienceLevel = ExperienceLevel.SOME,
         goal: TrainingGoal = TrainingGoal.HYPERTROPHY,
         location: TrainingLocation = TrainingLocation.GYM,
         home: Set<Equipment> = emptySet()
@@ -70,7 +70,7 @@ class ProfileMappersTest {
 
     @Test
     fun toEntity_alwaysUsesSingleRowId() {
-        val p = profile(ExperienceLevel.INTERMEDIATE, TrainingGoal.STRENGTH, TrainingLocation.HOME, setOf(Equipment.BARBELL))
+        val p = profile(ExperienceLevel.CONSISTENT, TrainingGoal.STRENGTH, TrainingLocation.HOME, setOf(Equipment.BARBELL))
         assertEquals(UserProfileEntity.SINGLE_ROW_ID, p.toEntity().id)
     }
 
@@ -86,7 +86,7 @@ class ProfileMappersTest {
 
         val domain = corrupt.toDomain()
 
-        assertEquals(ExperienceLevel.BEGINNER, domain.experienceLevel)
+        assertEquals(ExperienceLevel.SOME, domain.experienceLevel)
         assertEquals(TrainingGoal.HYPERTROPHY, domain.primaryGoal)
         assertEquals(TrainingLocation.GYM, domain.trainingLocation)
     }

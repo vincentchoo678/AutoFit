@@ -233,15 +233,12 @@ private fun TrainingGoal.chipLabel(): String = when (this) {
     TrainingGoal.GENERAL_FITNESS -> "General fitness"
 }
 
-private fun ExperienceLevel.chipLabel(): String = when (this) {
-    ExperienceLevel.BEGINNER -> "Beginner"
-    ExperienceLevel.INTERMEDIATE -> "Intermediate"
-}
+private fun ExperienceLevel.chipLabel(): String = label
 
 // ---- Previews ----
 
 private val PreviewProfile = UserProfile(
-    experienceLevel = ExperienceLevel.INTERMEDIATE,
+    experienceLevel = ExperienceLevel.CONSISTENT,
     primaryGoal = TrainingGoal.HYPERTROPHY,
     daysPerWeek = 4,
     trainingLocation = TrainingLocation.GYM,

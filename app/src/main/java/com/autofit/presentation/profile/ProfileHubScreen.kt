@@ -95,6 +95,7 @@ fun ProfileHubScreen(
     onOpenHowAi: () -> Unit,
     onOpenLibrary: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenImport: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -102,7 +103,7 @@ fun ProfileHubScreen(
         viewModel.refreshHealthConnect()
         onPauseOrDispose { }
     }
-    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings)
+    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings, onOpenImport)
 }
 
 @Composable
@@ -115,7 +116,8 @@ fun ProfileHubContent(
     onOpenHowAi: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenLibrary: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenImport: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -145,6 +147,8 @@ fun ProfileHubContent(
             HubRow("Body measurements", null, onOpenMeasurements)
             SectionDivider()
             HubRow("Exercise library", null, onOpenLibrary)
+            SectionDivider()
+            HubRow("Import workout history", null, onOpenImport)
             SectionDivider()
             HubRow("Settings", null, onOpenSettings)
             SectionDivider()
@@ -180,17 +184,19 @@ private fun HubRow(title: String, status: String?, onClick: () -> Unit) {
     }
 }
 
-internal fun equipmentText(profile: UserProfile): String = when (profile.trainingLocation) {
-    TrainingLocation.GYM -> "Full gym"
-    TrainingLocation.HOME ->
-        if (profile.homeEquipment.isEmpty()) "Home, bodyweight only"
-        else "Home: " + Equipment.HOME_OPTIONS.filter { it in profile.homeEquipment }.joinToString(", ") { it.label }
+internal fun equipmentText(profile: UserProfile): String {
+    val base = when (profile.trainingLocation) {
+        TrainingLocation.GYM -> "Full gym"
+        TrainingLocation.HOME -> {
+            val ticked = (Equipment.HOME_OPTIONS + Equipment.CARDIO_OPTIONS).filter { it in profile.homeEquipment }
+            if (ticked.isEmpty()) "Home, bodyweight only"
+            else "Home: " + ticked.joinToString(", ") { it.label }
+        }
+    }
+    return if (profile.hasPool) "$base, pool" else base
 }
 
-private fun ExperienceLevel.label() = when (this) {
-    ExperienceLevel.BEGINNER -> "Beginner"
-    ExperienceLevel.INTERMEDIATE -> "Intermediate"
-}
+private fun ExperienceLevel.label() = label
 
 private fun TrainingGoal.label() = when (this) {
     TrainingGoal.HYPERTROPHY -> "Hypertrophy"
@@ -204,7 +210,7 @@ private fun ProfileHubPreview() {
     AutoFitTheme {
         ProfileHubContent(
             ProfileHubUiState(
-                UserProfile(ExperienceLevel.INTERMEDIATE, TrainingGoal.STRENGTH, 4, TrainingLocation.HOME, setOf(Equipment.DUMBBELLS, Equipment.BENCH)),
+                UserProfile(ExperienceLevel.CONSISTENT, TrainingGoal.STRENGTH, 4, TrainingLocation.HOME, setOf(Equipment.DUMBBELLS, Equipment.BENCH)),
                 "Connected"
             ),
             "1.0", {}, {}, {}, {}

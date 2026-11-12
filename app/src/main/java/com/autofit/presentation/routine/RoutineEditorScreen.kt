@@ -1,5 +1,6 @@
 package com.autofit.presentation.routine
 
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -54,8 +55,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.CardioEffort
 import com.autofit.domain.model.RoutineExercise
+import com.autofit.domain.model.cardioText
 import com.autofit.domain.routine.message
+import com.autofit.domain.routine.routineReminders
 import com.autofit.presentation.common.HoldToReorderHost
 import com.autofit.presentation.common.reorderHeader
 import com.autofit.presentation.common.ui.AppCard
@@ -193,7 +197,7 @@ fun RoutineEditorScreen(
             items = day?.exercises ?: emptyList(),
             enabled = day != null,
             title = { it.exerciseName },
-            detail = { plural(it.sets, "set", "sets") },
+            detail = { if (it.isCardio) cardioText(it.minutes, it.effort) else plural(it.sets, "set", "sets") },
             onMove = viewModel::moveExerciseTo,
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { reorderState ->
@@ -227,6 +231,16 @@ fun RoutineEditorScreen(
                 }
                 state.errorMessage?.let {
                     item { Text(it, color = AutoFitTheme.colors.Fatigued, style = ValidationStyle) }
+                }
+
+                // Soft targets only: they never block Save.
+                item {
+                    val profile = state.profile
+                    val reminders = remember(state.draft, state.allExercises, profile) {
+                        if (profile == null) emptyList()
+                        else routineReminders(state.draft, profile, state.allExercises.associateBy { it.name.lowercase() })
+                    }
+                    GentleRemindersCard(reminders)
                 }
 
                 item {
@@ -285,6 +299,8 @@ fun RoutineEditorScreen(
                             onRepLow = { viewModel.setRepLow(index, it) },
                             onRepHigh = { viewModel.setRepHigh(index, it) },
                             onRir = { viewModel.setTargetRir(index, it) },
+                            onMinutes = { viewModel.setMinutes(index, it) },
+                            onEffort = { viewModel.setEffort(index, it) },
                             headerModifier = Modifier.reorderHeader(reorderState, index),
                             onRemove = { viewModel.removeExercise(index) }
                         )
@@ -323,7 +339,9 @@ internal fun EditorExerciseCard(
     onRepHigh: (Int) -> Unit,
     onRir: (Float) -> Unit,
     headerModifier: Modifier,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onMinutes: (Int) -> Unit = {},
+    onEffort: (CardioEffort) -> Unit = {}
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val currentOnRemove by rememberUpdatedState(onRemove)
@@ -369,10 +387,27 @@ internal fun EditorExerciseCard(
                         }
                     }
                 }
+                if (exercise.isCardio) {
+                    // Cardio has minutes and effort instead of sets / reps / RIR.
+                    Stepper(
+                        "Minutes", exercise.minutes.toString(),
+                        { onMinutes(exercise.minutes - AutoFitConstants.CARDIO_MINUTES_STEP) },
+                        { onMinutes(exercise.minutes + AutoFitConstants.CARDIO_MINUTES_STEP) }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CardioEffort.entries.forEach { e ->
+                            ChoiceChip(e.label, selected = e == exercise.effort, onClick = { onEffort(e) })
+                        }
+                    }
+                    return@Column
+                }
                 Stepper("Sets", exercise.sets.toString(), { onSets(exercise.sets - 1) }, { onSets(exercise.sets + 1) })
                 Stepper("Reps from", exercise.repRangeLow.toString(), { onRepLow(exercise.repRangeLow - 1) }, { onRepLow(exercise.repRangeLow + 1) })
                 Stepper("Reps to", exercise.repRangeHigh.toString(), { onRepHigh(exercise.repRangeHigh - 1) }, { onRepHigh(exercise.repRangeHigh + 1) })
-                Stepper("Target RIR", "%.1f".format(exercise.targetRir), { onRir(exercise.targetRir - 0.5f) }, { onRir(exercise.targetRir + 0.5f) })
+                // Simplified mode keeps the value internally (readiness needs it) but never asks the user for it.
+                if (!LocalSimplifiedMode.current) {
+                    Stepper("Target RIR", "%.1f".format(exercise.targetRir), { onRir(exercise.targetRir - 0.5f) }, { onRir(exercise.targetRir + 0.5f) })
+                }
             }
         }
     }

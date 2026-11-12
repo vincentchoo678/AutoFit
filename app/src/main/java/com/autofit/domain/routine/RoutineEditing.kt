@@ -1,10 +1,12 @@
 package com.autofit.domain.routine
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.CardioEffort
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.RoutineExercise
+import com.autofit.domain.model.TrackingType
 import com.autofit.domain.workout.moveItem
 import kotlin.math.round
 
@@ -13,7 +15,15 @@ import kotlin.math.round
 // Exercises are picked from the master library, so names are valid by construction.
 
 fun defaultRoutineExercise(master: MasterExercise): RoutineExercise =
-    if (master.isCompound) {
+    if (master.isCardio) {
+        RoutineExercise(
+            exerciseName = master.name,
+            sets = 1, repRangeLow = 0, repRangeHigh = 0, targetRir = 0f, // unused for cardio
+            kind = TrackingType.CARDIO,
+            minutes = AutoFitConstants.CARDIO_DEFAULT_MINUTES,
+            effort = CardioEffort.EASY
+        )
+    } else if (master.isCompound) {
         RoutineExercise(
             exerciseName = master.name,
             sets = AutoFitConstants.BUILDER_DEFAULT_SETS,
@@ -60,7 +70,11 @@ fun GeneratedRoutine.addExercises(dayIndex: Int, toAdd: List<RoutineExercise>): 
     updateDay(dayIndex) { day ->
         val names = day.exercises.map { it.exerciseName.lowercase() }.toMutableSet()
         val room = AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY - day.exercises.size
-        val accepted = toAdd.filter { names.add(it.exerciseName.lowercase()) }.take(room.coerceAtLeast(0))
+        // At most one cardio item per day: the first one wins, extra ones are skipped.
+        var cardioSeats = AutoFitConstants.CARDIO_MAX_PER_DAY - day.exercises.count { it.isCardio }
+        val accepted = toAdd.filter { e ->
+            names.add(e.exerciseName.lowercase()) && (!e.isCardio || cardioSeats-- > 0)
+        }.take(room.coerceAtLeast(0))
         if (accepted.isEmpty()) day else day.copy(exercises = day.exercises + accepted)
     }
 
@@ -92,7 +106,8 @@ fun GeneratedRoutine.moveExerciseTo(dayIndex: Int, fromIndex: Int, toIndex: Int)
 fun GeneratedRoutine.insertExerciseAt(dayIndex: Int, index: Int, exercise: RoutineExercise): GeneratedRoutine =
     updateDay(dayIndex) { day ->
         if (day.exercises.size >= AutoFitConstants.BUILDER_MAX_EXERCISES_PER_DAY ||
-            day.exercises.any { it.exerciseName.equals(exercise.exerciseName, ignoreCase = true) }
+            day.exercises.any { it.exerciseName.equals(exercise.exerciseName, ignoreCase = true) } ||
+            (exercise.isCardio && day.exercises.count { it.isCardio } >= AutoFitConstants.CARDIO_MAX_PER_DAY)
         ) day
         else day.copy(exercises = day.exercises.toMutableList().also { it.add(index.coerceIn(0, it.size), exercise) })
     }
@@ -125,6 +140,14 @@ sealed interface RoutineIssue {
     data class RepsOutOfRange(override val dayIndex: Int, val exerciseName: String) : RoutineIssue
     data class RepRangeInverted(override val dayIndex: Int, val exerciseName: String) : RoutineIssue
     data class InvalidTargetRir(override val dayIndex: Int, val exerciseName: String, val targetRir: Float) : RoutineIssue
+    data class CardioMinutesOutOfRange(override val dayIndex: Int, val exerciseName: String, val minutes: Int) : RoutineIssue
+    data class TooManyCardioItems(override val dayIndex: Int, val dayName: String) : RoutineIssue
+    data class NoStrengthWork(override val dayIndex: Int, val dayName: String) : RoutineIssue
+    // Added by the routine-prompt spec; reported by validateRoutineStructure (RoutineStructure.kt), not by validateRoutine.
+    data class WrongDayCount(val expected: Int, val actual: Int) : RoutineIssue { override val dayIndex: Int? = null }
+    data class TooFewExercises(override val dayIndex: Int, val dayName: String, val count: Int) : RoutineIssue
+    data class TooManyExercises(override val dayIndex: Int, val dayName: String, val count: Int) : RoutineIssue
+    data class RepRangeWidth(override val dayIndex: Int, val exerciseName: String, val width: Int) : RoutineIssue
 }
 
 /** Empty list = valid. */
@@ -148,11 +171,25 @@ fun validateRoutine(routine: GeneratedRoutine): List<RoutineIssue> {
             issues += RoutineIssue.DuplicateDayName(dayIndex, trimmed)
         }
         if (day.exercises.isEmpty()) issues += RoutineIssue.EmptyDay(dayIndex, trimmed)
+        // [H] cardio rules (principles 6b): at most one cardio item a day, and every day has strength work.
+        if (day.exercises.count { it.isCardio } > AutoFitConstants.CARDIO_MAX_PER_DAY) {
+            issues += RoutineIssue.TooManyCardioItems(dayIndex, trimmed)
+        }
+        if (day.exercises.isNotEmpty() && day.exercises.all { it.isCardio }) {
+            issues += RoutineIssue.NoStrengthWork(dayIndex, trimmed)
+        }
 
         val seenExercises = mutableSetOf<String>()
         day.exercises.forEach { e ->
             if (!seenExercises.add(e.exerciseName.lowercase())) {
                 issues += RoutineIssue.DuplicateExercise(dayIndex, trimmed, e.exerciseName)
+            }
+            if (e.isCardio) {
+                // Cardio has minutes, not sets / reps / RIR.
+                if (e.minutes !in AutoFitConstants.CARDIO_MIN_MINUTES..AutoFitConstants.CARDIO_MAX_ITEM_MINUTES) {
+                    issues += RoutineIssue.CardioMinutesOutOfRange(dayIndex, e.exerciseName, e.minutes)
+                }
+                return@forEach
             }
             if (e.sets !in AutoFitConstants.BUILDER_MIN_SETS..AutoFitConstants.BUILDER_MAX_SETS) {
                 issues += RoutineIssue.SetsOutOfRange(dayIndex, e.exerciseName, e.sets)
@@ -188,4 +225,15 @@ fun RoutineIssue.message(): String = when (this) {
         "$exerciseName: reps must be ${AutoFitConstants.BUILDER_MIN_REPS}-${AutoFitConstants.BUILDER_MAX_REPS}."
     is RoutineIssue.RepRangeInverted -> "$exerciseName: the top of the rep range is below the bottom."
     is RoutineIssue.InvalidTargetRir -> "$exerciseName: RIR must be 0-${AutoFitConstants.BUILDER_MAX_TARGET_RIR} in 0.5 steps."
+    is RoutineIssue.CardioMinutesOutOfRange ->
+        "$exerciseName: cardio must be ${AutoFitConstants.CARDIO_MIN_MINUTES}-${AutoFitConstants.CARDIO_MAX_ITEM_MINUTES} minutes."
+    is RoutineIssue.TooManyCardioItems -> "\"$dayName\" has more than ${AutoFitConstants.CARDIO_MAX_PER_DAY} cardio item."
+    is RoutineIssue.NoStrengthWork -> "\"$dayName\" needs at least one strength exercise."
+    is RoutineIssue.WrongDayCount -> "Day count was $actual, must be $expected."
+    is RoutineIssue.TooFewExercises ->
+        "\"$dayName\" has $count exercises, it needs at least ${AutoFitConstants.ROUTINE_MIN_EXERCISES_PER_DAY}."
+    is RoutineIssue.TooManyExercises ->
+        "\"$dayName\" has $count exercises, the most a day can have is ${AutoFitConstants.ROUTINE_MAX_EXERCISES_PER_DAY}."
+    is RoutineIssue.RepRangeWidth ->
+        "$exerciseName: the rep range is $width wide, it must be ${AutoFitConstants.ROUTINE_MIN_REP_WIDTH}-${AutoFitConstants.ROUTINE_MAX_REP_WIDTH} wide."
 }

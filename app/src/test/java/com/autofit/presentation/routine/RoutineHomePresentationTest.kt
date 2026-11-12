@@ -16,19 +16,19 @@ class RoutineHomePresentationTest {
 
     @Test fun subtitle_gym() {
         assertEquals(
-            "Hypertrophy, intermediate, full gym access",
-            profileSubtitle(profile(TrainingGoal.HYPERTROPHY, ExperienceLevel.INTERMEDIATE, TrainingLocation.GYM))
+            "Hypertrophy, consistent, full gym access",
+            profileSubtitle(profile(TrainingGoal.HYPERTROPHY, ExperienceLevel.CONSISTENT, TrainingLocation.GYM))
         )
     }
 
     @Test fun subtitle_home() {
         assertEquals(
-            "Strength, beginner, home equipment",
-            profileSubtitle(profile(TrainingGoal.STRENGTH, ExperienceLevel.BEGINNER, TrainingLocation.HOME))
+            "Strength, some experience, home equipment",
+            profileSubtitle(profile(TrainingGoal.STRENGTH, ExperienceLevel.SOME, TrainingLocation.HOME))
         )
         assertEquals(
-            "General fitness, beginner, home equipment",
-            profileSubtitle(profile(TrainingGoal.GENERAL_FITNESS, ExperienceLevel.BEGINNER, TrainingLocation.HOME))
+            "General fitness, some experience, home equipment",
+            profileSubtitle(profile(TrainingGoal.GENERAL_FITNESS, ExperienceLevel.SOME, TrainingLocation.HOME))
         )
     }
 

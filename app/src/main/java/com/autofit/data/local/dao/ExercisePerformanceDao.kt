@@ -46,6 +46,17 @@ abstract class ExercisePerformanceDao {
     @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND setNumber = :setNumber")
     abstract suspend fun deleteSet(workoutLogId: Long, exerciseId: Long, setNumber: Int)
 
+    /**
+     * Beginner effort tap: sets the estimated RIR (and its source) on every WORKING row of one exercise in one workout.
+     * Cardio rows (durationSec set) are never touched. Passing null for both clears the tap.
+     */
+    @Query("UPDATE exercise_performances SET rirAchieved = :rir, rirSource = :source WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId AND durationSec IS NULL")
+    abstract suspend fun setEffortForExercise(workoutLogId: Long, exerciseId: Long, rir: Float?, source: String?)
+
+    /** Every saved row of one exercise in one workout (removing the exercise from the session). */
+    @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId AND exerciseId = :exerciseId")
+    abstract suspend fun deleteForExercise(workoutLogId: Long, exerciseId: Long)
+
     /** Sets of the most recent COMPLETED workout (other than the current one) that contained this exercise. */
     @Query(
         """
@@ -64,6 +75,49 @@ abstract class ExercisePerformanceDao {
         """
     )
     abstract suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
+
+    /**
+     * Edit mode: the session BEFORE the workout being edited. Same as [getPreviousSessionSets] but only workouts that
+     * finished before [beforeMillis] (the edited workout's start), so a newer workout never shows up as "Previous".
+     */
+    @Query(
+        """
+        SELECT p.* FROM exercise_performances p
+        WHERE p.exerciseId = :exerciseId
+          AND p.workoutLogId = (
+              SELECT q.workoutLogId FROM exercise_performances q
+              JOIN workout_logs w ON w.id = q.workoutLogId
+              WHERE q.exerciseId = :exerciseId
+                AND q.workoutLogId != :excludeWorkoutId
+                AND w.completedAtMillis IS NOT NULL
+                AND w.completedAtMillis < :beforeMillis
+              ORDER BY w.completedAtMillis DESC
+              LIMIT 1
+          )
+        ORDER BY p.setNumber ASC
+        """
+    )
+    abstract suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<ExercisePerformanceEntity>
+
+    /** Every saved row of one workout (edit mode replaces them all). */
+    @Query("DELETE FROM exercise_performances WHERE workoutLogId = :workoutLogId")
+    abstract suspend fun deleteForWorkout(workoutLogId: Long)
+
+    /** Only the two time columns: routineId, importSource, importBatchId and the day name are never touched. */
+    @Query("UPDATE workout_logs SET startedAtMillis = :startedAtMillis, completedAtMillis = :completedAtMillis WHERE id = :workoutLogId")
+    abstract suspend fun updateWorkoutTimes(workoutLogId: Long, startedAtMillis: Long, completedAtMillis: Long)
+
+    /**
+     * Edit workout: replaces the workout's rows with [rows] and (when [times] is given) updates its times, in ONE
+     * transaction. If any insert fails the old rows and times are still there. Readiness is not touched (it is not
+     * stored per workout here; the saved assessment stays the one made before that workout).
+     */
+    @Transaction
+    open suspend fun replaceWorkoutSets(workoutLogId: Long, rows: List<ExercisePerformanceEntity>, times: Pair<Long, Long>?) {
+        deleteForWorkout(workoutLogId)
+        insertAll(rows.map { it.copy(id = 0, workoutLogId = workoutLogId) })
+        if (times != null) updateWorkoutTimes(workoutLogId, times.first, times.second)
+    }
 
     // Completed workouts only: an unfinished or abandoned session must never drive progression.
     @Query(

@@ -62,7 +62,7 @@ class ViewModelsTest {
 
     @get:Rule val main = MainDispatcherRule()
 
-    private val profile = UserProfile(ExperienceLevel.INTERMEDIATE, TrainingGoal.entries.first(), 4, TrainingLocation.GYM, emptySet())
+    private val profile = UserProfile(ExperienceLevel.CONSISTENT, TrainingGoal.entries.first(), 4, TrainingLocation.GYM, emptySet())
 
     private fun routine(name: String, vararg days: String) = GeneratedRoutine(
         name, days.map { RoutineDay(it, listOf(RoutineExercise("Barbell Bench Press", 3, 6, 10, 2f))) }

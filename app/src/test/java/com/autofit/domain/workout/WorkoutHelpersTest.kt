@@ -110,4 +110,16 @@ class WorkoutHelpersTest {
     @Test fun `formatClock treats negative as zero`() {
         assertEquals("0:00", formatClock(-5))
     }
+
+    // ---- beginner effort: RIR not asked for ----
+
+    @Test fun rirNotRequired_ignoresTheRirText_andReturnsNull() {
+        assertEquals(SetInputResult.Valid(40f, 8, null), parseSetInput("40", "8", "", false, rirRequired = false))
+        assertEquals(SetInputResult.Valid(40f, 8, null), parseSetInput("40", "8", "garbage", false, rirRequired = false))
+    }
+
+    @Test fun rirNotRequired_stillValidatesWeightAndReps() {
+        assertEquals(SetInputResult.Invalid(SetField.WEIGHT), parseSetInput("", "8", "", false, rirRequired = false))
+        assertEquals(SetInputResult.Invalid(SetField.REPS), parseSetInput("40", "0", "", false, rirRequired = false))
+    }
 }

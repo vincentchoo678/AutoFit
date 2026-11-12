@@ -7,9 +7,17 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ProfileMetadataDto(
     val experienceLevel: String,
+    /** The level's description, so the AI reads the same words the user chose (docs/training-principles.md 0a). */
+    val experienceDescription: String,
     val goal: String,
     val daysPerWeek: Int,
-    val equipmentAccess: List<String>
+    /** GYM or HOME. */
+    val trainingLocation: String,
+    val equipmentAccess: List<String>,
+    // profile-v2. Null (and then omitted from the JSON) until the user has answered. Enum values only.
+    val age: Int? = null,
+    val gender: String? = null,
+    val dailyActivity: String? = null
 )
 
 /**
@@ -38,18 +46,30 @@ data class CompressedWorkoutDto(
 data class RoutineGenerationRequestPayload(
     val profile: ProfileMetadataDto,
     val recentWorkouts: List<CompressedWorkoutDto>,
-    val allowedExercises: List<String>
+    /** Strength exercises: equipment-filtered, non-custom. */
+    val allowedExercises: List<String>,
+    /** Cardio exercises: equipment-filtered, non-custom. Names for the AI to copy, nothing else. */
+    val allowedCardio: List<String>
 )
 
-// ---- Response (what the Cloud AI must return, schema-enforced via system prompt) ----
+// ---- Response (what the Cloud AI must return, schema-enforced by structured outputs) ----
 
+/**
+ * One exercise item. ALL fields are required (the schema has no optional fields), so a strength item sends
+ * minutes 0 and effort "NONE" and a cardio item sends sets, reps and RIR as 0; the mapper converts that back.
+ */
 @Serializable
 data class AiRoutineExerciseDto(
+    /** "STRENGTH" or "CARDIO". */
+    val kind: String,
     val exerciseName: String,
     val sets: Int,
     val repRangeLow: Int,
     val repRangeHigh: Int,
-    val targetRir: Float
+    val targetRir: Float,
+    val minutes: Int,
+    /** "NONE" for strength; "EASY", "MODERATE" or "HARD" for cardio. */
+    val effort: String
 )
 
 @Serializable

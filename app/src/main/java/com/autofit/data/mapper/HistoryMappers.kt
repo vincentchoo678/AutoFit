@@ -1,6 +1,7 @@
 package com.autofit.data.mapper
 
 import com.autofit.data.local.entity.MasterExerciseEntity
+import com.autofit.data.local.entity.TrackingTypeDb
 import com.autofit.data.local.entity.WorkoutWithPerformances
 import com.autofit.domain.history.CompletedExercise
 import com.autofit.domain.history.CompletedWorkout
@@ -26,7 +27,14 @@ fun WorkoutWithPerformances.toCompletedWorkout(exercisesById: Map<Long, MasterEx
                 name = master?.name ?: "Unknown Exercise",
                 // Same rule as the workout's "+kg" column.
                 isBodyweight = master?.equipmentType.equals("Bodyweight", ignoreCase = true),
-                sets = rows.sortedBy { it.setNumber }.map { LoggedSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved) }
+                sets = rows.sortedBy { it.setNumber }.map {
+                    LoggedSet(
+                        it.setNumber, it.weightKg, it.reps, it.rirAchieved,
+                        durationSec = it.durationSec, distanceMeters = it.distanceMeters,
+                        effort = cardioEffortFromDb(it.effort), rirSource = rirSourceFromDb(it.rirSource)
+                    )
+                },
+                isCardio = master?.trackingType == TrackingTypeDb.CARDIO
             )
         }
 
@@ -39,6 +47,7 @@ fun WorkoutWithPerformances.toCompletedWorkout(exercisesById: Map<Long, MasterEx
         durationMinutes = minutes,
         exercises = exercises,
         readiness = null, // workout_logs stores no readiness
-        routineId = workoutLog.routineId
+        routineId = workoutLog.routineId,
+        isImported = workoutLog.importSource != null
     )
 }

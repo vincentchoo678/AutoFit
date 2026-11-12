@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.routine.routineReminders
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.RoutineDay
@@ -52,6 +53,7 @@ import com.autofit.domain.routine.SavedRoutine
 import com.autofit.domain.routine.formatRelativeDay
 import com.autofit.domain.routine.summarizeExercises
 import com.autofit.domain.routine.validateRoutineName
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.format.plural
 import com.autofit.presentation.common.ui.AppCard
@@ -334,6 +336,8 @@ fun RoutineHomeContent(
                     TextAction("Back to routines", onClick = { actions.onOpenRoutine(null) })
                 }
                 DayGrid(shown.routine.days, state, zone, actions.onOpenDay)
+                // Soft targets only: collapsed by default, never blocks anything.
+                GentleRemindersCard(remember(shown.routine, profile, state.exerciseInfo) { routineReminders(shown.routine, profile, state.exerciseInfo) })
 
                 if (state.viewingRoutineId == null) {
                     TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
@@ -475,8 +479,15 @@ private fun RoutineExerciseRow(exercise: RoutineExercise, info: MasterExercise?)
             if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.labelMedium)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(setsRepsText(exercise.sets, exercise.repRangeLow, exercise.repRangeHigh), style = MaterialTheme.typography.titleSmall)
-            Text("RIR ${String.format(Locale.US, "%.1f", exercise.targetRir)}", style = MaterialTheme.typography.labelSmall)
+            if (exercise.isCardio) {
+                Text("${exercise.minutes} min", style = MaterialTheme.typography.titleSmall)
+                Text(exercise.effort.label, style = MaterialTheme.typography.labelSmall)
+            } else {
+                Text(setsRepsText(exercise.sets, exercise.repRangeLow, exercise.repRangeHigh), style = MaterialTheme.typography.titleSmall)
+                if (!LocalSimplifiedMode.current) {
+                    Text("RIR ${String.format(Locale.US, "%.1f", exercise.targetRir)}", style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }
@@ -484,7 +495,7 @@ private fun RoutineExerciseRow(exercise: RoutineExercise, info: MasterExercise?)
 // ---- Previews ----
 
 private val PreviewProfile = UserProfile(
-    ExperienceLevel.INTERMEDIATE, TrainingGoal.HYPERTROPHY, 4, TrainingLocation.GYM, emptySet()
+    ExperienceLevel.CONSISTENT, TrainingGoal.HYPERTROPHY, 4, TrainingLocation.GYM, emptySet()
 )
 
 private val PreviewRoutine = GeneratedRoutine(

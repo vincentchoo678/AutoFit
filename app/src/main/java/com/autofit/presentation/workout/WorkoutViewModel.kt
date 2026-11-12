@@ -8,7 +8,10 @@ import com.autofit.domain.exercise.CustomExerciseManager
 import com.autofit.domain.exercise.CustomExerciseResult
 import com.autofit.domain.model.AiOutcome
 import com.autofit.presentation.library.ExerciseDraft
+import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.Equipment
+import com.autofit.domain.model.effortFromRir
+import com.autofit.domain.model.isSimplifiedMode
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.OverloadBasis
@@ -18,6 +21,7 @@ import com.autofit.domain.overload.LoadableSettings
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.RirSource
 import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
 import com.autofit.domain.swap.SuggestExerciseSwapUseCase
 import com.autofit.domain.swap.SwapResult
@@ -57,7 +61,19 @@ import com.autofit.domain.workout.moveItem
 import com.autofit.domain.workout.remapTimerExerciseIndex
 import com.autofit.domain.workout.remapTimerSetNumber
 import kotlinx.coroutines.flow.first
+import com.autofit.domain.workout.CardioField
+import com.autofit.domain.workout.NoSessionFlexStore
+import com.autofit.domain.workout.SessionEntry
+import com.autofit.domain.workout.SessionFlexState
+import com.autofit.domain.workout.SessionFlexStore
+import com.autofit.domain.workout.CardioInputResult
 import com.autofit.domain.workout.defaultRestSeconds
+import com.autofit.domain.workout.formatDistanceKm
+import com.autofit.domain.workout.parseCardioInput
+import com.autofit.domain.overload.prescribeCardio
+import com.autofit.domain.model.CardioEffort
+import com.autofit.domain.model.RoutineExercise
+import com.autofit.domain.model.TrackingType
 import com.autofit.domain.workout.parseSetInput
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -76,7 +92,23 @@ data class PlannedExercise(
     val targetSets: Int,
     val repRangeLow: Int,
     val repRangeHigh: Int,
-    val targetRir: Float
+    val targetRir: Float,
+    /** Cardio items only (exercise.isCardio): the routine's minutes and effort. */
+    val minutes: Int = 0,
+    val effort: CardioEffort = CardioEffort.EASY
+)
+
+/** The cardio card of a cardio exercise: ONE tick logs it. Text fields stay strings so partial typing is kept. */
+data class CardioUiState(
+    val targetMinutes: Int,
+    val targetEffort: CardioEffort,
+    val minutesText: String,
+    val distanceKmText: String = "",
+    val effort: CardioEffort,
+    val isDone: Boolean = false,
+    /** "Up 2 min: 22 min easy" / "Red: 14 min easy"; null on the first time. */
+    val callout: String? = null,
+    val errorField: CardioField? = null
 )
 
 /**
@@ -108,15 +140,26 @@ data class ActiveExerciseUiState(
     /** Session-only warm-up rows (tickable, removable). Not saved, not counted. */
     val warmups: List<WarmupRowUiState> = emptyList(),
     /** Warm-up section open (default) or folded; session-only, folds itself when the last warm-up is ticked. */
-    val warmupsOpen: Boolean = true
-)
+    val warmupsOpen: Boolean = true,
+    /** Non-null for a cardio exercise: it has no set rows, rest timer, warm-ups, plates or AI swap. */
+    val cardio: CardioUiState? = null,
+    /** The routine item this fills (own name if planned, the original's name if swapped in, null if added). */
+    val templateName: String? = null,
+    /** Simplified mode: the one-tap "How did that feel?" answer for this exercise (null = not rated). */
+    val effortTap: EffortTap? = null
+) {
+    /** True once something of this exercise is ticked (a working set, or the cardio card). */
+    val anyDone: Boolean get() = cardio?.isDone ?: rows.any { it.isDone }
+}
 
 /**
  * (ticked, total) WORKING sets of the session. Warm-up rows are deliberately not in [ActiveExerciseUiState.rows], so
  * the progress bar, the "N sets" counts and the Finish warning (all built from rows) never include them.
  */
 fun countWorkingSets(exercises: List<ActiveExerciseUiState>): Pair<Int, Int> =
-    exercises.sumOf { ex -> ex.rows.count { it.isDone } } to exercises.sumOf { it.rows.size }
+    // A cardio item counts as ONE item (no sets): ticked when its card is ticked.
+    exercises.sumOf { ex -> ex.cardio?.let { if (it.isDone) 1 else 0 } ?: ex.rows.count { it.isDone } } to
+        exercises.sumOf { ex -> if (ex.cardio != null) 1 else ex.rows.size }
 
 /** Timestamp-based so it stays correct across screen-off; never a decrementing counter. */
 data class RestTimerState(
@@ -148,14 +191,42 @@ data class WorkoutUiState(
     val isDiscarded: Boolean = false,
     /** For the Add Exercises picker (whole library + the profile's equipment). */
     val allExercises: List<MasterExercise> = emptyList(),
-    val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
+    val availableEquipment: Set<Equipment> = Equipment.GYM_ALL,
     val isCompleted: Boolean = false,
     val errorMessage: String? = null,
     /** Bar weight and plates for the plate calculator, read when the session starts. */
     val settings: AppSettings = AppSettings(),
+    /** Simplified (no RIR) mode: NEW / SOME with "Show RIR (advanced)" off. Fixed for the session. */
+    val simplified: Boolean = false,
     /** One-shot: the screen should show the system notification-permission dialog (first rest of the install). */
-    val askNotificationPermission: Boolean = false
-)
+    val askNotificationPermission: Boolean = false,
+    /** "Remove <name>? Its n logged sets will be discarded." Non-null while that dialog shows. */
+    val removeConfirm: RemoveConfirm? = null,
+    /** The last exercise removed WITHOUT ticked sets: "Undo" is offered for [AutoFitConstants.REMOVE_UNDO_MS]. */
+    val lastRemoved: RemovedExerciseUi? = null,
+    /** Edit mode (finished workout re-opened in this same screen): hides the live-only parts, shows Save. */
+    val editMode: Boolean = false,
+    /** "<day name>, <date>" under the "Edit workout" title. */
+    val editSubtitle: String? = null,
+    /** The "Date and time" row (current start-end, with any pending change). */
+    val editTimesText: String? = null,
+    val editStartMillis: Long = 0L,
+    val editEndMillis: Long = 0L,
+    /** At least one ticked working set or one cardio log. */
+    val saveEnabled: Boolean = false,
+    /** True when anything differs from what was loaded (drives "Discard changes?"). */
+    val editHasChanges: Boolean = false,
+    /** One-shot: the save finished; the screen goes back to the detail. */
+    val editSaved: Boolean = false
+) {
+    /** Nothing to finish with no exercises (add some, or cancel the workout). */
+    val canFinish: Boolean get() = !isLoading && exercises.isNotEmpty()
+}
+
+data class RemoveConfirm(val exerciseId: Long, val name: String, val loggedCount: Int, val isCardio: Boolean)
+
+/** [token] makes each removal distinct, so a stale timer can never clear a newer Undo. */
+data class RemovedExerciseUi(val token: Long, val index: Int, val exercise: ActiveExerciseUiState)
 
 private data class Prescription(
     val weightKg: Float?,
@@ -183,6 +254,8 @@ class WorkoutViewModel(
     private val settingsRepository: SettingsRepository,
     private val restAlert: RestAlert,
     private val restNotifier: RestNotifier = NoRestNotifier,
+    /** Persists the session's exercise list (remove / add / swap) for Resume. Default: nothing stored. */
+    private val sessionStore: SessionFlexStore = NoSessionFlexStore,
     private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase()
 ) : ViewModel() {
 
@@ -198,6 +271,9 @@ class WorkoutViewModel(
     private var readinessLevel: ReadinessLevel = ReadinessLevel.YELLOW
 
     private var settings: AppSettings = AppSettings()
+
+    /** Beginners never see or type RIR (see [isSimplifiedMode]). Read after [settings] is loaded. */
+    private val simplified: Boolean get() = isSimplifiedMode(experienceLevel, settings.showRirAdvanced)
 
     /**
      * The automatic assessment used for every prescription of this session. Computed ONCE at session start
@@ -221,6 +297,14 @@ class WorkoutViewModel(
     /** Set when the session is discarded: every later input is ignored so nothing is written for a deleted workout. */
     private var discarded = false
 
+    /** The routine day as the session started with it (rebuilt from the planned items; empty for a quick workout). */
+    private var flexSnapshot: List<RoutineExercise> = emptyList()
+
+    /** Serialises writes of the exercise list. Declared before `init`, which already persists. */
+    private val flexMutex = Mutex()
+
+    private var removalCounter = 0L
+
     init {
         // +15s / Skip pressed on the notification (or the service ending the rest) come back through the shared holder.
         viewModelScope.launch { restNotifier.snapshots.collect { adoptExternalRest(it) } }
@@ -232,17 +316,19 @@ class WorkoutViewModel(
 
             // Picker data for "Add Exercises". Missing profile -> treat as everything available.
             val allExercises = masterExerciseRepository.getAll().sortedBy { it.name.lowercase() }
-            val equipment = profileRepository.observeProfile().first()?.availableEquipment ?: Equipment.entries.toSet()
+            val equipment = profileRepository.observeProfile().first()?.availableEquipment ?: Equipment.GYM_ALL
 
             // Resume: keep the original workout row and clock; otherwise start a new workout.
             val resumed = resumeWorkoutId?.let { id -> workoutRepository.getUnfinishedWorkout()?.takeIf { it.id == id } }
             val startedAt = resumed?.startedAtMillis ?: System.currentTimeMillis()
             val workoutId = resumed?.id ?: workoutRepository.startWorkout(routineDayName, routineId)
             settings = settingsRepository.current()
-            val builtStates = if (resumed != null) {
-                rebuildResumed(workoutId, allExercises)
-            } else {
-                plannedExercises.map { planned -> buildExerciseState(planned, workoutId) }
+            val stored = if (resumed != null) sessionStore.load(workoutId) else null
+            flexSnapshot = stored?.snapshot ?: plannedSnapshot()
+            val builtStates = when {
+                stored != null -> rebuildFromStored(workoutId, allExercises, stored)
+                resumed != null -> rebuildResumed(workoutId, allExercises)
+                else -> plannedExercises.map { planned -> buildExerciseState(planned, workoutId).copy(templateName = planned.exercise.name) }
             }
             // Warm-ups are recomputed fresh every time (a resumed session does not restore warm-up ticks).
             val exerciseStates = withWarmups(builtStates)
@@ -259,9 +345,64 @@ class WorkoutViewModel(
                     allExercises = allExercises,
                     availableEquipment = equipment,
                     settings = settings,
+                    simplified = simplified,
                     exercises = exerciseStates
                 )
             }
+            persistFlex()
+        }
+    }
+
+    // ---------------------------------------------------------------- session structure (flex)
+
+    private fun plannedSnapshot(): List<RoutineExercise> =
+        if (routineId == null) emptyList() else plannedExercises.map { p ->
+            RoutineExercise(
+                exerciseName = p.exercise.name, sets = p.targetSets, repRangeLow = p.repRangeLow, repRangeHigh = p.repRangeHigh,
+                targetRir = p.targetRir, kind = p.exercise.trackingType, minutes = p.minutes, effort = p.effort
+            )
+        }
+
+    /**
+     * Saves the exercise list so a removal, add or swap survives process death. The state is read INSIDE the lock, so
+     * the last write always reflects the latest list even if two changes happen back to back.
+     */
+    private fun persistFlex() {
+        val workoutId = _uiState.value.workoutId ?: return
+        viewModelScope.launch {
+            flexMutex.withLock {
+                if (discarded) return@withLock
+                val exercises = _uiState.value.exercises
+                sessionStore.save(
+                    SessionFlexState(
+                        workoutId = workoutId, routineId = routineId, dayName = routineDayName, snapshot = flexSnapshot,
+                        entries = exercises.map { SessionEntry(it.exercise.id, it.exercise.name, it.templateName) }
+                    )
+                )
+            }
+        }
+    }
+
+    /** Resume with a stored exercise list: exactly those exercises, in that order (removed ones stay gone). */
+    private suspend fun rebuildFromStored(
+        workoutId: Long,
+        allExercises: List<MasterExercise>,
+        stored: SessionFlexState
+    ): List<ActiveExerciseUiState> {
+        val logged = workoutRepository.getLoggedSets(workoutId)
+        return stored.entries.mapNotNull { e ->
+            val loggedHere = logged.filter { it.exerciseId == e.exerciseId }
+            val planned = plannedExercises.firstOrNull { it.exercise.id == e.exerciseId && it.exercise.name.equals(e.templateName, true) }
+            val state = if (planned != null) {
+                overlayLogged(buildExerciseState(planned, workoutId), loggedHere, keepOnlyLogged = false)
+            } else {
+                val master = allExercises.firstOrNull { it.id == e.exerciseId } ?: return@mapNotNull null
+                val base = buildNewExerciseState(master, workoutId).copy(
+                    origin = if (e.templateName == null) ExerciseOrigin.ADDED else ExerciseOrigin.SWAPPED
+                )
+                overlayLogged(base, loggedHere, keepOnlyLogged = loggedHere.isNotEmpty())
+            }
+            state.copy(templateName = e.templateName)
         }
     }
 
@@ -287,6 +428,18 @@ class WorkoutViewModel(
     }
 
     private fun overlayLogged(state: ActiveExerciseUiState, logged: List<LoggedSetRecord>, keepOnlyLogged: Boolean): ActiveExerciseUiState {
+        state.cardio?.let { card ->
+            val saved = logged.firstNotNullOfOrNull { it.cardio } ?: return state
+            return state.copy(
+                cardio = card.copy(
+                    minutesText = saved.minutes.toString(),
+                    distanceKmText = saved.distanceMeters?.let { formatDistanceKm(it) } ?: "",
+                    effort = saved.effort ?: card.effort,
+                    isDone = true,
+                    errorField = null
+                )
+            )
+        }
         if (logged.isEmpty()) return if (keepOnlyLogged) state.copy(rows = emptyList()) else state
         val rows = state.rows.toMutableList()
         val maxSet = logged.maxOf { it.setNumber }
@@ -301,16 +454,19 @@ class WorkoutViewModel(
                 row.copy(
                     kgText = formatNumber(saved.weightKg),
                     repsText = saved.reps.toString(),
-                    rirText = formatNumber(saved.rirAchieved),
+                    rirText = saved.rirAchieved?.let { formatNumber(it) } ?: formatNumber(state.targetRir),
                     isDone = true,
                     errorField = null
                 )
             }
         }
-        return state.copy(rows = if (keepOnlyLogged) overlaid.filter { it.isDone } else overlaid)
+        // A resumed session keeps the effort tap: it is stored as an EFFORT_TAP estimate on the logged sets.
+        val tap = logged.firstNotNullOfOrNull { effortFromRir(it.rirAchieved, it.rirSource) }
+        return state.copy(rows = if (keepOnlyLogged) overlaid.filter { it.isDone } else overlaid, effortTap = tap)
     }
 
     private suspend fun buildExerciseState(planned: PlannedExercise, workoutId: Long): ActiveExerciseUiState {
+        if (planned.exercise.isCardio) return buildCardioState(planned.exercise, planned.minutes, planned.effort)
         return buildStateFor(
             exercise = planned.exercise,
             targetSets = planned.targetSets,
@@ -377,12 +533,48 @@ class WorkoutViewModel(
     }
 
     /**
+     * A cardio exercise: local progression from its own last log ([prescribeCardio]); no weights, sets, RIR, rest,
+     * warm-ups or loadable-weight maths. The card is prefilled so one tick logs it.
+     */
+    private suspend fun buildCardioState(exercise: MasterExercise, minutes: Int, effort: CardioEffort): ActiveExerciseUiState {
+        val item = RoutineExercise(
+            exerciseName = exercise.name, sets = 1, repRangeLow = 0, repRangeHigh = 0, targetRir = 0f,
+            kind = TrackingType.CARDIO, minutes = minutes, effort = effort
+        )
+        val last = workoutRepository.getLastCardioResult(exercise.id)
+        val rx = prescribeCardio(last, item, readinessLevel, assessment?.isDeload ?: false)
+        return ActiveExerciseUiState(
+            exercise = exercise,
+            targetSets = 1,
+            repRangeLow = 0,
+            repRangeHigh = 0,
+            targetRir = 0f,
+            recommendedWeightKg = null,
+            recommendedReps = null,
+            isFirstTimeExercise = false,
+            overloadRationale = rx.callout ?: "",
+            rows = emptyList(),
+            restSeconds = AutoFitConstants.REST_NONE_SECONDS,
+            cardio = CardioUiState(
+                targetMinutes = rx.minutes,
+                targetEffort = rx.effort,
+                minutesText = rx.minutes.toString(),
+                effort = rx.effort,
+                callout = rx.callout
+            )
+        )
+    }
+
+    /**
      * A brand-new exercise (Add Exercises AND swap): defaults from [defaultRoutineExercise], prescription and
      * Previous recomputed from THIS exercise's own history. Never inherits another exercise's target weight.
      */
     private suspend fun buildNewExerciseState(master: MasterExercise, workoutId: Long): ActiveExerciseUiState {
         val defaults = defaultRoutineExercise(master)
-        return buildStateFor(master, defaults.sets, defaults.repRangeLow, defaults.repRangeHigh, defaults.targetRir, workoutId)
+        if (master.isCardio) return buildCardioState(master, defaults.minutes, defaults.effort)
+        // Beginners keep a target RIR internally (never shown) so readiness keeps working.
+        val targetRir = if (simplified) AutoFitConstants.BEGINNER_TARGET_RIR else defaults.targetRir
+        return buildStateFor(master, defaults.sets, defaults.repRangeLow, defaults.repRangeHigh, targetRir, workoutId)
     }
 
     /** Null log (never performed before) -> no auto-computed weight, ask the user to set a starting point instead. */
@@ -396,7 +588,10 @@ class WorkoutViewModel(
         loadable: LoadableSettings?
     ): Prescription {
         val recommendation: OverloadRecommendation = prescribeOverload(
-            log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable
+            log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable,
+            simplified = simplified,
+            // A Yellow that only means "no data" must not freeze a beginner (no wearable, no effort tap yet).
+            hasRealSignal = assessment?.hasData ?: false
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {
@@ -431,16 +626,7 @@ class WorkoutViewModel(
     fun onSetFieldChanged(exerciseIndex: Int, setNumber: Int, field: SetField, text: String) {
         if (discarded) return
         updateRow(exerciseIndex, setNumber) { row ->
-            if (row.isDone) {
-                row
-            } else {
-                val edited = when (field) {
-                    SetField.WEIGHT -> row.copy(kgText = text)
-                    SetField.REPS -> row.copy(repsText = text)
-                    SetField.RIR -> row.copy(rirText = text)
-                }
-                edited.copy(errorField = null)
-            }
+            if (row.isDone) row else row.withField(field, text)
         }
         // Editing the first set's weight changes the working weight the warm-ups are built from.
         if (field == SetField.WEIGHT && setNumber == _uiState.value.exercises.getOrNull(exerciseIndex)?.rows?.firstOrNull()?.setNumber) {
@@ -455,7 +641,7 @@ class WorkoutViewModel(
             muscleGroup = ex.exercise.primaryMuscleGroup,
             isCompound = ex.exercise.isCompound,
             // Rep-based bodyweight work has no external weight to warm up to.
-            isWeighted = !ex.exercise.equipmentType.equals("Bodyweight", ignoreCase = true) &&
+            isWeighted = !ex.exercise.isCardio && !ex.exercise.equipmentType.equals("Bodyweight", ignoreCase = true) &&
                 ex.prescription?.basis != OverloadBasis.REPS,
             isBarbell = Equipment.BARBELL in ex.exercise.requiredEquipment,
             workingKg = ex.rows.firstOrNull()?.kgText?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
@@ -533,7 +719,7 @@ class WorkoutViewModel(
         }
 
         val allowBlankWeight = exerciseState.exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
-        val parsed = parseSetInput(row.kgText, row.repsText, row.rirText, allowBlankWeight)
+        val parsed = parseSetInput(row.kgText, row.repsText, row.rirText, allowBlankWeight, rirRequired = !simplified)
         if (parsed is SetInputResult.Invalid) {
             updateRow(exerciseIndex, setNumber) { it.copy(errorField = parsed.field) }
             return
@@ -557,6 +743,14 @@ class WorkoutViewModel(
         // Rest 0 = no timer, and any running timer (another set's) is left alone.
         if (row.restSeconds > AutoFitConstants.REST_NONE_SECONDS) startRest(exerciseIndex, setNumber, row.restSeconds)
 
+        // Typed RIR is LOGGED. In simplified mode nothing is typed: the exercise's effort tap (if any) is the estimate.
+        val tap = exerciseState.effortTap
+        val rirToStore = if (simplified) tap?.estimatedRir else parsed.rir
+        val sourceToStore = when {
+            !simplified -> RirSource.LOGGED
+            tap != null -> RirSource.EFFORT_TAP
+            else -> null
+        }
         viewModelScope.launch {
             writeMutex.withLock {
                 if (discarded) return@withLock
@@ -566,27 +760,78 @@ class WorkoutViewModel(
                     setNumber = setNumber,
                     weightKg = parsed.weightKg,
                     reps = parsed.reps,
-                    rirAchieved = parsed.rir,
+                    rirAchieved = rirToStore,
+                    rirSource = sourceToStore,
                     targetRir = exerciseState.targetRir
                 )
             }
         }
     }
 
+    /**
+     * The beginner "How did that feel?" tap. Stored as an estimated RIR (Easy 3, Good 2, Hard 0) on EVERY working
+     * set of this exercise in this session; a different tap overwrites. Allowed until Finish, once something of the
+     * exercise is ticked. Later sets of the exercise pick the same estimate up in [onToggleSet].
+     */
+    fun onEffortTap(exerciseIndex: Int, tap: EffortTap) {
+        if (discarded || !simplified) return
+        val state = _uiState.value
+        val workoutId = state.workoutId ?: return
+        val exerciseState = state.exercises.getOrNull(exerciseIndex) ?: return
+        if (exerciseState.cardio != null || !exerciseState.anyDone) return
+        val exerciseId = exerciseState.exercise.id
+        updateExercise(exerciseIndex) { it.copy(effortTap = tap) }
+        viewModelScope.launch {
+            writeMutex.withLock { if (!discarded) workoutRepository.setExerciseEffort(workoutId, exerciseId, tap) }
+        }
+    }
+
+    // ------------------------------------------------------------------ cardio card
+
+    fun onCardioMinutesChanged(exerciseIndex: Int, text: String) = updateCardio(exerciseIndex) { if (it.isDone) it else it.copy(minutesText = text, errorField = null) }
+
+    fun onCardioDistanceChanged(exerciseIndex: Int, text: String) = updateCardio(exerciseIndex) { if (it.isDone) it else it.copy(distanceKmText = text, errorField = null) }
+
+    fun onCardioEffortChanged(exerciseIndex: Int, effort: CardioEffort) = updateCardio(exerciseIndex) { if (it.isDone) it else it.copy(effort = effort) }
+
+    /** One tick logs the whole cardio item (no rest timer); a second tick undoes it. */
+    fun onToggleCardio(exerciseIndex: Int) {
+        if (discarded) return
+        val state = _uiState.value
+        val workoutId = state.workoutId ?: return
+        val ex = state.exercises.getOrNull(exerciseIndex) ?: return
+        val card = ex.cardio ?: return
+        val exerciseId = ex.exercise.id
+
+        if (card.isDone) {
+            updateCardio(exerciseIndex) { it.copy(isDone = false) }
+            viewModelScope.launch {
+                writeMutex.withLock { if (!discarded) workoutRepository.unlogSet(workoutId, exerciseId, 1) }
+            }
+            return
+        }
+        val parsed = parseCardioInput(card.minutesText, card.distanceKmText, card.effort)
+        if (parsed is CardioInputResult.Invalid) {
+            updateCardio(exerciseIndex) { it.copy(errorField = parsed.field) }
+            return
+        }
+        parsed as CardioInputResult.Valid
+        updateCardio(exerciseIndex) { it.copy(isDone = true, errorField = null) }
+        viewModelScope.launch {
+            writeMutex.withLock { if (!discarded) workoutRepository.logCardio(workoutId, exerciseId, parsed.result) }
+        }
+    }
+
+    private fun updateCardio(exerciseIndex: Int, transform: (CardioUiState) -> CardioUiState) {
+        updateExercise(exerciseIndex) { ex ->
+            val card = ex.cardio
+            if (card == null) ex else ex.copy(cardio = transform(card))
+        }
+    }
+
     fun onAddSet(exerciseIndex: Int) {
         if (discarded) return
-        updateExercise(exerciseIndex) { ex ->
-            val last = ex.rows.lastOrNull()
-            val newRow = SetRowUiState(
-                rowId = nextRowId++,
-                setNumber = ex.rows.size + 1,
-                kgText = last?.kgText ?: "",
-                repsText = last?.repsText ?: ex.repRangeLow.toString(),
-                rirText = last?.rirText ?: formatNumber(ex.targetRir),
-                restSeconds = ex.restSeconds
-            )
-            ex.copy(rows = ex.rows + newRow)
-        }
+        updateExercise(exerciseIndex) { ex -> ex.withAddedSet(nextRowId++) }
     }
 
     /**
@@ -601,12 +846,7 @@ class WorkoutViewModel(
         if (ex.rows.size <= 1 || ex.rows.none { it.setNumber == setNumber }) return
         val exerciseId = ex.exercise.id
 
-        updateExercise(exerciseIndex) { e ->
-            e.copy(
-                rows = e.rows.filter { it.setNumber != setNumber }
-                    .map { if (it.setNumber > setNumber) it.copy(setNumber = it.setNumber - 1) else it }
-            )
-        }
+        updateExercise(exerciseIndex) { e -> e.withoutSet(setNumber) }
         val timer = state.restTimer
         if (timer != null && timer.exerciseIndex == exerciseIndex) {
             val newSet = remapTimerSetNumber(timer.setNumber, setNumber)
@@ -635,11 +875,98 @@ class WorkoutViewModel(
             )
         }
         refreshWarmups() // "first compound for the muscle" depends on the order
+        persistFlex()
+    }
+
+    // ------------------------------------------------------------ remove exercise
+
+    /** Header menu "Remove exercise": immediate with Undo when nothing is ticked, otherwise ask first. */
+    fun onRemoveExercise(exerciseIndex: Int) {
+        if (discarded) return
+        val ex = _uiState.value.exercises.getOrNull(exerciseIndex) ?: return
+        if (ex.isSwapping) return
+        if (!ex.anyDone) {
+            removeNow(ex.exercise.id, undoable = true)
+            return
+        }
+        val count = if (ex.cardio != null) 1 else ex.rows.count { it.isDone }
+        _uiState.update { it.copy(removeConfirm = RemoveConfirm(ex.exercise.id, ex.exercise.name, count, ex.cardio != null)) }
+    }
+
+    fun onConfirmRemove() {
+        val confirm = _uiState.value.removeConfirm ?: return
+        _uiState.update { it.copy(removeConfirm = null) }
+        removeNow(confirm.exerciseId, undoable = false)
+    }
+
+    fun onDismissRemove() {
+        _uiState.update { it.copy(removeConfirm = null) }
+    }
+
+    private fun removeNow(exerciseId: Long, undoable: Boolean) {
+        val state = _uiState.value
+        val workoutId = state.workoutId ?: return
+        val index = state.exercises.indexOfFirst { it.exercise.id == exerciseId }
+        val removed = state.exercises.getOrNull(index) ?: return
+
+        // A swap sheet for this exercise would act on something that is gone.
+        val sheet = state.swapSheet
+        val sheetIsForIt = when (sheet) {
+            is SwapSheetState.Loading -> sheet.exerciseId == exerciseId
+            is SwapSheetState.Suggestion -> sheet.exerciseId == exerciseId
+            is SwapSheetState.CandidateList -> sheet.exerciseId == exerciseId
+            is SwapSheetState.Failed -> sheet.exerciseId == exerciseId
+            else -> false
+        }
+        if (sheetIsForIt) onSwapDismiss()
+
+        // A rest timer started by this exercise is cancelled (notification cleared); a later exercise's timer shifts down.
+        val timer = state.restTimer
+        if (timer != null && timer.exerciseIndex == index) cancelRest()
+
+        val token = ++removalCounter
+        _uiState.update { st ->
+            val remaining = st.exercises.filterIndexed { i, _ -> i != index }
+            val shifted = st.restTimer?.takeIf { it.exerciseIndex > index }?.let { it.copy(exerciseIndex = it.exerciseIndex - 1) } ?: st.restTimer
+            st.copy(
+                exercises = remaining,
+                restTimer = shifted,
+                lastRemoved = if (undoable) RemovedExerciseUi(token, index, removed) else null
+            )
+        }
+        refreshWarmups() // "first compound for the muscle" may now be another exercise
+        persistFlex()
+
+        if (undoable) {
+            // Nothing was ticked, so nothing was saved: only the Undo window to keep.
+            viewModelScope.launch {
+                delay(AutoFitConstants.REMOVE_UNDO_MS)
+                _uiState.update { if (it.lastRemoved?.token == token) it.copy(lastRemoved = null) else it }
+            }
+        } else {
+            // Ticked sets are discarded for good: no undo after confirming.
+            viewModelScope.launch {
+                writeMutex.withLock { workoutRepository.removeExerciseFromWorkout(workoutId, exerciseId) }
+            }
+        }
+    }
+
+    fun onUndoRemove() {
+        if (discarded) return
+        val removed = _uiState.value.lastRemoved ?: return
+        _uiState.update { st ->
+            val at = removed.index.coerceIn(0, st.exercises.size)
+            val list = st.exercises.toMutableList().also { it.add(at, removed.exercise) }
+            val shifted = st.restTimer?.takeIf { it.exerciseIndex >= at }?.let { it.copy(exerciseIndex = it.exerciseIndex + 1) } ?: st.restTimer
+            st.copy(exercises = list, restTimer = shifted, lastRemoved = null)
+        }
+        refreshWarmups()
+        persistFlex()
     }
 
     /** Creates a custom exercise from the picker; on success it joins this session's picker list at once. */
     suspend fun createCustomExercise(draft: ExerciseDraft): CustomExerciseResult =
-        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound).also { result ->
+        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound, draft.trackingType).also { result ->
             if (result is CustomExerciseResult.Saved) {
                 _uiState.update { it.copy(allExercises = (it.allExercises + result.exercise).sortedBy { e -> e.name.lowercase() }) }
             }
@@ -654,8 +981,9 @@ class WorkoutViewModel(
                 if (_uiState.value.exercises.any { it.exercise.id == master.id }) continue
                 val fresh = buildNewExerciseState(master, workoutId)
                 if (discarded) return@launch
-                _uiState.update { it.copy(exercises = it.exercises + fresh.copy(origin = ExerciseOrigin.ADDED)) }
+                _uiState.update { it.copy(exercises = it.exercises + fresh.copy(origin = ExerciseOrigin.ADDED, templateName = null)) }
                 refreshWarmups()
+                persistFlex()
             }
         }
     }
@@ -794,7 +1122,7 @@ class WorkoutViewModel(
         if (discarded || swapJob?.isActive == true) return
         val state = _uiState.value
         val current = state.exercises.getOrNull(exerciseIndex) ?: return
-        if (current.rows.any { it.isDone } || current.isSwapping) return
+        if (current.anyDone || current.isSwapping) return
 
         val inWorkout = state.exercises.map { it.exercise.name }.toSet()
         val candidates = selectSwapCandidates(current.exercise, state.allExercises, state.availableEquipment, inWorkout)
@@ -866,23 +1194,26 @@ class WorkoutViewModel(
         val index = state.exercises.indexOfFirst { it.exercise.id == exerciseId }
         val current = state.exercises.getOrNull(index) ?: return
         // Re-checked: a set may have been ticked, or the pick added elsewhere, while the sheet was open.
-        if (current.rows.any { it.isDone } || state.exercises.any { it.exercise.id == chosen.id }) return
+        if (current.anyDone || state.exercises.any { it.exercise.id == chosen.id }) return
 
         updateExercise(index) { it.copy(isSwapping = true) }
         viewModelScope.launch {
             val fresh = buildNewExerciseState(chosen, workoutId)
             if (discarded) return@launch
             val at = _uiState.value.exercises.indexOfFirst { it.exercise.id == exerciseId }
-            if (at >= 0) updateExercise(at) { fresh.copy(origin = ExerciseOrigin.SWAPPED) }
+            // The new exercise fills the SAME routine item: it is "swapped" for the template (null stays "added").
+            if (at >= 0) updateExercise(at) { old -> fresh.copy(origin = ExerciseOrigin.SWAPPED, templateName = old.templateName) }
             refreshWarmups()
+            persistFlex()
         }
     }
 
     // ------------------------------------------------------------------ finish
 
     fun onFinishClicked() {
-        val rows = _uiState.value.exercises.flatMap { it.rows }
-        when (val outcome = finishOutcome(rows.count { it.isDone }, rows.size)) {
+        if (_uiState.value.exercises.isEmpty()) return // nothing to finish: add exercises or cancel
+        val (done, total) = countWorkingSets(_uiState.value.exercises)
+        when (val outcome = finishOutcome(done, total)) {
             FinishOutcome.DiscardEmpty -> _uiState.update { it.copy(showEmptyFinishConfirm = true) }
             // Both open the same Finish sheet (it carries the unticked warning and the time choice).
             is FinishOutcome.ConfirmUnticked -> _uiState.update { it.copy(finishSheetUnticked = outcome.count) }
@@ -973,7 +1304,8 @@ class WorkoutViewModel(
         private val customExercises: CustomExerciseManager,
         private val settingsRepository: SettingsRepository,
         private val restAlert: RestAlert,
-        private val restNotifier: RestNotifier
+        private val restNotifier: RestNotifier,
+        private val sessionStore: SessionFlexStore = NoSessionFlexStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -992,7 +1324,8 @@ class WorkoutViewModel(
                 customExercises = customExercises,
                 settingsRepository = settingsRepository,
                 restAlert = restAlert,
-                restNotifier = restNotifier
+                restNotifier = restNotifier,
+                sessionStore = sessionStore
             ) as T
         }
     }

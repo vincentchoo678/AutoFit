@@ -20,20 +20,19 @@ class ProgressMathTest {
 
     private fun set(n: Int, kg: Float, reps: Int) = LoggedSet(n, kg, reps, 2f)
 
-    @Test fun metrics_weightedHasTwo_unloadedBodyweightOnlyReps() {
+    @Test fun metrics_weightedHasEst1RmOnly_unloadedBodyweightOnlyReps() {
         val weighted = listOf(session(1, 0, false, set(1, 100f, 5)))
-        assertEquals(listOf(ProgressMetric.EST_1RM, ProgressMetric.TOP_WEIGHT), availableMetrics(weighted))
+        assertEquals(listOf(ProgressMetric.EST_1RM), availableMetrics(weighted))
         val bw = listOf(session(1, 0, true, set(1, 0f, 20)))
         assertEquals(listOf(ProgressMetric.REPS), availableMetrics(bw))
         // Bodyweight that once carried added load behaves like a weighted exercise.
         val loaded = bw + session(2, 7, true, set(1, 5f, 10))
-        assertEquals(2, availableMetrics(loaded).size)
+        assertEquals(listOf(ProgressMetric.EST_1RM), availableMetrics(loaded))
     }
 
     @Test fun metricValues() {
         val s = session(1, 0, false, set(1, 100f, 10), set(2, 110f, 3))
         assertEquals(133.3, metricValue(s, ProgressMetric.EST_1RM)!!, 0.1) // best set by e1RM is 100 x 10 = 133.3 vs 110 x 3 = 121
-        assertEquals(110.0, metricValue(s, ProgressMetric.TOP_WEIGHT)!!, 1e-9)
         assertEquals(20.0, metricValue(session(1, 0, true, set(1, 0f, 20)), ProgressMetric.REPS)!!, 1e-9)
     }
 

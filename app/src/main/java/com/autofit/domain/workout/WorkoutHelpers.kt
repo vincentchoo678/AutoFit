@@ -6,7 +6,8 @@ import com.autofit.domain.settings.AppSettings
 enum class SetField { WEIGHT, REPS, RIR }
 
 sealed interface SetInputResult {
-    data class Valid(val weightKg: Float, val reps: Int, val rir: Float) : SetInputResult
+    /** [rir] is null only when the caller said RIR is not asked for (simplified mode). */
+    data class Valid(val weightKg: Float, val reps: Int, val rir: Float?) : SetInputResult
     data class Invalid(val field: SetField) : SetInputResult
 }
 
@@ -14,7 +15,14 @@ sealed interface SetInputResult {
  * Validates the three text fields of one set row. Accepts a comma as the decimal separator.
  * Bodyweight exercises may leave kg blank (logged as 0). Limits: kg 0..1000, reps 1..100, RIR 0..10.
  */
-fun parseSetInput(kgText: String, repsText: String, rirText: String, allowBlankWeight: Boolean): SetInputResult {
+fun parseSetInput(
+    kgText: String,
+    repsText: String,
+    rirText: String,
+    allowBlankWeight: Boolean,
+    /** False in simplified mode: the RIR text is ignored (never typed, never validated). */
+    rirRequired: Boolean = true
+): SetInputResult {
     val kgRaw = kgText.trim().replace(',', '.')
     val weight = when {
         kgRaw.isEmpty() -> if (allowBlankWeight) 0f else return SetInputResult.Invalid(SetField.WEIGHT)
@@ -23,8 +31,12 @@ fun parseSetInput(kgText: String, repsText: String, rirText: String, allowBlankW
     }
     val reps = repsText.trim().toIntOrNull()?.takeIf { it in 1..100 }
         ?: return SetInputResult.Invalid(SetField.REPS)
-    val rir = rirText.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..10f }
-        ?: return SetInputResult.Invalid(SetField.RIR)
+    val rir = if (rirRequired) {
+        rirText.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..10f }
+            ?: return SetInputResult.Invalid(SetField.RIR)
+    } else {
+        null
+    }
     return SetInputResult.Valid(weight, reps, rir)
 }
 

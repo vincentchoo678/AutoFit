@@ -54,7 +54,7 @@ data class LibraryUiState(
     val isLoading: Boolean = true,
     val exercises: List<MasterExercise> = emptyList(),
     /** The profile's equipment (everything if no profile yet): drives "Available to me". */
-    val owned: Set<Equipment> = Equipment.entries.toSet()
+    val owned: Set<Equipment> = Equipment.GYM_ALL
 )
 
 class LibraryViewModel(
@@ -71,7 +71,7 @@ class LibraryViewModel(
         }
         viewModelScope.launch {
             profileRepository.observeProfile().collect { p ->
-                _state.update { it.copy(owned = p?.availableEquipment ?: Equipment.entries.toSet()) }
+                _state.update { it.copy(owned = p?.availableEquipment ?: Equipment.GYM_ALL) }
             }
         }
     }

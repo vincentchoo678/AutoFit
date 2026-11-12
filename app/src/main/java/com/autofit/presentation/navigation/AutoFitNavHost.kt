@@ -68,6 +68,8 @@ import com.autofit.presentation.routine.RoutineEditorScreen
 import com.autofit.presentation.routine.RoutineEditorViewModel
 import com.autofit.presentation.routine.RoutineSelectionScreen
 import com.autofit.presentation.routine.RoutineViewModel
+import com.autofit.presentation.workout.EditWorkoutScreen
+import com.autofit.presentation.workout.EditWorkoutViewModel
 import com.autofit.presentation.workout.PlannedExercise
 import com.autofit.presentation.workout.VibratorRestAlert
 import com.autofit.presentation.workout.WorkoutScreen
@@ -86,6 +88,7 @@ private object AutoFitRoutes {
     const val MEASUREMENTS = "measurements"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
+    const val IMPORT = "import_history"
     const val ARG_LIBRARY_EXERCISE_ID = "libraryExerciseId"
     const val LIBRARY_DETAIL_PATTERN = "library_exercise/{$ARG_LIBRARY_EXERCISE_ID}"
     fun libraryExercise(id: Long) = "library_exercise/$id"
@@ -98,6 +101,14 @@ private object AutoFitRoutes {
     const val ARG_DETAIL_ID = "detailWorkoutId"
     const val WORKOUT_DETAIL_PATTERN = "$WORKOUT_DETAIL/{$ARG_DETAIL_ID}"
     fun workoutDetail(id: Long) = "$WORKOUT_DETAIL/$id"
+
+    // Edit workout: a finished workout re-opened in the Workout screen. No bottom bar (like a live workout).
+    const val WORKOUT_EDIT = "workout_edit"
+    const val ARG_EDIT_ID = "editWorkoutId"
+    const val WORKOUT_EDIT_PATTERN = "$WORKOUT_EDIT/{$ARG_EDIT_ID}"
+    fun workoutEdit(id: Long) = "$WORKOUT_EDIT/$id"
+    /** Set on the detail screen's back-stack entry by a saved edit, so it can say "Workout updated". */
+    const val KEY_WORKOUT_UPDATED = "workout_updated"
 
     const val EXERCISE_PROGRESS = "exercise_progress"
     const val ARG_EXERCISE_ID = "exerciseId"
@@ -278,13 +289,13 @@ fun AutoFitNavHost(
                     // Same hand-over as the Routine screen: stage the payload, then open the workout.
                     requestStart(
                         PendingWorkout(
-                            p.routineId, p.dayName, p.exercises, experience ?: ExperienceLevel.BEGINNER,
+                            p.routineId, p.dayName, p.exercises, experience ?: ExperienceLevel.SOME,
                             resumeWorkoutId = p.resumeWorkoutId
                         )
                     )
                 },
                 onStartEmptyWorkout = {
-                    requestStart(PendingWorkout(null, "Quick workout", emptyList(), experience ?: ExperienceLevel.BEGINNER, openPickerOnStart = true))
+                    requestStart(PendingWorkout(null, "Quick workout", emptyList(), experience ?: ExperienceLevel.SOME, openPickerOnStart = true))
                 },
                 onChooseAnotherDay = { navigateToTab(MainTab.ROUTINE) },
                 onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
@@ -303,7 +314,8 @@ fun AutoFitNavHost(
                 onOpenMeasurements = { navController.navigate(AutoFitRoutes.MEASUREMENTS) },
                 onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) },
                 onOpenLibrary = { navController.navigate(AutoFitRoutes.LIBRARY) },
-                onOpenSettings = { navController.navigate(AutoFitRoutes.SETTINGS) }
+                onOpenSettings = { navController.navigate(AutoFitRoutes.SETTINGS) },
+                onOpenImport = { navController.navigate(AutoFitRoutes.IMPORT) }
             )
         }
 
@@ -312,7 +324,8 @@ fun AutoFitNavHost(
             HistoryScreen(
                 viewModel = viewModel,
                 onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) },
-                onGoToRoutine = { navigateToTab(MainTab.ROUTINE) }
+                onGoToRoutine = { navigateToTab(MainTab.ROUTINE) },
+                onEditWorkout = { navController.navigate(AutoFitRoutes.workoutEdit(it)) }
             )
         }
 
@@ -324,10 +337,41 @@ fun AutoFitNavHost(
             val viewModel: WorkoutDetailViewModel = viewModel(
                 factory = WorkoutDetailViewModel.Factory(id, application.historyRepository)
             )
+            // A saved edit sets this flag on this entry; the screen shows "Workout updated" once and clears it.
+            val updated by entry.savedStateHandle.getStateFlow(AutoFitRoutes.KEY_WORKOUT_UPDATED, false).collectAsStateWithLifecycle()
             WorkoutDetailScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenExercise = { navController.navigate(AutoFitRoutes.exerciseProgress(it)) }
+                onOpenExercise = { navController.navigate(AutoFitRoutes.exerciseProgress(it)) },
+                onEdit = { navController.navigate(AutoFitRoutes.workoutEdit(id)) },
+                showUpdated = updated,
+                onUpdatedShown = { entry.savedStateHandle[AutoFitRoutes.KEY_WORKOUT_UPDATED] = false }
+            )
+        }
+
+        composable(
+            route = AutoFitRoutes.WORKOUT_EDIT_PATTERN,
+            arguments = listOf(navArgument(AutoFitRoutes.ARG_EDIT_ID) { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong(AutoFitRoutes.ARG_EDIT_ID) ?: -1L
+            val viewModel: EditWorkoutViewModel = viewModel(
+                factory = EditWorkoutViewModel.Factory(
+                    workoutId = id,
+                    workoutRepository = application.workoutRepository,
+                    historyRepository = application.historyRepository,
+                    masterExerciseRepository = application.masterExerciseRepository,
+                    profileRepository = application.profileRepository,
+                    settingsRepository = application.settingsRepository,
+                    customExercises = application.customExerciseManager
+                )
+            )
+            EditWorkoutScreen(
+                viewModel = viewModel,
+                onSaved = {
+                    navController.previousBackStackEntry?.savedStateHandle?.set(AutoFitRoutes.KEY_WORKOUT_UPDATED, true)
+                    navController.popBackStack()
+                },
+                onLeave = { navController.popBackStack() }
             )
         }
 
@@ -344,6 +388,15 @@ fun AutoFitNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenWorkout = { navController.navigate(AutoFitRoutes.workoutDetail(it)) }
             )
+        }
+
+        composable(AutoFitRoutes.IMPORT) {
+            val viewModel: com.autofit.presentation.importing.ImportViewModel = viewModel(
+                factory = com.autofit.presentation.importing.ImportViewModel.Factory(
+                    application.importRepository, application.masterExerciseRepository, application.customExerciseManager
+                )
+            )
+            com.autofit.presentation.importing.ImportScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 
         composable(AutoFitRoutes.SETTINGS) {
@@ -653,7 +706,8 @@ fun AutoFitNavHost(
                         customExercises = application.customExerciseManager,
                         settingsRepository = application.settingsRepository,
                         restAlert = VibratorRestAlert(application),
-                        restNotifier = application.restNotifier
+                        restNotifier = application.restNotifier,
+                        sessionStore = application.sessionFlexStore
                     )
                 )
 
@@ -683,7 +737,10 @@ fun AutoFitNavHost(
             val workoutId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_WORKOUT_ID) ?: -1L
 
             val viewModel: WorkoutSummaryViewModel = viewModel(
-                factory = WorkoutSummaryViewModel.Factory(workoutId, application.workoutRepository, application.historyRepository)
+                factory = WorkoutSummaryViewModel.Factory(
+                    workoutId, application.workoutRepository, application.historyRepository,
+                    application.sessionFlexStore, application.routineRepository, application.masterExerciseRepository
+                )
             )
             WorkoutSummaryScreen(
                 viewModel = viewModel,

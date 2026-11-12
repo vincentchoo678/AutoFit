@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.autofit.data.local.entity.MasterExerciseEntity
+import com.autofit.data.local.entity.TrackingTypeDb
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -43,10 +44,14 @@ interface MasterExerciseDao {
     // isCustom = 0: the seed sync must never modify a user's own exercise.
     @Query(
         """UPDATE master_exercises
-           SET primaryMuscleGroup = :muscle, equipmentType = :type, requiredEquipment = :required, isCompound = :compound
+           SET primaryMuscleGroup = :muscle, equipmentType = :type, requiredEquipment = :required, isCompound = :compound,
+               trackingType = :trackingType
            WHERE name = :name COLLATE NOCASE AND isCustom = 0"""
     )
-    suspend fun updateByName(name: String, muscle: String, type: String, required: String, compound: Boolean)
+    suspend fun updateByName(
+        name: String, muscle: String, type: String, required: String, compound: Boolean,
+        trackingType: TrackingTypeDb
+    )
 
     /** Names of the user's own exercises (the seed sync skips a seed row that collides with one). */
     @Query("SELECT name FROM master_exercises WHERE isCustom = 1")

@@ -14,6 +14,7 @@ import com.autofit.domain.model.AiOutcome
  * interface, nothing else in the app changes.
  */
 interface AiClient {
-    suspend fun generateRoutine(payload: RoutineGenerationRequestPayload): AiOutcome<AiRoutineResponseDto>
+    /** [repairNote]: set on the ONE automatic repair attempt; it lists the rules the previous answer broke. */
+    suspend fun generateRoutine(payload: RoutineGenerationRequestPayload, repairNote: String? = null): AiOutcome<AiRoutineResponseDto>
     suspend fun substituteExercise(payload: ExerciseSwapRequestPayload): AiOutcome<AiSwapResponseDto>
 }

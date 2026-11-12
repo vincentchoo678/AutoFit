@@ -56,6 +56,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -96,6 +100,7 @@ import com.autofit.presentation.common.format.formatKg
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.workout.EDIT_NEEDS_A_SET
 import com.autofit.domain.workout.RestDialogSlot
 import com.autofit.domain.workout.SetField
 import com.autofit.domain.workout.addSetLabel
@@ -157,7 +162,18 @@ class WorkoutActions(
     val onSkipRest: () -> Unit = {},
     val onMoveExercise: (from: Int, to: Int) -> Unit = { _, _ -> },
     val onAddExercises: () -> Unit = {},
-    val onCancelWorkout: () -> Unit = {}
+    val onCancelWorkout: () -> Unit = {},
+    val onCardioMinutes: (exercise: Int, text: String) -> Unit = { _, _ -> },
+    val onCardioDistance: (exercise: Int, text: String) -> Unit = { _, _ -> },
+    val onCardioEffort: (exercise: Int, effort: com.autofit.domain.model.CardioEffort) -> Unit = { _, _ -> },
+    val onToggleCardio: (exercise: Int) -> Unit = {},
+    val onRemoveExercise: (exercise: Int) -> Unit = {},
+    val onUndoRemove: () -> Unit = {},
+    /** Simplified mode: the Easy / Good / Hard tap for one exercise. */
+    val onEffortTap: (exercise: Int, tap: com.autofit.domain.model.EffortTap) -> Unit = { _, _ -> },
+    /** Edit mode: Save, and the "Date and time" row (opens the existing edit-times sheet). */
+    val onSave: () -> Unit = {},
+    val onEditTimes: () -> Unit = {}
 )
 
 @Composable
@@ -212,7 +228,7 @@ fun WorkoutScreen(
     // Leaving always means discarding: the session cannot be resumed, so nothing half-saved is kept.
     BackHandler(enabled = !uiState.isCompleted && !uiState.isDiscarded) { discardKind = DiscardKind.LEAVE }
 
-    val tickedCount = uiState.exercises.sumOf { ex -> ex.rows.count { it.isDone } }
+    val tickedCount = countWorkingSets(uiState.exercises).first
 
     discardKind?.let { kind ->
         AlertDialog(
@@ -233,6 +249,16 @@ fun WorkoutScreen(
                 })
             },
             dismissButton = { TextAction("Keep training", onClick = { discardKind = null }) }
+        )
+    }
+
+    uiState.removeConfirm?.let { confirm ->
+        RemoveExerciseDialog(
+            name = confirm.name,
+            loggedCount = confirm.loggedCount,
+            isCardio = confirm.isCardio,
+            onConfirm = viewModel::onConfirmRemove,
+            onDismiss = viewModel::onDismissRemove
         )
     }
 
@@ -291,6 +317,7 @@ fun WorkoutScreen(
             onFieldChanged = viewModel::onSetFieldChanged,
             onToggle = viewModel::onToggleSet,
             onAddSet = viewModel::onAddSet,
+            onEffortTap = viewModel::onEffortTap,
             onDeleteSet = viewModel::onDeleteSet,
             onToggleWarmup = viewModel::onToggleWarmup,
             onToggleWarmupsOpen = viewModel::onToggleWarmupsOpen,
@@ -304,7 +331,13 @@ fun WorkoutScreen(
             onSkipRest = viewModel::onSkipRest,
             onMoveExercise = viewModel::onMoveExercise,
             onAddExercises = { showPicker = true },
-            onCancelWorkout = { discardKind = DiscardKind.CANCEL }
+            onCancelWorkout = { discardKind = DiscardKind.CANCEL },
+            onCardioMinutes = viewModel::onCardioMinutesChanged,
+            onCardioDistance = viewModel::onCardioDistanceChanged,
+            onCardioEffort = viewModel::onCardioEffortChanged,
+            onToggleCardio = viewModel::onToggleCardio,
+            onRemoveExercise = viewModel::onRemoveExercise,
+            onUndoRemove = viewModel::onUndoRemove
         ),
         modifier = modifier
     )
@@ -323,15 +356,17 @@ fun WorkoutBody(
     val (ticked, total) = countWorkingSets(state.exercises) // working sets only: warm-ups are never counted
 
     Column(modifier.fillMaxSize()) {
-        // 4 dp progress bar at the very top: ticked sets / all sets.
-        LinearProgressIndicator(
-            progress = { workoutProgress(ticked, total) },
-            modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = AutoFitTheme.colors.Ink,
-            trackColor = AutoFitTheme.colors.Divider,
-            gapSize = 0.dp,
-            drawStopIndicator = {}
-        )
+        // 4 dp progress bar at the very top: ticked sets / all sets (a finished workout being edited has none).
+        if (!state.editMode) {
+            LinearProgressIndicator(
+                progress = { workoutProgress(ticked, total) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = AutoFitTheme.colors.Ink,
+                trackColor = AutoFitTheme.colors.Divider,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
+            )
+        }
 
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp),
@@ -340,6 +375,13 @@ fun WorkoutBody(
             IconButton(onClick = actions.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
+            if (state.editMode) {
+                Column(Modifier.weight(1f)) {
+                    Text("Edit workout", style = MaterialTheme.typography.titleMedium)
+                    state.editSubtitle?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                }
+                TextAction("Save", onClick = actions.onSave, enabled = state.saveEnabled && !state.isLoading)
+            } else {
             Text(
                 state.routineDayName.ifBlank { "Workout" },
                 style = MaterialTheme.typography.labelMedium,
@@ -358,7 +400,8 @@ fun WorkoutBody(
                     modifier = Modifier.padding(start = 4.dp, end = 8.dp)
                 )
             }
-            TextAction("Finish", onClick = actions.onFinish, enabled = !state.isLoading)
+            TextAction("Finish", onClick = actions.onFinish, enabled = state.canFinish)
+            }
         }
 
         if (state.isLoading) {
@@ -368,18 +411,22 @@ fun WorkoutBody(
             return@Column
         }
 
-        StatusDotLine(
-            text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload),
-            dotColor = state.readinessLevel.flagColor(),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
+        if (state.editMode) {
+            EditTimesRow(state.editTimesText, actions.onEditTimes)
+        } else {
+            StatusDotLine(
+                text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload),
+                dotColor = state.readinessLevel.flagColor(),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+            )
+        }
 
         HoldToReorderHost(
             items = state.exercises,
             // A swap updates by exercise index, so don't shuffle underneath one.
             enabled = state.exercises.none { it.isSwapping },
             title = { it.exercise.name },
-            detail = { plural(it.rows.size, "set", "sets") },
+            detail = { if (it.cardio != null) "Cardio" else plural(it.rows.size, "set", "sets") },
             onMove = actions.onMoveExercise,
             onDropped = { to -> scope.launch { listState.animateScrollToItem(to) } },
             modifier = Modifier.weight(1f).fillMaxWidth()
@@ -391,6 +438,22 @@ fun WorkoutBody(
             ) {
                 itemsIndexed(state.exercises) { index, exerciseState ->
                     val timer = state.restTimer?.takeIf { it.exerciseIndex == index }
+                    if (exerciseState.cardio != null) {
+                        CardioBlock(
+                            state = exerciseState,
+                            position = index + 1,
+                            count = state.exercises.size,
+                            headerModifier = Modifier.reorderHeader(reorderState, index),
+                            onMinutesChanged = { actions.onCardioMinutes(index, it) },
+                            onDistanceChanged = { actions.onCardioDistance(index, it) },
+                            onEffortChanged = { actions.onCardioEffort(index, it) },
+                            onToggle = { actions.onToggleCardio(index) },
+                            onSwap = { actions.onSwap(index) },
+                            onRemove = { actions.onRemoveExercise(index) },
+                            editMode = state.editMode
+                        )
+                        return@itemsIndexed
+                    }
                     ExerciseBlock(
                         state = exerciseState,
                         position = index + 1,
@@ -400,6 +463,14 @@ fun WorkoutBody(
                         nowMillis = nowMillis,
                         headerModifier = Modifier.reorderHeader(reorderState, index),
                         settings = state.settings,
+                        simplified = state.simplified,
+                        editMode = state.editMode,
+                        // The one-tap row shows once every working set is ticked, and an unrated one goes away when a later exercise starts.
+                        effortRowVisible = state.simplified && exerciseState.rows.isNotEmpty() &&
+                            (exerciseState.effortTap != null ||
+                                if (state.editMode) exerciseState.rows.any { it.isDone }
+                                else exerciseState.rows.all { it.isDone } && state.exercises.drop(index + 1).none { it.anyDone }),
+                        onEffortTap = { tap -> actions.onEffortTap(index, tap) },
                         onToggleWarmup = { id -> actions.onToggleWarmup(index, id) },
                         onToggleWarmupsOpen = { actions.onToggleWarmupsOpen(index) },
                         onSetRest = { set, seconds -> actions.onSetRest(index, set, seconds) },
@@ -412,20 +483,37 @@ fun WorkoutBody(
                         onAdjustSetRest = { set, delta -> actions.onAdjustSetRest(index, set, delta) },
                         onApplyRestToAll = { set -> actions.onApplyRestToAll(index, set) },
                         onSwap = { actions.onSwap(index) },
+                        onRemove = { actions.onRemoveExercise(index) },
                         onAdjustRest = actions.onAdjustRest,
                         onSkipRest = actions.onSkipRest
                     )
                 }
+                if (state.exercises.isEmpty()) {
+                    item {
+                        Text(
+                            "No exercises. Add exercises to continue.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AutoFitTheme.colors.TextSecondary,
+                            modifier = Modifier.padding(vertical = 24.dp)
+                        )
+                    }
+                }
                 item {
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         SecondaryButton("Add exercises", onClick = actions.onAddExercises)
-                        PrimaryButton("Finish workout", onClick = actions.onFinish)
-                        TextAction(
-                            "Cancel workout",
-                            color = AutoFitTheme.colors.Fatigued,
-                            onClick = actions.onCancelWorkout,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
+                        if (state.editMode) {
+                            if (!state.saveEnabled) {
+                                Text(EDIT_NEEDS_A_SET, style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.TextSecondary)
+                            }
+                        } else {
+                            PrimaryButton("Finish workout", onClick = actions.onFinish, enabled = state.canFinish)
+                            TextAction(
+                                "Cancel workout",
+                                color = AutoFitTheme.colors.Fatigued,
+                                onClick = actions.onCancelWorkout,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            )
+                        }
                     }
                 }
             }
@@ -434,7 +522,37 @@ fun WorkoutBody(
         state.errorMessage?.let {
             Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
         }
+
+        // "Removed <name>" with Undo. The ViewModel clears it after REMOVE_UNDO_MS, which also cancels this snackbar.
+        val snackbarHost = remember { SnackbarHostState() }
+        val removed = state.lastRemoved
+        LaunchedEffect(removed?.token) {
+            if (removed != null) {
+                val result = snackbarHost.showSnackbar(
+                    message = "Removed ${removed.exercise.exercise.name}",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Indefinite
+                )
+                if (result == SnackbarResult.ActionPerformed) actions.onUndoRemove()
+            }
+        }
+        SnackbarHost(snackbarHost)
     }
+}
+
+/** "Remove <name>? Its n logged sets will be discarded." Remove in Fatigued; there is no undo after confirming. */
+@Composable
+fun RemoveExerciseDialog(name: String, loggedCount: Int, isCardio: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AutoFitTheme.colors.Surface,
+        title = { Text("Remove $name?") },
+        text = {
+            Text(if (isCardio) "Its logged cardio will be discarded." else "Its ${plural(loggedCount, "logged set", "logged sets")} will be discarded.")
+        },
+        confirmButton = { TextAction("Remove", color = AutoFitTheme.colors.Fatigued, onClick = onConfirm) },
+        dismissButton = { TextAction("Cancel", onClick = onDismiss) }
+    )
 }
 
 /** Keeps the display on while the workout screen is visible and restores the previous value afterwards. */
@@ -458,6 +576,10 @@ private fun ExerciseBlock(
     nowMillis: Long,
     headerModifier: Modifier,
     settings: AppSettings,
+    simplified: Boolean,
+    editMode: Boolean,
+    effortRowVisible: Boolean,
+    onEffortTap: (com.autofit.domain.model.EffortTap) -> Unit,
     onToggleWarmup: (Long) -> Unit,
     onToggleWarmupsOpen: () -> Unit,
     onSetRest: (Int, Int) -> Unit,
@@ -470,6 +592,7 @@ private fun ExerciseBlock(
     onAdjustSetRest: (Int, Int) -> Unit,
     onApplyRestToAll: (Int) -> Unit,
     onSwap: () -> Unit,
+    onRemove: () -> Unit,
     onAdjustRest: (Int) -> Unit,
     onSkipRest: () -> Unit
 ) {
@@ -531,7 +654,7 @@ private fun ExerciseBlock(
             if (state.isSwapping) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AutoFitTheme.colors.Ink)
             }
-            if (isBarbellLift) {
+            if (isBarbellLift && !editMode) {
                 TextAction("Plates", onClick = {
                     // Start from the first set's weight when it is a number, else from the empty bar.
                     plateTarget = state.rows.firstOrNull()?.kgText?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 }
@@ -545,11 +668,19 @@ private fun ExerciseBlock(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(if (anyDone) "Untick this exercise's sets to swap it" else "Swap exercise") },
-                        enabled = !anyDone && !state.isSwapping,
+                        text = { Text(if (anyDone && !editMode) "Untick this exercise's sets to swap it" else "Swap exercise") },
+                        enabled = (editMode || !anyDone) && !state.isSwapping,
                         onClick = {
                             menuOpen = false
                             onSwap()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Remove exercise") },
+                        enabled = !state.isSwapping,
+                        onClick = {
+                            menuOpen = false
+                            onRemove()
                         }
                     )
                 }
@@ -562,16 +693,20 @@ private fun ExerciseBlock(
             ExerciseOrigin.PLANNED -> Unit
         }
 
-        PrescriptionBox(state, isBodyweight, readiness)
+        // Prescription and target belong to a live session; a finished workout being edited has neither.
+        if (!editMode) {
+            PrescriptionBox(state, isBodyweight, readiness)
 
-        Text(
-            targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, state.targetRir),
-            style = MaterialTheme.typography.labelMedium
-        )
+            Text(
+                // Simplified mode: "3 sets of 10-12 reps", no RIR.
+                targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, if (simplified) null else state.targetRir),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
 
-        TableHeader(isBodyweight)
+        TableHeader(isBodyweight, showRir = !simplified)
 
-        WarmupRows(state.warmups, state.warmupsOpen, onToggleWarmupsOpen, onToggleWarmup, onRemoveWarmup)
+        WarmupRows(state.warmups, state.warmupsOpen, onToggleWarmupsOpen, onToggleWarmup, onRemoveWarmup, showRir = !simplified)
 
         Column(Modifier.animateContentSize()) {
             state.rows.forEach { row ->
@@ -582,25 +717,31 @@ private fun ExerciseBlock(
                         row = row,
                         isNext = row.setNumber == nextSetNumber,
                         canDelete = state.rows.size > 1,
+                        showRir = !simplified,
+                        editable = editMode,
                         onDelete = { onDeleteSet(row.setNumber) },
                         onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
                         onToggle = { onToggle(row.setNumber) }
                     )
-                    val running = restTimer?.takeIf { it.setNumber == row.setNumber }
-                    RestDivider(
-                        restSeconds = row.restSeconds,
-                        runningTimer = running,
-                        nowMillis = nowMillis,
-                        onClick = { restDialogSet = row.setNumber },
-                        onRemoveRest = { onRemoveRest(row.setNumber) },
-                        onAdjust = onAdjustRest,
-                        onSkip = onSkipRest
-                    )
+                    if (!editMode) {
+                        val running = restTimer?.takeIf { it.setNumber == row.setNumber }
+                        RestDivider(
+                            restSeconds = row.restSeconds,
+                            runningTimer = running,
+                            nowMillis = nowMillis,
+                            onClick = { restDialogSet = row.setNumber },
+                            onRemoveRest = { onRemoveRest(row.setNumber) },
+                            onAdjust = onAdjustRest,
+                            onSkip = onSkipRest
+                        )
+                    }
                 }
             }
         }
 
-        TextAction(addSetLabel(state.restSeconds), onClick = onAddSet)
+        if (effortRowVisible) EffortRow(selected = state.effortTap, onTap = onEffortTap)
+
+        TextAction(if (editMode) "+ Add set" else addSetLabel(state.restSeconds), onClick = onAddSet)
     }
 }
 
@@ -646,7 +787,8 @@ private fun WarmupRows(
     open: Boolean,
     onToggleOpen: () -> Unit,
     onToggle: (Long) -> Unit,
-    onRemove: (Long) -> Unit
+    onRemove: (Long) -> Unit,
+    showRir: Boolean
 ) {
     if (!warmupHeaderVisible(warmups.size)) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -670,7 +812,7 @@ private fun WarmupRows(
             exit = shrinkVertically(tween(WARMUP_ANIM_MS)) + fadeOut(tween(WARMUP_ANIM_MS))
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                warmups.forEach { w -> key(w.id) { SwipeableWarmupRow(w, onToggle, onRemove) } }
+                warmups.forEach { w -> key(w.id) { SwipeableWarmupRow(w, onToggle, onRemove, showRir) } }
             }
         }
     }
@@ -678,7 +820,7 @@ private fun WarmupRows(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, onRemove: (Long) -> Unit) {
+private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, onRemove: (Long) -> Unit, showRir: Boolean) {
     val currentOnRemove by rememberUpdatedState(onRemove)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { target ->
@@ -712,10 +854,12 @@ private fun SwipeableWarmupRow(row: WarmupRowUiState, onToggle: (Long) -> Unit, 
             Spacer(Modifier.weight(W_PREV)) // Previous column stays blank for warm-ups
             WarmupValue(formatKg(row.step.weightKg), Modifier.weight(W_FIELD))
             WarmupValue(row.step.reps.toString(), Modifier.weight(W_FIELD))
-            Text(
-                "-", Modifier.weight(W_FIELD), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextDisabled
-            )
+            if (showRir) {
+                Text(
+                    "-", Modifier.weight(W_FIELD), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextDisabled
+                )
+            }
             Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
                 TickCircle(done = row.isDone, isNext = false, onToggle = { onToggle(row.id) })
             }
@@ -734,14 +878,26 @@ private fun WarmupValue(text: String, modifier: Modifier) {
     }
 }
 
+/** Edit mode: the "Date and time" row; tapping it opens the same edit-times sheet as the workout detail. */
 @Composable
-private fun TableHeader(isBodyweight: Boolean) {
+private fun EditTimesRow(text: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Date and time", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        Text(text ?: "", style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+    }
+}
+
+@Composable
+private fun TableHeader(isBodyweight: Boolean, showRir: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         HeaderCell("Set", W_SET)
         HeaderCell("Previous", W_PREV)
         HeaderCell(if (isBodyweight) "+kg" else "kg", W_FIELD)
         HeaderCell("Reps", W_FIELD)
-        HeaderCell("RIR", W_FIELD)
+        if (showRir) HeaderCell("RIR", W_FIELD)
         Spacer(Modifier.weight(W_TICK))
     }
 }
@@ -763,6 +919,8 @@ private fun SwipeableSetRow(
     row: SetRowUiState,
     isNext: Boolean,
     canDelete: Boolean,
+    showRir: Boolean,
+    editable: Boolean,
     onDelete: () -> Unit,
     onFieldChanged: (SetField, String) -> Unit,
     onToggle: () -> Unit
@@ -793,7 +951,7 @@ private fun SwipeableSetRow(
         }
     ) {
         Box(Modifier.background(AutoFitTheme.colors.Surface)) {
-            SetRow(row = row, isNext = isNext, onFieldChanged = onFieldChanged, onToggle = onToggle)
+            SetRow(row = row, isNext = isNext, showRir = showRir, editable = editable, onFieldChanged = onFieldChanged, onToggle = onToggle)
         }
     }
 }
@@ -802,9 +960,13 @@ private fun SwipeableSetRow(
 private fun SetRow(
     row: SetRowUiState,
     isNext: Boolean,
+    showRir: Boolean,
+    editable: Boolean,
     onFieldChanged: (SetField, String) -> Unit,
     onToggle: () -> Unit
 ) {
+    // A live session locks a ticked row until it is unticked; edit mode keeps every ticked row editable.
+    val fieldsEnabled = editable || !row.isDone
     Row(
         Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -827,7 +989,7 @@ private fun SetRow(
         )
         CompactField(
             value = row.kgText,
-            enabled = !row.isDone,
+            enabled = fieldsEnabled,
             isError = row.errorField == SetField.WEIGHT,
             keyboardType = KeyboardType.Decimal,
             onValueChange = { onFieldChanged(SetField.WEIGHT, it) },
@@ -835,20 +997,22 @@ private fun SetRow(
         )
         CompactField(
             value = row.repsText,
-            enabled = !row.isDone,
+            enabled = fieldsEnabled,
             isError = row.errorField == SetField.REPS,
             keyboardType = KeyboardType.Number,
             onValueChange = { onFieldChanged(SetField.REPS, it) },
             modifier = Modifier.weight(W_FIELD)
         )
-        CompactField(
-            value = row.rirText,
-            enabled = !row.isDone,
-            isError = row.errorField == SetField.RIR,
-            keyboardType = KeyboardType.Decimal,
-            onValueChange = { onFieldChanged(SetField.RIR, it) },
-            modifier = Modifier.weight(W_FIELD)
-        )
+        if (showRir) {
+            CompactField(
+                value = row.rirText,
+                enabled = fieldsEnabled,
+                isError = row.errorField == SetField.RIR,
+                keyboardType = KeyboardType.Decimal,
+                onValueChange = { onFieldChanged(SetField.RIR, it) },
+                modifier = Modifier.weight(W_FIELD)
+            )
+        }
         Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
             TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle)
         }
@@ -857,7 +1021,7 @@ private fun SetRow(
 
 /** 24 dp tick: filled Ink with a white check when done; Ink outline for the next set; faint outline for later ones. */
 @Composable
-private fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
+internal fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
     // 40 dp touch target around the 24 dp visual.
     Box(
         Modifier
@@ -878,7 +1042,7 @@ private fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
 
 /** BasicTextField in a Fill box: OutlinedTextField is too tall for six columns on a phone. */
 @Composable
-private fun CompactField(
+internal fun CompactField(
     value: String,
     enabled: Boolean,
     isError: Boolean,

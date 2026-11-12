@@ -1,6 +1,8 @@
 package com.autofit.domain.history
 
+import com.autofit.domain.model.CardioEffort
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.RirSource
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -8,7 +10,14 @@ data class LoggedSet(
     val setNumber: Int,
     val weightKg: Float,
     val reps: Int,
-    val rir: Float
+    /** Null for a cardio row and for an imported set without RPE: unknown effort is shown as nothing, never as RIR 0. */
+    val rir: Float?,
+    /** Cardio only. */
+    val durationSec: Int? = null,
+    val distanceMeters: Int? = null,
+    val effort: CardioEffort? = null,
+    /** Where [rir] came from (an EFFORT_TAP rir is an estimate and is never shown as a number). */
+    val rirSource: RirSource? = null
 )
 
 data class CompletedExercise(
@@ -17,7 +26,9 @@ data class CompletedExercise(
     /** Same rule as the workout's "+kg" column: equipment type "Bodyweight". */
     val isBodyweight: Boolean,
     /** Ordered by set number. */
-    val sets: List<LoggedSet>
+    val sets: List<LoggedSet>,
+    /** Cardio exercises are logged as time + effort and excluded from volume, PRs, e1RM and RIR figures. */
+    val isCardio: Boolean = false
 )
 
 data class CompletedWorkout(
@@ -31,10 +42,15 @@ data class CompletedWorkout(
     /** workout_logs stores no readiness, so this is null until a column exists. */
     val readiness: ReadinessLevel? = null,
     /** The routine it came from; null for quick workouts. */
-    val routineId: Long? = null
+    val routineId: Long? = null,
+    /** True for a workout brought in from a CSV export (not recorded in AutoFit). */
+    val isImported: Boolean = false
 ) {
-    val totalSets: Int get() = exercises.sumOf { it.sets.size }
-    val volumeKg: Double get() = exercises.sumOf { ex -> ex.sets.sumOf { it.weightKg.toDouble() * it.reps } }
+    val totalSets: Int get() = exercises.filterNot { it.isCardio }.sumOf { it.sets.size }
+    val volumeKg: Double get() = exercises.filterNot { it.isCardio }.sumOf { ex -> ex.sets.sumOf { it.weightKg.toDouble() * it.reps } }
+
+    /** Whole minutes of cardio logged in this workout. */
+    val cardioMinutes: Int get() = exercises.filter { it.isCardio }.sumOf { ex -> ex.sets.sumOf { (it.durationSec ?: 0) } } / 60
 }
 
 /** One exercise as performed in one workout, for the progress screen. */

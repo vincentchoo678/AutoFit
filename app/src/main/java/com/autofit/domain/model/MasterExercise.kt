@@ -15,8 +15,11 @@ data class MasterExercise(
     /** Everything the exercise needs; empty = bodyweight, always available. */
     val requiredEquipment: Set<Equipment>,
     /** User-created. Never sent to the AI (not in the allowed list, not a swap candidate for the AI). */
-    val isCustom: Boolean = false
-)
+    val isCustom: Boolean = false,
+    val trackingType: TrackingType = TrackingType.STRENGTH
+) {
+    val isCardio: Boolean get() = trackingType == TrackingType.CARDIO
+}
 
 /** True only if the user has EVERY piece of equipment the exercise requires. */
 fun MasterExercise.isAvailableWith(owned: Set<Equipment>): Boolean = requiredEquipment.all { it in owned }

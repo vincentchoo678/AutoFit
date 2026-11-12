@@ -11,6 +11,7 @@ import com.autofit.data.local.converter.AutoFitTypeConverters
 import com.autofit.data.local.dao.BodyMeasurementDao
 import com.autofit.data.local.dao.ExercisePerformanceDao
 import com.autofit.data.local.dao.ExerciseSwapCacheDao
+import com.autofit.data.local.dao.ImportDao
 import com.autofit.data.local.dao.MasterExerciseDao
 import com.autofit.data.local.dao.ReadinessHistoryDao
 import com.autofit.data.local.dao.SavedRoutineDao
@@ -45,7 +46,7 @@ import kotlinx.coroutines.launch
         UserProfileEntity::class,
         BodyMeasurementEntity::class
     ],
-    version = 8,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -59,6 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun savedRoutineDao(): SavedRoutineDao
     abstract fun userProfileDao(): UserProfileDao
     abstract fun bodyMeasurementDao(): BodyMeasurementDao
+    abstract fun importDao(): ImportDao
 
     companion object {
         private const val DATABASE_NAME = "autofit.db"
@@ -149,12 +151,83 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Cardio. Library rows default to STRENGTH; the seed sync tags the new cardio rows on start-up.
+                db.execSQL("ALTER TABLE `master_exercises` ADD COLUMN `trackingType` TEXT NOT NULL DEFAULT 'STRENGTH'")
+                db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `hasPool` INTEGER NOT NULL DEFAULT 0")
+                // rirAchieved must become nullable (a cardio log has no RIR) and SQLite cannot drop NOT NULL with
+                // ALTER, so the table is rebuilt. Ids are copied unchanged. Room runs migrations with foreign keys
+                // off and checks them afterwards, so dropping the old table cannot cascade into other tables.
+                db.execSQL(
+                    "CREATE TABLE `exercise_performances_new` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`workoutLogId` INTEGER NOT NULL, " +
+                        "`exerciseId` INTEGER NOT NULL, " +
+                        "`setNumber` INTEGER NOT NULL, " +
+                        "`weightKg` REAL NOT NULL, " +
+                        "`reps` INTEGER NOT NULL, " +
+                        "`rirAchieved` REAL, " +
+                        "`timestampMillis` INTEGER NOT NULL, " +
+                        "`targetRir` REAL, " +
+                        "`durationSec` INTEGER, " +
+                        "`distanceMeters` INTEGER, " +
+                        "`effort` TEXT, " +
+                        "FOREIGN KEY(`workoutLogId`) REFERENCES `workout_logs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`exerciseId`) REFERENCES `master_exercises`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+                )
+                db.execSQL(
+                    "INSERT INTO `exercise_performances_new` " +
+                        "(`id`, `workoutLogId`, `exerciseId`, `setNumber`, `weightKg`, `reps`, `rirAchieved`, `timestampMillis`, `targetRir`) " +
+                        "SELECT `id`, `workoutLogId`, `exerciseId`, `setNumber`, `weightKg`, `reps`, `rirAchieved`, `timestampMillis`, `targetRir` " +
+                        "FROM `exercise_performances`"
+                )
+                db.execSQL("DROP TABLE `exercise_performances`")
+                db.execSQL("ALTER TABLE `exercise_performances_new` RENAME TO `exercise_performances`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_performances_workoutLogId` ON `exercise_performances` (`workoutLogId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_performances_exerciseId` ON `exercise_performances` (`exerciseId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_exercise_performances_exerciseId_timestampMillis` " +
+                        "ON `exercise_performances` (`exerciseId`, `timestampMillis`)"
+                )
+            }
+        }
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Strong import. Nullable, no default: every existing workout was recorded in AutoFit.
+                db.execSQL("ALTER TABLE `workout_logs` ADD COLUMN `importSource` TEXT")
+                db.execSQL("ALTER TABLE `workout_logs` ADD COLUMN `importBatchId` TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_logs_importBatchId` ON `workout_logs` (`importBatchId`)")
+            }
+        }
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // profile-v2: four experience levels. The old two map so the overload maths stays identical
+                // (SOME and CONSISTENT use the same progression tiers as BEGINNER and INTERMEDIATE did).
+                db.execSQL("UPDATE `user_profile` SET `experienceLevel` = 'SOME' WHERE `experienceLevel` = 'BEGINNER'")
+                db.execSQL("UPDATE `user_profile` SET `experienceLevel` = 'CONSISTENT' WHERE `experienceLevel` = 'INTERMEDIATE'")
+                // Existing users have none of these: nullable, no default. Today asks once.
+                db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `dailyActivity` TEXT")
+                db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `age` INTEGER")
+                db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `gender` TEXT")
+            }
+        }
+
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // beginner-effort: where each stored RIR came from. Nullable, no default: every existing row is "unknown".
+                db.execSQL("ALTER TABLE `exercise_performances` ADD COLUMN `rirSource` TEXT")
+            }
+        }
+
         /**
          * Every registered migration, in order. The builder below uses exactly this list, and the instrumented
          * migration tests use it too, so a migration that exists but is not registered fails the full-chain test.
          */
         val MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
         )
 
         @Volatile

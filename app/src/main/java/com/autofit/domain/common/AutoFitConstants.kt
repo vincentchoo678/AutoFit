@@ -37,6 +37,20 @@ object AutoFitConstants {
     const val BEGINNER_BASE_PERCENT = 5.0f
     const val INTERMEDIATE_BASE_PERCENT = 2.5f
 
+    // ---- Beginner mode (no RIR): effort tap and rep-completion progression ----
+    /** Estimated RIR stored for each one-tap answer. */
+    const val EFFORT_EASY_RIR = 3f
+    const val EFFORT_GOOD_RIR = 2f
+    const val EFFORT_HARD_RIR = 0f
+    /** Target RIR a beginner routine keeps internally (never shown) when it has none. */
+    const val BEGINNER_TARGET_RIR = 2f
+    /** Load step when every set reached the top of the rep range (the beginner rate). */
+    const val BEGINNER_LOAD_STEP_PCT = 5f
+
+    // ---- Profile ----
+    const val AGE_MIN = 16
+    const val AGE_MAX = 90
+
     /** Extra % awarded per unit of RIR surplus above target, capped below. */
     const val RIR_SURPLUS_BONUS_PER_UNIT = 0.5f
     const val RIR_SURPLUS_CAP = 3.0f
@@ -171,15 +185,34 @@ object AutoFitConstants {
     /** A manual end time may be this far in the future (phone clock skew). */
     const val WORKOUT_CLOCK_SKEW_MINUTES = 1
 
+    // ---- Routine hard limits [H] (the editor and the AI routine checks share them; see Training principles below) ----
+    /** [H] A routine and its day names. The AI path also needs the day count to equal daysPerWeek. */
+    const val ROUTINE_NAME_MAX_LENGTH = 40
+    /** [H] Items per day, a cardio item counts as one. */
+    const val ROUTINE_MIN_EXERCISES_PER_DAY = 3
+    const val ROUTINE_MAX_EXERCISES_PER_DAY = 8
+    /** [H] Sets per strength exercise. */
+    const val ROUTINE_MIN_SETS = 1
+    const val ROUTINE_MAX_SETS = 5
+    /** [H] 3 <= repRangeLow <= repRangeHigh <= 30, and the width (high - low) between 2 and 6 so progression has room. */
+    const val ROUTINE_MIN_REPS = 3
+    const val ROUTINE_MAX_REPS = 30
+    const val ROUTINE_MIN_REP_WIDTH = 2
+    const val ROUTINE_MAX_REP_WIDTH = 6
+    /** [H] targetRir between 0 and this, in steps of [ROUTINE_RIR_STEP]. */
+    const val ROUTINE_MAX_TARGET_RIR = 4.0f
+    const val ROUTINE_RIR_STEP = 0.5f
+
     // ---- Routine builder limits and defaults ----
     const val BUILDER_MAX_DAYS = 7
-    const val BUILDER_MAX_EXERCISES_PER_DAY = 12
-    const val BUILDER_MAX_NAME_LENGTH = 40
-    const val BUILDER_MIN_SETS = 1
-    const val BUILDER_MAX_SETS = 10
-    const val BUILDER_MIN_REPS = 1
-    const val BUILDER_MAX_REPS = 50
-    const val BUILDER_MAX_TARGET_RIR = 5.0f // step 0.5, same range as the Readiness steppers
+    // The editor uses the SAME hard limits as the AI routine checks (see "Training principles" below).
+    const val BUILDER_MAX_EXERCISES_PER_DAY = ROUTINE_MAX_EXERCISES_PER_DAY
+    const val BUILDER_MAX_NAME_LENGTH = ROUTINE_NAME_MAX_LENGTH
+    const val BUILDER_MIN_SETS = ROUTINE_MIN_SETS
+    const val BUILDER_MAX_SETS = ROUTINE_MAX_SETS
+    const val BUILDER_MIN_REPS = ROUTINE_MIN_REPS
+    const val BUILDER_MAX_REPS = ROUTINE_MAX_REPS
+    const val BUILDER_MAX_TARGET_RIR = ROUTINE_MAX_TARGET_RIR // step 0.5
 
     // New-exercise defaults: compound = 3 x 6-10 @ RIR 2.0, isolation = 3 x 10-15 @ RIR 1.0
     const val BUILDER_DEFAULT_SETS = 3
@@ -192,6 +225,172 @@ object AutoFitConstants {
 
     // Routine home: exercise names shown on a day card before "+N more"
     const val ROUTINE_CARD_MAX_NAMES = 3
+
+    // ---- Cardio (docs/training-principles.md 6b) ----
+    const val CARDIO_MIN_MINUTES = 5
+    const val CARDIO_MAX_ITEM_MINUTES = 60 // editor / routine hard cap per item
+    const val CARDIO_MINUTES_STEP = 5
+    const val CARDIO_DEFAULT_MINUTES = 20
+    const val CARDIO_MAX_PER_DAY = 1
+    /** Progression: +10 % of last minutes (rounded, at least +1), never above the cap or routine minutes x growth. */
+    const val CARDIO_PROGRESSION_PCT = 0.10f
+    const val CARDIO_MAX_MINUTES = 45
+    const val CARDIO_MAX_GROWTH = 1.5f
+    /** Red / deload: minutes x this factor and one effort level easier. */
+    const val CARDIO_RED_FACTOR = 0.7f
+    /** Every equipment profile must be able to do at least this many cardio exercises. */
+    const val MIN_CARDIO_OPTIONS = 4
+    const val CARDIO_MUSCLE_GROUP = "Cardio"
+    const val CARDIO_EQUIPMENT_TYPE = "Cardio"
+
+    // ---- Training principles (docs/training-principles.md v0.4) ----
+    // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
+    // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
+
+    /** The AI gets this many attempts: the first answer, and ONE automatic repair after a structure failure. */
+    const val MAX_GENERATION_ATTEMPTS = 2
+    /** A beginner routine's items per day when the user is NEW, and their sets. */
+    const val NEW_EXERCISES_PER_DAY_MIN = 3
+    const val NEW_EXERCISES_PER_DAY_MAX = 5
+    const val NEW_SETS_PER_EXERCISE = 2
+
+    /** [S] Exercises per day. */
+    const val BEGINNER_EXERCISES_PER_DAY_MIN = 4
+    const val BEGINNER_EXERCISES_PER_DAY_MAX = 6
+    const val INTERMEDIATE_EXERCISES_PER_DAY_MIN = 5
+    const val INTERMEDIATE_EXERCISES_PER_DAY_MAX = 7
+    /** [S] Hard sets per day (about 45-75 minutes). */
+    const val BEGINNER_SETS_PER_DAY_MAX = 16
+    const val INTERMEDIATE_SETS_PER_DAY_MAX = 20
+    /** [S] Sets per exercise. */
+    const val BEGINNER_SETS_PER_EXERCISE_MIN = 2
+    const val BEGINNER_SETS_PER_EXERCISE_MAX = 3
+    const val INTERMEDIATE_SETS_PER_EXERCISE_MIN = 3
+    const val INTERMEDIATE_SETS_PER_EXERCISE_MAX = 4
+    /** [S] Every major muscle group at least this many times a week when daysPerWeek >= [GROUP_TWICE_MIN_DAYS]. */
+    const val GROUP_FREQUENCY_PER_WEEK = 2
+    const val GROUP_TWICE_MIN_DAYS = 3
+    /** [S] Beginners: at most this many technical barbell lifts per day. */
+    const val BEGINNER_MAX_BARBELL_PER_DAY = 1
+    /** [S] Core: this many core exercises on this many days of the first routine. */
+    const val CORE_EXERCISES_PER_DAY_MIN = 1
+    const val CORE_EXERCISES_PER_DAY_MAX = 2
+    const val CORE_DAYS_PER_WEEK = 2
+
+    /** [S] Weekly hard sets per muscle group (Chest, Back, Shoulders, Arms, Legs, Core): lower and upper bound. */
+    const val VOLUME_HYPERTROPHY_BEGINNER_LOW = 8
+    const val VOLUME_HYPERTROPHY_BEGINNER_HIGH = 12
+    const val VOLUME_HYPERTROPHY_BEGINNER_LEGS_LOW = 10
+    const val VOLUME_HYPERTROPHY_BEGINNER_LEGS_HIGH = 16
+    const val VOLUME_HYPERTROPHY_BEGINNER_ARMS_LOW = 6
+    const val VOLUME_HYPERTROPHY_BEGINNER_ARMS_HIGH = 12
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_LOW = 12
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_HIGH = 18
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_LEGS_LOW = 14
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_LEGS_HIGH = 22
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_ARMS_LOW = 8
+    const val VOLUME_HYPERTROPHY_INTERMEDIATE_ARMS_HIGH = 16
+    const val VOLUME_STRENGTH_BEGINNER_LOW = 6
+    const val VOLUME_STRENGTH_BEGINNER_HIGH = 10
+    const val VOLUME_STRENGTH_INTERMEDIATE_LOW = 8
+    const val VOLUME_STRENGTH_INTERMEDIATE_HIGH = 14
+    const val VOLUME_GENERAL_BEGINNER_LOW = 6
+    const val VOLUME_GENERAL_BEGINNER_HIGH = 10
+    const val VOLUME_GENERAL_INTERMEDIATE_LOW = 8
+    const val VOLUME_GENERAL_INTERMEDIATE_HIGH = 12
+    /** PHYSICAL daily activity: the upper bounds are multiplied by this (about 20 % less), volume at the lower end. */
+    const val PHYSICAL_VOLUME_FACTOR = 0.8f
+    /** Reminder (never a rejection): a group under this share of the lower bound, or over this multiple of the upper. */
+    const val VOLUME_REMINDER_LOW_SHARE = 0.5f
+    const val VOLUME_REMINDER_HIGH_MULTIPLE = 1.5f
+
+    /** [S] Rep ranges by goal. Compounds A (e.g. 6-10) or B (8-12); isolation A (10-15) or B (12-20). */
+    const val HYPERTROPHY_COMPOUND_REPS_A_LOW = 6
+    const val HYPERTROPHY_COMPOUND_REPS_A_HIGH = 10
+    const val HYPERTROPHY_COMPOUND_REPS_B_LOW = 8
+    const val HYPERTROPHY_COMPOUND_REPS_B_HIGH = 12
+    const val HYPERTROPHY_ISOLATION_REPS_A_LOW = 10
+    const val HYPERTROPHY_ISOLATION_REPS_A_HIGH = 15
+    const val HYPERTROPHY_ISOLATION_REPS_B_LOW = 12
+    const val HYPERTROPHY_ISOLATION_REPS_B_HIGH = 20
+    const val STRENGTH_MAIN_REPS_LOW = 3
+    const val STRENGTH_MAIN_REPS_HIGH = 6
+    const val STRENGTH_COMPOUND_REPS_LOW = 5
+    const val STRENGTH_COMPOUND_REPS_HIGH = 8
+    const val STRENGTH_ISOLATION_REPS_LOW = 8
+    const val STRENGTH_ISOLATION_REPS_HIGH = 12
+    const val GENERAL_COMPOUND_REPS_LOW = 8
+    const val GENERAL_COMPOUND_REPS_HIGH = 12
+    const val GENERAL_ISOLATION_REPS_LOW = 10
+    const val GENERAL_ISOLATION_REPS_HIGH = 15
+    /** Bodyweight: easy variations 8-15 or 12-20, hard variations 5-10 or 6-12. */
+    const val BODYWEIGHT_EASY_REPS_A_LOW = 8
+    const val BODYWEIGHT_EASY_REPS_A_HIGH = 15
+    const val BODYWEIGHT_EASY_REPS_B_LOW = 12
+    const val BODYWEIGHT_EASY_REPS_B_HIGH = 20
+    const val BODYWEIGHT_HARD_REPS_A_LOW = 5
+    const val BODYWEIGHT_HARD_REPS_A_HIGH = 10
+    const val BODYWEIGHT_HARD_REPS_B_LOW = 6
+    const val BODYWEIGHT_HARD_REPS_B_HIGH = 12
+
+    /** [S] Target RIR guidance (the app hides RIR from beginners but the routine still carries it). */
+    const val RIR_BEGINNER_COMPOUND_LOW = 2.0f
+    const val RIR_BEGINNER_COMPOUND_HIGH = 3.0f
+    const val RIR_INTERMEDIATE_COMPOUND_LOW = 1.0f
+    const val RIR_INTERMEDIATE_COMPOUND_HIGH = 2.0f
+    const val RIR_BEGINNER_ISOLATION_LOW = 1.0f
+    const val RIR_BEGINNER_ISOLATION_HIGH = 2.0f
+    const val RIR_INTERMEDIATE_ISOLATION_LOW = 0.0f
+    const val RIR_INTERMEDIATE_ISOLATION_HIGH = 2.0f
+    const val RIR_STRENGTH_OTHER_BEGINNER = 2.0f
+    const val RIR_GENERAL_INTERMEDIATE = 2.0f
+    /** PHYSICAL daily activity: compounds at RIR 2-3, not lower. */
+    const val RIR_PHYSICAL_COMPOUND_LOW = 2.0f
+    const val RIR_PHYSICAL_COMPOUND_HIGH = 3.0f
+    /** Users from this age on: prefer stable variations and the lower volume bound. */
+    const val AGE_STABLE_VARIATIONS_FROM = 60
+
+    /** [S] Cardio amounts the routine should aim for (the least the user can comply with). */
+    const val CARDIO_GENERAL_ITEMS_PER_WEEK = 2
+    const val CARDIO_GENERAL_MINUTES = 20
+    const val CARDIO_HYPERTROPHY_ITEMS_PER_WEEK = 1
+    const val CARDIO_STRENGTH_MAX_ITEMS_PER_WEEK = 1
+    const val CARDIO_EASY_MINUTES_LOW = 10
+    const val CARDIO_EASY_MINUTES_HIGH = 15
+    const val CARDIO_MAX_HARD_PER_WEEK = 1
+
+    // ---- Workout flex (remove / add / swap during a session) ----
+    /** How long "Undo" stays available after removing an exercise that had no ticked sets. */
+    const val REMOVE_UNDO_MS = 5000L
+    /** An exercise ADDED during a session joins the routine with its ticked sets, clamped to this; 2 when none were ticked. */
+    const val FLEX_ADDED_MIN_SETS = 1
+    const val FLEX_ADDED_MAX_SETS = 5
+    const val FLEX_ADDED_DEFAULT_SETS = 2
+
+    // ---- Progress chart ----
+    /** Above this many visible sessions the plain dots are hidden (line only); PR rings are always drawn. */
+    const val CHART_MAX_DOTS = 60
+    /** Ranges up to this many days get a tick about every week; up to the next one, one tick per month. */
+    const val CHART_WEEKLY_MAX_DAYS = 31
+    const val CHART_MONTHLY_MAX_DAYS = 190
+    /** Longer ranges thin the month ticks so at most about this many are drawn (steps of 2, 3, ...). */
+    const val CHART_MAX_MONTH_TICKS = 6
+    /** A month tick is also drawn at the range start when the next month starts at least this many days later. */
+    const val CHART_START_TICK_MIN_GAP_DAYS = 10
+    const val CHART_Y_TICKS_MIN = 4
+    const val CHART_Y_TICKS_MAX = 5
+    /** Space added above and below the data so the line never touches the frame. */
+    const val CHART_Y_PAD_FRACTION = 0.1
+
+    // ---- Strong CSV import ----
+    /** Workouts per database transaction while importing. */
+    const val IMPORT_BATCH_SIZE = 50
+    /** A workout whose Duration is missing or under a minute is stored as one minute long. */
+    const val IMPORT_MIN_WORKOUT_SECONDS = 60
+    const val IMPORT_LB_TO_KG = 0.45359237
+    const val IMPORT_MILE_TO_METERS = 1609.344
+    /** RIR from RPE: RIR = clamp(10 - RPE, 0, IMPORT_MAX_RIR). */
+    const val IMPORT_MAX_RIR = 5.0
 
     // Swap: most candidate names offered to the AI / the "pick from a list" fallback
     const val MAX_SWAP_CANDIDATES = 20

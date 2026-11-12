@@ -1,12 +1,14 @@
 package com.autofit.data.local
 
 import com.autofit.data.local.entity.MasterExerciseSeedData
+import com.autofit.data.local.entity.TrackingTypeDb
 import com.autofit.data.mapper.parseEquipmentSet
 import com.autofit.data.mapper.toDomain
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.isAvailableWith
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,7 +47,7 @@ class MasterExerciseSeedDataTest {
 
     @Test
     fun everyMuscleGroupIsAllowed() {
-        val allowed = setOf("Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
+        val allowed = setOf("Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio")
         seed.forEach { assertTrue("${it.name} has muscle '${it.primaryMuscleGroup}'", it.primaryMuscleGroup in allowed) }
     }
 
@@ -197,11 +199,60 @@ class MasterExerciseSeedDataTest {
 
     @Test
     fun coverage_fullGym() =
-        assertCoverage("full gym", Equipment.entries.toSet(), AutoFitConstants.MIN_EXERCISES_PER_GROUP_GYM)
+        assertCoverage("full gym", Equipment.GYM_ALL, AutoFitConstants.MIN_EXERCISES_PER_GROUP_GYM)
+
+    // ---- Cardio ----
+
+    private val cardioDomain get() = domain.filter { it.isCardio }
+
+    @Test
+    fun cardio_onlyCardioRowsUseTheCardioGroup_andViceVersa() {
+        seed.forEach {
+            val isCardioGroup = it.primaryMuscleGroup == "Cardio"
+            assertEquals("${it.name}: group Cardio <=> trackingType CARDIO", isCardioGroup, it.trackingType == TrackingTypeDb.CARDIO)
+        }
+    }
+
+    @Test
+    fun cardio_everyProfileHasAtLeastFourOptions() {
+        val profiles = mapOf(
+            "no equipment" to emptySet(),
+            "bands only" to setOf(Equipment.RESISTANCE_BANDS),
+            "dumbbells only" to setOf(Equipment.DUMBBELLS),
+            "full gym" to Equipment.GYM_ALL,
+            "home with all cardio machines" to Equipment.CARDIO_OPTIONS.toSet()
+        )
+        profiles.forEach { (name, owned) ->
+            val n = cardioDomain.count { it.isAvailableWith(owned) }
+            assertTrue("$name has $n cardio options, needs ${AutoFitConstants.MIN_CARDIO_OPTIONS}", n >= AutoFitConstants.MIN_CARDIO_OPTIONS)
+        }
+    }
+
+    @Test
+    fun cardio_noEquipmentProfileOnlySeesOutdoorAndBodyweightCardio() {
+        val names = cardioDomain.filter { it.isAvailableWith(emptySet()) }.map { it.name }.toSet()
+        assertTrue("Walking" in names && "Outdoor Run" in names)
+        assertFalse("Treadmill Run" in names || "Stationary Bike" in names || "Swimming" in names)
+    }
+
+    @Test
+    fun cardio_gymHasMachinesButNotThePoolUnlessTicked() {
+        val gym = cardioDomain.filter { it.isAvailableWith(Equipment.GYM_ALL) }.map { it.name }.toSet()
+        assertTrue("Treadmill Run" in gym && "Rowing Machine" in gym)
+        assertFalse("Swimming" in gym)
+        assertTrue(cardioDomain.single { it.name == "Swimming" }.isAvailableWith(Equipment.GYM_ALL + Equipment.POOL))
+    }
+
+    @Test
+    fun cardio_seedNamesAreUnique_andOriginalsAreNotRenamed() {
+        val names = seed.map { it.name.lowercase() }
+        assertEquals(names.size, names.toSet().size)
+        assertTrue(seed.size >= AutoFitConstants.LIBRARY_MIN_SIZE + 22)
+    }
 
     @Test
     fun equipmentTypesAreKnownValues() {
-        val known = setOf("Barbell", "Dumbbell", "Bodyweight", "Cable", "Machine", "Band", "Kettlebell")
+        val known = setOf("Barbell", "Dumbbell", "Bodyweight", "Cable", "Machine", "Band", "Kettlebell", "Cardio")
         seed.forEach { assertTrue("${it.name} has equipment type '${it.equipmentType}'", it.equipmentType in known) }
     }
 }

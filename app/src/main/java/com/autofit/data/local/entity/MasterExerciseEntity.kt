@@ -31,8 +31,13 @@ data class MasterExerciseEntity(
      * True for exercises the USER created (free text). They are never sent to the AI and the seed sync never
      * touches them. The SQL default must stay 0 to match MIGRATION_7_8's ADD COLUMN.
      */
-    @ColumnInfo(defaultValue = "0") val isCustom: Boolean = false
+    @ColumnInfo(defaultValue = "0") val isCustom: Boolean = false,
+    /** STRENGTH or CARDIO as text. The SQL default must stay 'STRENGTH' to match MIGRATION_8_9's ADD COLUMN. */
+    @ColumnInfo(defaultValue = "'STRENGTH'") val trackingType: TrackingTypeDb = TrackingTypeDb.STRENGTH
 )
+
+/** Data-layer twin of the domain TrackingType (mapped with an exhaustive `when`, never valueOf). */
+enum class TrackingTypeDb { STRENGTH, CARDIO }
 
 /**
  * The canonical exercise library, synced into Room by
@@ -49,6 +54,16 @@ object MasterExerciseSeedData {
             equipmentType = type,
             isCompound = compound,
             requiredEquipment = required
+        )
+
+    private fun cardio(name: String, required: String) =
+        MasterExerciseEntity(
+            name = name,
+            primaryMuscleGroup = "Cardio",
+            equipmentType = "Cardio",
+            isCompound = false,
+            requiredEquipment = required,
+            trackingType = TrackingTypeDb.CARDIO
         )
 
     private const val BW = "" // bodyweight: no equipment required
@@ -266,6 +281,30 @@ object MasterExerciseSeedData {
         ex("Kettlebell Turkish Get-Up", "Core", "Kettlebell", "KETTLEBELL", true),
         ex("Kettlebell Row", "Back", "Kettlebell", "KETTLEBELL", true),
         ex("Kettlebell Halo", "Shoulders", "Kettlebell", "KETTLEBELL", false),
-        ex("Kettlebell Clean", "Legs", "Kettlebell", "KETTLEBELL", true)
+        ex("Kettlebell Clean", "Legs", "Kettlebell", "KETTLEBELL", true),
+
+        // ---- Added in v9: Cardio (muscle group "Cardio", logged as time + effort) ----
+        cardio("Walking", BW),
+        cardio("Brisk Walk", BW),
+        cardio("Outdoor Run", BW),
+        cardio("Jogging", BW),
+        cardio("Hiking", BW),
+        cardio("Cycling (Outdoor)", BW),
+        cardio("Bodyweight Intervals (HIIT)", BW),
+        cardio("Jumping Jacks", BW),
+        cardio("Shadow Boxing", BW),
+        cardio("Stair Climbing (Stairs)", BW),
+        cardio("Treadmill Walk", "TREADMILL"),
+        cardio("Incline Treadmill Walk", "TREADMILL"),
+        cardio("Treadmill Run", "TREADMILL"),
+        cardio("Treadmill Intervals", "TREADMILL"),
+        cardio("Elliptical", "ELLIPTICAL"),
+        cardio("Stationary Bike", "STATIONARY_BIKE"),
+        cardio("Spin Bike Intervals", "STATIONARY_BIKE"),
+        cardio("Recumbent Bike", "STATIONARY_BIKE"),
+        cardio("Rowing Machine", "ROWER"),
+        cardio("Stair Climber (Machine)", "STAIR_CLIMBER"),
+        cardio("Jump Rope", "JUMP_ROPE"),
+        cardio("Swimming", "POOL")
     )
 }

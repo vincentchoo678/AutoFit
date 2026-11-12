@@ -7,9 +7,11 @@ import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.exercise.CustomExerciseManager
 import com.autofit.domain.exercise.CustomExerciseResult
 import com.autofit.presentation.library.ExerciseDraft
+import com.autofit.domain.model.CardioEffort
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.UserProfile
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.repository.MasterExerciseRepository
@@ -29,7 +31,7 @@ import com.autofit.domain.routine.removeDay
 import com.autofit.domain.routine.removeExercise
 import com.autofit.domain.routine.renameDay
 import com.autofit.domain.routine.updateExercise
-import com.autofit.domain.routine.validateRoutine
+import com.autofit.domain.routine.validateRoutineStructure
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +53,9 @@ data class RoutineEditorUiState(
     val saved: Boolean = false,
     /** Whole library, for the picker; filtering by equipment happens in [availableEquipment] terms there. */
     val allExercises: List<MasterExercise> = emptyList(),
-    val availableEquipment: Set<Equipment> = Equipment.entries.toSet(),
+    val availableEquipment: Set<Equipment> = Equipment.GYM_ALL,
+    /** For the gentle reminders (experience, goal, daily activity); null when there is no profile yet. */
+    val profile: UserProfile? = null,
     val errorMessage: String? = null,
     val lastRemoved: RemovedExercise? = null,
     /** Set after saving a NEW routine, so the Routine tab can ask "Make it active?". */
@@ -96,7 +100,8 @@ class RoutineEditorViewModel(
                     draft = original,
                     allExercises = masterExerciseRepository.getAll().sortedBy { m -> m.name.lowercase() },
                     // No profile -> treat as GYM (everything available).
-                    availableEquipment = profile?.availableEquipment ?: Equipment.entries.toSet()
+                    availableEquipment = profile?.availableEquipment ?: Equipment.GYM_ALL,
+                    profile = profile
                 )
             }
         }
@@ -104,7 +109,7 @@ class RoutineEditorViewModel(
 
     /** Creates a custom exercise from the picker; on success it joins the picker list at once. */
     suspend fun createCustomExercise(draft: ExerciseDraft): CustomExerciseResult =
-        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound).also { result ->
+        customExercises.create(draft.name, draft.muscleGroup, draft.required, draft.isCompound, draft.trackingType).also { result ->
             if (result is CustomExerciseResult.Saved) {
                 _uiState.update { it.copy(allExercises = (it.allExercises + result.exercise).sortedBy { e -> e.name.lowercase() }) }
             }
@@ -143,8 +148,19 @@ class RoutineEditorViewModel(
 
     fun addExercises(masters: List<MasterExercise>) {
         val day = _uiState.value.selectedDayIndex
+        // At most one cardio item per day: say so instead of silently skipping the extra one.
+        val cardioRoom = (AutoFitConstants.CARDIO_MAX_PER_DAY -
+            (_uiState.value.draft.days.getOrNull(day)?.exercises?.count { it.isCardio } ?: 0)).coerceAtLeast(0)
+        val blocked = masters.count { it.isCardio } > cardioRoom
         edit { it.addExercises(day, masters.map(::defaultRoutineExercise)) }
+        if (blocked) _uiState.update { it.copy(errorMessage = "Only one cardio exercise per day.") }
     }
+
+    fun setMinutes(exerciseIndex: Int, minutes: Int) = changeExercise(exerciseIndex) {
+        it.copy(minutes = minutes.coerceIn(AutoFitConstants.CARDIO_MIN_MINUTES, AutoFitConstants.CARDIO_MAX_ITEM_MINUTES))
+    }
+
+    fun setEffort(exerciseIndex: Int, effort: CardioEffort) = changeExercise(exerciseIndex) { it.copy(effort = effort) }
 
     private var removalCounter = 0L
 
@@ -203,7 +219,8 @@ class RoutineEditorViewModel(
             routineName = state.draft.routineName.trim(),
             days = state.draft.days.map { it.copy(dayName = it.dayName.trim()) }
         )
-        val issues = validateRoutine(candidate)
+        // The same hard rules as an AI routine, except the day count: a custom routine may have any number of days.
+        val issues = validateRoutineStructure(candidate, expectedDays = null)
         if (issues.isNotEmpty()) {
             _uiState.update {
                 it.copy(

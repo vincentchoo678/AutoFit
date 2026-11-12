@@ -1,5 +1,9 @@
 package com.autofit.presentation.history
 
+import com.autofit.domain.model.CardioResult
+import com.autofit.domain.model.cardioText
+import com.autofit.domain.workout.formatDistanceKm
+
 import com.autofit.presentation.common.format.plural
 import com.autofit.domain.history.CompletedExercise
 import com.autofit.domain.history.LoggedSet
@@ -44,7 +48,14 @@ fun shortDate(date: LocalDate): String = date.format(ShortDate)
  * (× is U+00D7.)
  */
 fun formatSetText(exercise: CompletedExercise, set: LoggedSet): String = when {
+    exercise.isCardio -> cardioSetText(set)
     exercise.isBodyweight && set.weightKg == 0f -> plural(set.reps, "rep", "reps")
     exercise.isBodyweight -> "+${formatKg(set.weightKg)} kg × ${set.reps}"
     else -> "${formatKg(set.weightKg)} kg × ${set.reps}"
+}
+
+/** "20 min, easy" (and ", 3.5 km" when a distance was logged). A cardio row keeps its time in seconds. */
+fun cardioSetText(set: LoggedSet): String {
+    val base = cardioText(CardioResult(set.durationSec ?: 0, set.distanceMeters, set.effort).minutes, set.effort)
+    return set.distanceMeters?.let { "$base, ${formatDistanceKm(it)} km" } ?: base
 }

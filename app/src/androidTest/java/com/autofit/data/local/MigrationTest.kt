@@ -207,11 +207,182 @@ class MigrationTest {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------- 8 -> 9
+
+    @Test fun migrate8To9_exercisesDefaultToStrength_historyKept_cardioColumnsAreNullable() {
+        helper.createDatabase(dbName, 8).use { db ->
+            db.insertSquat()
+            db.insertWorkout(1, 1_000, 2_000)
+            db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis, targetRir) VALUES (10, 1, 1, 1, 120.0, 3, 1.0, 1500, 2.0)")
+            db.execSQL("INSERT INTO user_profile (id, experienceLevel, primaryGoal, daysPerWeek, equipmentAccess, trainingLocation) VALUES (1, 'BEGINNER', 'HYPERTROPHY', 3, 'DUMBBELLS', 'HOME')")
+        }
+        helper.runMigrationsAndValidate(dbName, 9, true, migration(8)).use { db ->
+            db.query("SELECT trackingType FROM master_exercises").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("STRENGTH", c.getString(0))
+            }
+            db.query("SELECT hasPool, equipmentAccess FROM user_profile").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(0, c.getInt(0))
+                assertEquals("DUMBBELLS", c.getString(1))
+            }
+            // The rebuilt table keeps every row, id and value.
+            db.query("SELECT id, exerciseId, weightKg, reps, rirAchieved, targetRir, durationSec, distanceMeters, effort FROM exercise_performances").use { c ->
+                assertEquals(1, c.count)
+                assertTrue(c.moveToFirst())
+                assertEquals(10L, c.getLong(0))
+                assertEquals(1L, c.getLong(1))
+                assertEquals(120.0, c.getDouble(2), 0.0)
+                assertEquals(3, c.getInt(3))
+                assertEquals(1.0, c.getDouble(4), 0.0)
+                assertEquals(2.0, c.getDouble(5), 0.0)
+                assertTrue(c.isNull(6) && c.isNull(7) && c.isNull(8))
+            }
+            // rirAchieved accepts NULL now: a cardio row.
+            db.execSQL("INSERT INTO exercise_performances (workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis, durationSec, distanceMeters, effort) VALUES (1, 1, 1, 0.0, 0, NULL, 1600, 1200, 3500, 'EASY')")
+            db.query("SELECT COUNT(*) FROM exercise_performances WHERE rirAchieved IS NULL AND durationSec = 1200").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(1, c.getInt(0))
+            }
+            // Foreign keys and indices survive the rebuild.
+            db.query("PRAGMA foreign_key_list(exercise_performances)").use { assertEquals(2, it.count) }
+            assertTrue(db.indexExists("index_exercise_performances_exerciseId_timestampMillis"))
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- 9 -> 10
+
+    @Test fun migrate9To10_addsImportColumns_nullForEveryExistingWorkout_andTheBatchIndex() {
+        helper.createDatabase(dbName, 9).use { db ->
+            db.insertSquat()
+            db.insertWorkout(1, 1_000, 2_000)
+            db.insertWorkout(2, 3_000, null)
+            db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis, targetRir) VALUES (10, 1, 1, 1, 120.0, 3, 1.0, 1500, 2.0)")
+        }
+        helper.runMigrationsAndValidate(dbName, 10, true, migration(9)).use { db ->
+            assertTrue("importSource" in db.columnNames("workout_logs"))
+            assertTrue("importBatchId" in db.columnNames("workout_logs"))
+            db.query("SELECT id, importSource, importBatchId, completedAtMillis FROM workout_logs ORDER BY id").use { c ->
+                assertEquals(2, c.count)
+                while (c.moveToNext()) {
+                    assertTrue(c.isNull(1)) // every existing workout was recorded in AutoFit
+                    assertTrue(c.isNull(2))
+                }
+            }
+            assertTrue(db.indexExists("index_workout_logs_importBatchId"))
+            // History is untouched.
+            db.query("SELECT weightKg, reps FROM exercise_performances").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(120.0, c.getDouble(0), 0.0)
+                assertEquals(3, c.getInt(1))
+            }
+            // The new columns accept an imported workout.
+            db.execSQL("INSERT INTO workout_logs (id, routineDayName, startedAtMillis, completedAtMillis, importSource, importBatchId) VALUES (3, 'Push', 5000, 6000, 'STRONG_CSV', 'b1')")
+            db.query("SELECT COUNT(*) FROM workout_logs WHERE importBatchId = 'b1'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(1, c.getInt(0))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- 10 -> 11
+
+    @Test fun migrate10To11_beginnerBecomesSome_andTheNewProfileColumnsAreNull() {
+        helper.createDatabase(dbName, 10).use { db ->
+            db.execSQL("INSERT INTO user_profile (id, experienceLevel, primaryGoal, daysPerWeek, equipmentAccess, trainingLocation, hasPool) VALUES (1, 'BEGINNER', 'HYPERTROPHY', 3, 'DUMBBELLS', 'HOME', 1)")
+        }
+        helper.runMigrationsAndValidate(dbName, 11, true, migration(10)).use { db ->
+            val columns = db.columnNames("user_profile")
+            listOf("dailyActivity", "age", "gender").forEach { assertTrue("$it missing", it in columns) }
+            db.query("SELECT experienceLevel, primaryGoal, daysPerWeek, equipmentAccess, trainingLocation, hasPool, dailyActivity, age, gender FROM user_profile").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("SOME", c.getString(0))
+                // Everything else is untouched.
+                assertEquals("HYPERTROPHY", c.getString(1))
+                assertEquals(3, c.getInt(2))
+                assertEquals("DUMBBELLS", c.getString(3))
+                assertEquals("HOME", c.getString(4))
+                assertEquals(1, c.getInt(5))
+                assertTrue(c.isNull(6))
+                assertTrue(c.isNull(7))
+                assertTrue(c.isNull(8))
+            }
+        }
+    }
+
+    @Test fun migrate10To11_intermediateBecomesConsistent() {
+        helper.createDatabase(dbName, 10).use { db ->
+            db.execSQL("INSERT INTO user_profile (id, experienceLevel, primaryGoal, daysPerWeek, equipmentAccess, trainingLocation) VALUES (1, 'INTERMEDIATE', 'STRENGTH', 4, 'GYM_FULL', 'GYM')")
+        }
+        helper.runMigrationsAndValidate(dbName, 11, true, migration(10)).use { db ->
+            db.query("SELECT experienceLevel, dailyActivity, age, gender FROM user_profile").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("CONSISTENT", c.getString(0))
+                assertTrue(c.isNull(1))
+                assertTrue(c.isNull(2))
+                assertTrue(c.isNull(3))
+            }
+        }
+    }
+
+    @Test fun migrate10To11_withNoProfileRow_isFine() {
+        helper.createDatabase(dbName, 10).close()
+        helper.runMigrationsAndValidate(dbName, 11, true, migration(10)).use { db ->
+            assertEquals(0, db.count("user_profile"))
+        }
+    }
+
+    @Test fun migrate10To11_aSavedProfileCanHoldTheNewAnswers() {
+        helper.createDatabase(dbName, 10).use { db ->
+            db.execSQL("INSERT INTO user_profile (id, experienceLevel, primaryGoal, daysPerWeek, equipmentAccess, trainingLocation) VALUES (1, 'BEGINNER', 'STRENGTH', 4, '', 'GYM')")
+        }
+        helper.runMigrationsAndValidate(dbName, 11, true, migration(10)).use { db ->
+            db.execSQL("UPDATE user_profile SET dailyActivity = 'ON_FEET', age = 30, gender = 'FEMALE' WHERE id = 1")
+            db.query("SELECT dailyActivity, age, gender FROM user_profile").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("ON_FEET", c.getString(0))
+                assertEquals(30, c.getInt(1))
+                assertEquals("FEMALE", c.getString(2))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- 11 -> 12
+
+    @Test fun migrate11To12_addsRirSource_nullForEveryExistingSet_andKeepsTheHistory() {
+        helper.createDatabase(dbName, 11).use { db ->
+            db.insertSquat()
+            db.insertWorkout(1, 1_000, 2_000)
+            db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis, targetRir) VALUES (10, 1, 1, 1, 120.0, 3, 1.0, 1500, 2.0)")
+            db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis, targetRir) VALUES (11, 1, 1, 2, 120.0, 3, NULL, 1600, NULL)")
+        }
+        helper.runMigrationsAndValidate(dbName, 12, true, migration(11)).use { db ->
+            assertTrue("rirSource" in db.columnNames("exercise_performances"))
+            db.query("SELECT id, rirAchieved, rirSource, weightKg, reps FROM exercise_performances ORDER BY id").use { c ->
+                assertEquals(2, c.count)
+                assertTrue(c.moveToFirst())
+                assertEquals(10L, c.getLong(0))
+                assertEquals(1.0, c.getDouble(1), 0.0) // history untouched
+                assertTrue(c.isNull(2)) // unknown source
+                assertEquals(120.0, c.getDouble(3), 0.0)
+                assertTrue(c.moveToNext())
+                assertTrue(c.isNull(1))
+                assertTrue(c.isNull(2))
+            }
+            // The column accepts the three sources.
+            db.execSQL("UPDATE exercise_performances SET rirSource = 'EFFORT_TAP', rirAchieved = 3.0 WHERE id = 11")
+            db.query("SELECT rirSource FROM exercise_performances WHERE id = 11").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("EFFORT_TAP", c.getString(0))
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- full chain
 
     @Test fun everyMigrationIsRegisteredAndContiguous() {
         val starts = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..7).map { it to it + 1 }, starts)
+        assertEquals((1..11).map { it to it + 1 }, starts)
     }
 
     @Test fun fullChain_fromTheOldestSchemaToTheCurrent_thenOpensTheRealDatabase() {
@@ -220,7 +391,7 @@ class MigrationTest {
             db.insertWorkout(1, 1_000, 2_000)
             db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis) VALUES (10, 1, 1, 1, 100.0, 5, 2.0, 1500)")
         }
-        helper.runMigrationsAndValidate(dbName, 8, true, *AppDatabase.MIGRATIONS).close()
+        helper.runMigrationsAndValidate(dbName, 12, true, *AppDatabase.MIGRATIONS).close()
 
         // Now open it through the real database class with the production migration list (what the app does).
         val context = InstrumentationRegistry.getInstrumentation().targetContext

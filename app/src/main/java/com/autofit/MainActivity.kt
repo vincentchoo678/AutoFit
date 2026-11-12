@@ -9,17 +9,22 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.domain.model.isSimplifiedMode
 import com.autofit.domain.settings.AppSettings
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.domain.settings.resolveDark
 import com.autofit.presentation.navigation.AutoFitNavHost
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.theme.DarkPalette
 import com.autofit.presentation.theme.LightPalette
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
@@ -43,9 +48,19 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
 
-            AutoFitTheme(theme) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AutoFitNavHost(modifier = Modifier.padding(innerPadding))
+            // Simplified mode (NEW / SOME, "Show RIR (advanced)" off) hides every RIR number app-wide.
+            val app = application as AutoFitApplication
+            val simplified by remember {
+                combine(app.profileRepository.observeProfile(), settings.observe()) { profile, s ->
+                    profile != null && isSimplifiedMode(profile.experienceLevel, s.showRirAdvanced)
+                }
+            }.collectAsStateWithLifecycle(initialValue = false)
+
+            CompositionLocalProvider(LocalSimplifiedMode provides simplified) {
+                AutoFitTheme(theme) {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        AutoFitNavHost(modifier = Modifier.padding(innerPadding))
+                    }
                 }
             }
         }

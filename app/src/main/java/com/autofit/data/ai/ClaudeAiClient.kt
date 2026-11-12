@@ -5,6 +5,10 @@ import com.autofit.data.ai.dto.AiRoutineResponseDto
 import com.autofit.data.ai.dto.AiSwapResponseDto
 import com.autofit.data.ai.dto.ExerciseSwapRequestPayload
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
+import com.autofit.data.ai.prompt.buildOutputConfig
+import com.autofit.data.ai.prompt.buildRoutineSchema
+import com.autofit.data.ai.prompt.buildRoutineSystemPrompt
+import com.autofit.data.ai.prompt.buildRoutineUserMessage
 import android.util.Log
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
@@ -12,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -19,11 +24,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import java.time.Duration
 
 /**
@@ -61,19 +68,39 @@ class ClaudeAiClient(
         .callTimeout(Duration.ofSeconds(120))
         .build(),
     private val apiKey: String = BuildConfig.CLAUDE_API_KEY,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    /** Raw text for the log only (never headers or the key). Tests pass a no-op; Android's Log is not available there. */
+    private val log: (String) -> Unit = { Log.w(TAG, it) }
 ) : AiClient {
 
+    private val fallbackCount = AtomicInteger(0)
+
+    /** How many times the name enum had to be dropped because the API called the schema too complex (diagnostics). */
+    val schemaFallbacks: Int get() = fallbackCount.get()
+
     override suspend fun generateRoutine(
-        payload: RoutineGenerationRequestPayload
+        payload: RoutineGenerationRequestPayload,
+        repairNote: String?
     ): AiOutcome<AiRoutineResponseDto> {
-        val userMessage = json.encodeToString(RoutineGenerationRequestPayload.serializer(), payload)
-        return callClaude(
+        val userMessage = buildRoutineUserMessage(payload, repairNote)
+        val systemPrompt = buildRoutineSystemPrompt()
+        suspend fun request(withNameEnum: Boolean) = callClaude(
             model = MODEL_ROUTINE_GENERATION,
-            systemPrompt = ROUTINE_GENERATION_SYSTEM_PROMPT,
+            systemPrompt = systemPrompt,
             userMessage = userMessage,
+            outputConfig = buildOutputConfig(buildRoutineSchema(payload.allowedExercises, payload.allowedCardio, withNameEnum)),
+            maxTokens = MAX_TOKENS_ROUTINE,
             parse = { AiOutcome.Success(json.decodeFromString(AiRoutineResponseDto.serializer(), it)) }
         )
+
+        val first = request(withNameEnum = true)
+        // HTTP 400 "Schema is too complex": retry ONCE with a plain-string name (the name guardrail still applies).
+        if (first is AiOutcome.Failure && first.message.contains("too complex", ignoreCase = true)) {
+            fallbackCount.incrementAndGet()
+            log("Routine schema was too complex for the API: retrying once without the exercise-name enum")
+            return request(withNameEnum = false)
+        }
+        return first
     }
 
     override suspend fun substituteExercise(
@@ -92,13 +119,20 @@ class ClaudeAiClient(
         model: String,
         systemPrompt: String,
         userMessage: String,
-        parse: (String) -> AiOutcome<T>
+        parse: (String) -> AiOutcome<T>,
+        /** Structured outputs: `output_config` of the request. Null for the swap call. */
+        outputConfig: JsonObject? = null,
+        maxTokens: Int = MAX_TOKENS
     ): AiOutcome<T> = withContext(Dispatchers.IO) {
         try {
             val requestBodyJson = buildJsonObject {
                 put("model", model)
-                put("max_tokens", MAX_TOKENS)
+                put("max_tokens", maxTokens)
+                // Routine generation is schema-constrained; hidden thinking used the whole token budget
+                // (stop_reason=max_tokens, only a thinking block), leaving no JSON. Swap sends no such field.
+                if (outputConfig != null) putJsonObject("thinking") { put("type", "disabled") }
                 put("system", systemPrompt)
+                if (outputConfig != null) put("output_config", outputConfig)
                 putJsonArray("messages") {
                     addJsonObject {
                         put("role", "user")
@@ -117,19 +151,31 @@ class ClaudeAiClient(
 
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.w(TAG, "HTTP ${response.code}")
-                    return@withContext AiOutcome.Failure(mapHttpStatus(response.code), "HTTP ${response.code}")
+                    // The API error text (e.g. "Schema is too complex") is useful and safe: no headers, no key.
+                    val errorBody = response.body?.string()
+                    debugLogError(response.code, errorBody)
+                    val detail = errorDetail(errorBody)
+                    log("HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "")
+                    return@withContext AiOutcome.Failure(
+                        mapHttpStatus(response.code), "HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else ""
+                    )
                 }
 
                 val rawBody = response.body?.string()
                     ?: return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Empty response body")
 
                 val stopReason = json.parseToJsonElement(rawBody).jsonObject["stop_reason"]?.jsonPrimitive?.content
+                debugLogSuccess(response.code, stopReason, rawBody)
                 if (stopReason == "max_tokens") {
                     return@withContext AiOutcome.Failure(
                         AiFailureReason.INVALID_RESPONSE,
                         "The AI's reply was cut off because it was too long. Please try again."
                     )
+                }
+
+                if (stopReason == "refusal") {
+                    // The output of a refusal may not match the schema: never parse it.
+                    return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "The AI declined to answer. Please try again.")
                 }
 
                 val textBlock = extractTextBlock(rawBody)
@@ -143,7 +189,7 @@ class ClaudeAiClient(
             }
         } catch (e: IOException) {
             // Raw text is for the log only (no headers, no key); the UI shows a friendly message per reason.
-            Log.w(TAG, "AI request failed: ${e.javaClass.simpleName}: ${e.message}")
+            log("AI request failed: ${e.javaClass.simpleName}: ${e.message}")
             AiOutcome.Failure(mapAiException(e), e.javaClass.simpleName)
         } catch (e: SerializationException) {
             // Response came back but didn't match the schema — treat as
@@ -152,8 +198,50 @@ class ClaudeAiClient(
             // check happens one layer up, after this returns Success).
             AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}")
         } catch (e: Exception) {
-            Log.w(TAG, "AI request failed: ${e.javaClass.simpleName}: ${e.message}")
+            log("AI request failed: ${e.javaClass.simpleName}: ${e.message}")
             AiOutcome.Failure(AiFailureReason.UNKNOWN, e.javaClass.simpleName)
+        }
+    }
+
+    /** DEBUG-only diagnostics. Logs response data only: never the key, request headers or request body. */
+    private fun debugLogError(status: Int, body: String?) {
+        if (!BuildConfig.DEBUG) return
+        val error = try {
+            body?.let { json.parseToJsonElement(it).jsonObject["error"]?.jsonObject }
+        } catch (e: Exception) {
+            null
+        }
+        val type = error?.get("type")?.jsonPrimitive?.content
+        val message = error?.get("message")?.jsonPrimitive?.content ?: body?.take(500)
+        log("DEBUG http=$status error.type=$type error.message=$message")
+    }
+
+    private fun debugLogSuccess(status: Int, stopReason: String?, rawBody: String) {
+        if (!BuildConfig.DEBUG) return
+        val text = try {
+            extractTextBlock(rawBody)?.take(500)
+        } catch (e: Exception) {
+            null
+        }
+        val usage = try {
+            json.parseToJsonElement(rawBody).jsonObject.let { e ->
+                "blocks=" + e["content"]?.jsonArray?.map { it.jsonObject["type"]?.jsonPrimitive?.content } +
+                    " usage=" + e["usage"]
+            }
+        } catch (e: Exception) {
+            ""
+        }
+        log("DEBUG http=$status stop_reason=$stopReason $usage text[0..500]=$text")
+    }
+
+    /** The `error.message` of an API error body (or its first 200 characters); empty when there is none. */
+    private fun errorDetail(body: String?): String {
+        if (body.isNullOrBlank()) return ""
+        return try {
+            json.parseToJsonElement(body).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
+                ?: body.take(200)
+        } catch (e: Exception) {
+            body.take(200)
         }
     }
 
@@ -187,6 +275,9 @@ class ClaudeAiClient(
 
         private const val MAX_TOKENS = 4096
 
+        // A full multi-day routine as JSON needs far more room than a swap answer.
+        private const val MAX_TOKENS_ROUTINE = 8192
+
         // Model tiering: routine generation involves more complex multi-day
         // reasoning, so it gets the stronger/more expensive model. Exercise
         // swap is a simple bounded lookup, so it gets a cheaper/faster one.
@@ -194,17 +285,6 @@ class ClaudeAiClient(
         // before shipping, since these identifiers can change over time.
         private const val MODEL_ROUTINE_GENERATION = "claude-sonnet-5"
         private const val MODEL_EXERCISE_SWAP = "claude-haiku-4-5-20251001"
-
-        private val ROUTINE_GENERATION_SYSTEM_PROMPT = """
-            You are AutoFit's routine generation engine. Respond with ONLY valid JSON matching this exact schema — no markdown code fences, no prose, no explanation:
-
-            {"routineName": string, "days": [{"dayName": string, "exercises": [{"exerciseName": string, "sets": int, "repRangeLow": int, "repRangeHigh": int, "targetRir": float}]}]}
-
-            Rules:
-            - The request includes "allowedExercises". Every exerciseName you output MUST be copied exactly, character for character, from that list. Never output a name that is not in it, and never rename, pluralise or add equipment words to a name. If you cannot fill a slot from the list, use fewer exercises rather than inventing one.
-            - Use the provided profile metadata and recent workout summary to inform exercise selection, volume, and progression — do not ignore them.
-            - Output raw JSON only. Any text outside the JSON object will cause a parsing failure.
-        """.trimIndent()
 
         private val EXERCISE_SWAP_SYSTEM_PROMPT = """
             You are AutoFit's exercise substitution engine. You only CHOOSE one exercise from a list the user message gives you. Respond with ONLY valid JSON, no markdown code fences, no prose.

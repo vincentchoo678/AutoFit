@@ -1,5 +1,6 @@
 package com.autofit.presentation.today
 
+import com.autofit.presentation.common.EffortWording
 import com.autofit.presentation.common.format.plural
 import com.autofit.domain.dashboard.Insight
 import com.autofit.domain.measurements.MeasurementType
@@ -29,7 +30,12 @@ fun formatMeasurementChange(type: MeasurementType, change: Double, days: Int): S
  * Which signals produced the flag, e.g. "Resting HR +1.7%, last session RIR +0.5" or
  * "Last session RIR -1.0, heart rate not connected" or "Not enough data yet, loads held".
  */
-fun readinessSignalsCaption(a: Assessment): String {
+fun readinessSignalsCaption(a: Assessment, simplified: Boolean = false): String {
+    if (simplified) {
+        return EffortWording.signalsCaption(
+            a.rhrDeviationPct?.let { "Resting HR ${formatSignedPercent(it.toDouble())}" }, a.lastEffort, a.rirDelta
+        )
+    }
     val rhr = a.rhrDeviationPct?.let { "Resting HR ${formatSignedPercent(it.toDouble())}" }
     val rir = a.rirDelta?.let { "last session RIR ${formatSignedDelta(it.toDouble())}" }
     return when {
@@ -79,3 +85,9 @@ fun inProgressSubtitle(dayName: String, startedAt: java.time.LocalDateTime, setC
 fun staleTitle(startedAt: java.time.LocalDateTime): String = "Unfinished workout from ${startedAt.format(WeekdayName)}"
 
 fun setsLoggedText(setCount: Int): String = "${plural(setCount, "set", "sets")} logged"
+
+/** "40 of 90 min" (the Today "Cardio this week" value). */
+fun cardioWeekText(doneMinutes: Int, plannedMinutes: Int): String = "$doneMinutes of $plannedMinutes min"
+
+/** Shown once under the cardio line. */
+const val CARDIO_WEEK_CAPTION = "Small and steady counts."

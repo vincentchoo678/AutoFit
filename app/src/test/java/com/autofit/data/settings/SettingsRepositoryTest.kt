@@ -49,6 +49,17 @@ class SettingsRepositoryTest {
         assertEquals(listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25), s.availablePlatesKg)
     }
 
+    @Test fun showRirAdvanced_defaultsOff_andSurvivesARestart() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertFalse(repo.current().showRirAdvanced)
+        repo.setShowRirAdvanced(true)
+        assertTrue(SharedPreferencesSettingsRepository(prefs).current().showRirAdvanced)
+        assertTrue(repo.observe().first().showRirAdvanced)
+        repo.setShowRirAdvanced(false)
+        assertFalse(SharedPreferencesSettingsRepository(prefs).current().showRirAdvanced)
+    }
+
     @Test fun roundTrip_survivesANewRepositoryOverTheSamePrefs() = runBlocking {
         val prefs = FakePrefs()
         val repo = SharedPreferencesSettingsRepository(prefs)

@@ -74,7 +74,7 @@ class WorkoutViewModelTest {
             routineId = 1L,
             resumeWorkoutId = resumeId,
             plannedExercises = planned,
-            experienceLevel = ExperienceLevel.INTERMEDIATE,
+            experienceLevel = ExperienceLevel.CONSISTENT,
             workoutRepository = rig.workouts,
             assessReadiness = AssessReadinessUseCase(rig.rhr, rig.workouts, rig.readiness),
             finishWorkout = FinishWorkoutUseCase(rig.workouts, rig.readiness),
@@ -222,7 +222,7 @@ class WorkoutViewModelTest {
     // ---------------------------------------------------------------- prescriptions
 
     private fun log(name: String, kg: Float, reps: Int = 8) =
-        PerformanceLog(name, kg, reps, 2f, 2f, ExperienceLevel.INTERMEDIATE, 0)
+        PerformanceLog(name, kg, reps, 2f, 2f, ExperienceLevel.CONSISTENT, 0)
 
     @Test fun barbellPrescription_isSnappedToALoadableWeight_whileADumbbellKeepsItsRounding() = runTest(main.dispatcher) {
         val rig = Rig()

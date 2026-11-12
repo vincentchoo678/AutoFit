@@ -1,14 +1,28 @@
 package com.autofit.domain.model
 
 /**
- * Lifter experience level. Affects how aggressively the Green-state
- * progression percentage is chosen — beginners default toward the top of
- * the 2.5%-5% band, intermediates toward the bottom.
+ * Self-described training experience (docs/training-principles.md 0a). Shown with [label] and [description]; the enum
+ * name is what the AI receives. The overload maths never looks at the level itself, only at [progressionTier].
  */
-enum class ExperienceLevel {
-    BEGINNER,
-    INTERMEDIATE
+enum class ExperienceLevel(val label: String, val description: String) {
+    NEW("New to training", "I have never trained regularly or been to a gym."),
+    SOME("Some experience", "I've played sports or tried the gym, but never consistently."),
+    RETURNING("Returning", "I trained consistently before, but not recently."),
+    CONSISTENT("Consistent", "I've trained regularly for 6+ months and want better tracking and progression.");
+
+    /**
+     * WHY: the app used to have two levels (Beginner / Intermediate) and every number was tuned for them. Mapping the
+     * four levels onto those two tiers keeps the progression maths identical for existing users (Beginner became
+     * SOME, Intermediate became CONSISTENT) while the profile and the AI get the finer scale.
+     */
+    fun progressionTier(): ProgressionTier = when (this) {
+        NEW, SOME, RETURNING -> ProgressionTier.BEGINNER
+        CONSISTENT -> ProgressionTier.INTERMEDIATE
+    }
 }
+
+/** The two rate sets the local overload maths knows. */
+enum class ProgressionTier { BEGINNER, INTERMEDIATE }
 
 /**
  * The category of recommendation the calculator produced. Useful for the

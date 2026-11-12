@@ -1,6 +1,8 @@
 package com.autofit.domain.workout
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.CardioResult
+import com.autofit.domain.model.RirSource
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
@@ -26,9 +28,13 @@ data class LoggedSetRecord(
     val setNumber: Int,
     val weightKg: Float,
     val reps: Int,
-    val rirAchieved: Float,
+    /** Null for a no-tap beginner set, a cardio row and an imported set without RPE. */
+    val rirAchieved: Float?,
     val targetRir: Float?,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    /** Cardio row (setNumber 1, weight 0, reps 0, rir 0). Null for strength sets. */
+    val cardio: CardioResult? = null,
+    val rirSource: RirSource? = null
 )
 
 sealed interface UnfinishedStatus {

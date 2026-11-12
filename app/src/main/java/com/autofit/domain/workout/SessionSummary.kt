@@ -1,7 +1,12 @@
 package com.autofit.domain.workout
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.RirSource
+import com.autofit.domain.model.EffortTap
+import com.autofit.domain.model.effortFromRir
+import com.autofit.domain.model.mostlyEffort
 import kotlin.math.roundToInt
 
 data class SessionSet(
@@ -9,9 +14,13 @@ data class SessionSet(
     val setNumber: Int,
     val weightKg: Float,
     val reps: Int,
-    val rirAchieved: Float,
+    /** Null for a cardio row, a beginner set with no effort tap, or an imported set without RPE: no effort signal. */
+    val rirAchieved: Float?,
     /** Null for sets logged before target RIR was stored. */
-    val targetRir: Float?
+    val targetRir: Float?,
+    /** Set for a cardio row. Cardio is excluded from volume, set counts, best set and every RIR figure. */
+    val cardio: CardioResult? = null,
+    val rirSource: RirSource? = null
 )
 
 data class BestSet(val weightKg: Float, val reps: Int)
@@ -21,7 +30,9 @@ data class ExerciseSessionSummary(
     val setCount: Int,
     /** Highest weight; ties broken by most reps. */
     val bestSet: BestSet,
-    val volumeKg: Float
+    val volumeKg: Float,
+    /** Set for a cardio exercise: shown as "20 min, easy" instead of a best set. */
+    val cardio: CardioResult? = null
 )
 
 /** Only computed from sets that HAVE a target RIR. */
@@ -43,7 +54,12 @@ data class WorkoutSessionSummary(
     /** Exercises in the order they were first logged. */
     val exercises: List<ExerciseSessionSummary>,
     /** Null when no set in this session had a target RIR recorded. */
-    val effort: SessionEffort?
+    val effort: SessionEffort?,
+    /** Strength exercises the user rated with the beginner Easy / Good / Hard tap, out of [strengthExercises]. */
+    val ratedExercises: Int = 0,
+    val strengthExercises: Int = 0,
+    /** The most common tap this session; null when nothing was rated. */
+    val mostlyEffort: EffortTap? = null
 )
 
 /** Same thresholds as the readiness RIR signal: delta >= 0 GREEN, delta >= RIR_FATIGUE_DELTA YELLOW, else RED. */
@@ -71,7 +87,13 @@ fun roundToHalfRir(value: Float): Float = ((value * 2f).roundToInt() / 2f).coerc
  * values. Null when no set qualifies. Used by the workout summary and by automatic readiness.
  */
 fun sessionRirDelta(sets: List<SessionSet>): Double? {
-    val deltas = sets.mapNotNull { s -> s.targetRir?.let { target -> (s.rirAchieved - target).toDouble() } }
+    // Cardio rows have no RIR and must never move the readiness signal.
+    val deltas = sets.filter { it.cardio == null }
+        .mapNotNull { s ->
+            val target = s.targetRir ?: return@mapNotNull null
+            val achieved = s.rirAchieved ?: return@mapNotNull null // no RIR and no effort tap: no signal, never "RIR 0"
+            (achieved - target).toDouble()
+        }
     return if (deltas.isEmpty()) null else deltas.average()
 }
 
@@ -85,6 +107,9 @@ fun buildSessionSummary(
 ): WorkoutSessionSummary {
     // LinkedHashMap keeps first-logged order.
     val exercises = sets.groupBy { it.exerciseName }.mapNotNull { (name, exerciseSets) ->
+        exerciseSets.firstNotNullOfOrNull { it.cardio }?.let { cardio ->
+            return@mapNotNull ExerciseSessionSummary(name, 1, BestSet(0f, 0), 0f, cardio)
+        }
         val best = exerciseSets.maxWithOrNull(compareBy<SessionSet> { it.weightKg }.thenBy { it.reps })
             ?: return@mapNotNull null
         ExerciseSessionSummary(
@@ -96,7 +121,12 @@ fun buildSessionSummary(
     }
 
     // Only sets that recorded a target RIR take part in the effort figure.
-    val targeted = sets.mapNotNull { s -> s.targetRir?.let { target -> target to s.rirAchieved } }
+    val strengthSets = sets.filter { it.cardio == null }
+    val targeted = strengthSets.mapNotNull { s ->
+        val target = s.targetRir ?: return@mapNotNull null
+        val achieved = s.rirAchieved ?: return@mapNotNull null
+        target to achieved
+    }
     val effort = if (targeted.isEmpty()) {
         null
     } else {
@@ -106,14 +136,23 @@ fun buildSessionSummary(
         SessionEffort(avgTarget, avgAchieved, delta, classifyRirDelta(delta))
     }
 
+    // Beginner effort taps: one tap per exercise, stored as an estimated RIR on its working sets.
+    val strengthByExercise = strengthSets.groupBy { it.exerciseName }
+    val taps = strengthByExercise.values.mapNotNull { list ->
+        list.firstNotNullOfOrNull { effortFromRir(it.rirAchieved, it.rirSource) }
+    }
+
     return WorkoutSessionSummary(
         workoutId = workoutId,
         routineDayName = routineDayName,
         completedAtMillis = completedAtMillis,
         durationSeconds = ((completedAtMillis - startedAtMillis) / 1000).coerceAtLeast(0),
-        totalSets = sets.size,
+        totalSets = strengthSets.size,
         totalVolumeKg = exercises.sumOf { it.volumeKg.toDouble() }.toFloat(),
         exercises = exercises,
-        effort = effort
+        effort = effort,
+        ratedExercises = taps.size,
+        strengthExercises = strengthByExercise.size,
+        mostlyEffort = mostlyEffort(taps)
     )
 }

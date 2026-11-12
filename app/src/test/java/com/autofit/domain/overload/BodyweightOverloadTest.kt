@@ -95,7 +95,7 @@ class BodyweightOverloadTest {
     private val entry = PrescribeOverloadUseCase()
 
     private fun log(weight: Float, reps: Int, rir: Float) =
-        PerformanceLog("X", weight, reps, rir, targetRir, ExperienceLevel.INTERMEDIATE, 0)
+        PerformanceLog("X", weight, reps, rir, targetRir, ExperienceLevel.CONSISTENT, 0)
 
     @Test fun bodyweightWithAddedLoad_usesTheWeightedPath() {
         val previous = sets(10, 2f, kg = 5f)

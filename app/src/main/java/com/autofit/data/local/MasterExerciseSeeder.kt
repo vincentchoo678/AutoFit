@@ -30,7 +30,8 @@ object MasterExerciseSeeder {
                 muscle = row.primaryMuscleGroup,
                 type = row.equipmentType,
                 required = row.requiredEquipment,
-                compound = row.isCompound
+                compound = row.isCompound,
+                trackingType = row.trackingType
             )
         }
     }

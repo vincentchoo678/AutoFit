@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.model.Equipment
+import com.autofit.domain.model.AgeCheck
+import com.autofit.domain.model.DailyActivity
 import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.Gender
 import com.autofit.domain.model.TrainingGoal
 import com.autofit.domain.model.TrainingLocation
 import com.autofit.domain.model.UserProfile
+import com.autofit.domain.model.validateAge
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RoutineRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,12 +26,23 @@ data class ProfileUiState(
     val isLoaded: Boolean = false,
     /** True when a profile already existed (edit mode, back allowed). */
     val isEditing: Boolean = false,
-    val experienceLevel: ExperienceLevel = ExperienceLevel.BEGINNER,
+    val experienceLevel: ExperienceLevel = ExperienceLevel.SOME,
     val primaryGoal: TrainingGoal = TrainingGoal.HYPERTROPHY,
     val daysPerWeek: Int = DEFAULT_DAYS,
     val trainingLocation: TrainingLocation = TrainingLocation.GYM,
     /** Ticks are kept while GYM is selected, so toggling Gym/Home never loses them. */
     val homeEquipment: Set<Equipment> = emptySet(),
+    /** Swimming pool access: a separate tick for gym AND home. */
+    val hasPool: Boolean = false,
+    /** Typed text, so a half-typed or blank field can be shown and validated. */
+    val ageText: String = "",
+    /** Shown under the field; null while the text is empty and untouched or valid. */
+    val ageError: String? = null,
+    /** Optional: left unchosen it is saved as "Prefer not to say". */
+    val gender: Gender? = null,
+    val dailyActivity: DailyActivity? = null,
+    /** True after a save attempt without a daily-activity answer. */
+    val activityError: Boolean = false,
     val isSaving: Boolean = false,
     /** One-shot completion signal; cleared by [ProfileViewModel.onSaveHandled]. */
     val saveResult: ProfileSaveResult? = null
@@ -73,7 +88,11 @@ class ProfileViewModel(
                         daysPerWeek = existing.daysPerWeek
                             .coerceIn(ProfileUiState.MIN_DAYS, ProfileUiState.MAX_DAYS),
                         trainingLocation = existing.trainingLocation,
-                        homeEquipment = existing.homeEquipment
+                        homeEquipment = existing.homeEquipment,
+                        hasPool = existing.hasPool,
+                        ageText = existing.age?.toString().orEmpty(),
+                        gender = existing.gender,
+                        dailyActivity = existing.dailyActivity
                     )
                 }
             }
@@ -91,6 +110,19 @@ class ProfileViewModel(
         it.copy(homeEquipment = updated)
     }
 
+    /** Validates as the user types, but stays quiet while the field is still empty. */
+    fun onAgeChange(text: String) = _uiState.update {
+        val digits = text.filter { c -> c.isDigit() }.take(3)
+        val check = if (digits.isEmpty()) null else validateAge(digits)
+        it.copy(ageText = digits, ageError = (check as? AgeCheck.Invalid)?.message)
+    }
+
+    fun selectGender(gender: Gender) = _uiState.update { it.copy(gender = gender) }
+
+    fun selectDailyActivity(activity: DailyActivity) = _uiState.update { it.copy(dailyActivity = activity, activityError = false) }
+
+    fun toggleHasPool() = _uiState.update { it.copy(hasPool = !it.hasPool) }
+
     fun incrementDays() = _uiState.update {
         it.copy(daysPerWeek = (it.daysPerWeek + 1).coerceAtMost(ProfileUiState.MAX_DAYS))
     }
@@ -103,6 +135,19 @@ class ProfileViewModel(
         val state = _uiState.value
         if (!state.isLoaded || state.isSaving) return
 
+        // Age and daily activity are required (FR-01); gender may stay "Prefer not to say".
+        val age = when (val check = validateAge(state.ageText)) {
+            is AgeCheck.Valid -> check.years
+            is AgeCheck.Invalid -> {
+                _uiState.update { it.copy(ageError = check.message, activityError = it.dailyActivity == null) }
+                return
+            }
+        }
+        val activity = state.dailyActivity ?: run {
+            _uiState.update { it.copy(activityError = true) }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             val profile = UserProfile(
@@ -110,7 +155,11 @@ class ProfileViewModel(
                 primaryGoal = state.primaryGoal,
                 daysPerWeek = state.daysPerWeek,
                 trainingLocation = state.trainingLocation,
-                homeEquipment = state.homeEquipment
+                homeEquipment = state.homeEquipment,
+                hasPool = state.hasPool,
+                age = age,
+                gender = state.gender ?: Gender.PREFER_NOT_TO_SAY,
+                dailyActivity = activity
             )
             val previous = previousProfile
             profileRepository.saveProfile(profile)

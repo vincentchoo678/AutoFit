@@ -111,6 +111,8 @@ fun readinessLine(level: ReadinessLevel, hasData: Boolean, isDeload: Boolean = f
 fun workoutProgress(tickedSets: Int, totalSets: Int): Float =
     if (totalSets <= 0) 0f else (tickedSets.toFloat() / totalSets).coerceIn(0f, 1f)
 
-/** "3 sets of 6-10 reps at RIR 2.0". */
-fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float): String =
-    "${plural(sets, "set", "sets")} of $repLow-$repHigh reps at RIR ${String.format(Locale.US, "%.1f", rir)}"
+/** "3 sets of 6-10 reps at RIR 2.0"; with a null [rir] (simplified mode) just "3 sets of 6-10 reps". */
+fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float?): String {
+    val base = "${plural(sets, "set", "sets")} of $repLow-$repHigh reps"
+    return if (rir == null) base else "$base at RIR ${String.format(Locale.US, "%.1f", rir)}"
+}

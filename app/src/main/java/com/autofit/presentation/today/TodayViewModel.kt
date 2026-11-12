@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.dashboard.cardioMinutesThisWeek
+import com.autofit.domain.dashboard.plannedWeeklyCardioMinutes
 import com.autofit.domain.dashboard.Insight
 import com.autofit.domain.dashboard.RecentPr
 import com.autofit.domain.dashboard.WeekProgress
@@ -22,6 +24,7 @@ import com.autofit.domain.measurements.MeasurementRepository
 import com.autofit.domain.measurements.MeasurementTrend
 import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.measurements.measurementTrend
+import com.autofit.domain.model.DailyActivity
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.UserProfile
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -77,6 +81,9 @@ data class TodayUiState(
     val hasRoutine: Boolean = false,
     val upNext: UpNext? = null,
     val week: WeekProgress? = null,
+    /** "Cardio this week": minutes done / planned by the active routine (planned 0 = hidden). */
+    val cardioDoneMin: Int = 0,
+    val cardioPlannedMin: Int = 0,
     val streakWeeks: Int = 0,
     val insights: List<Insight> = emptyList(),
     val weeklyBars: List<WeekCount> = emptyList(),
@@ -90,8 +97,13 @@ data class TodayUiState(
     val startPayload: StartPayload? = null,
     val errorMessage: String? = null,
     /** A workout that was started but never finished or discarded (None when there is nothing to offer). */
-    val unfinished: UnfinishedStatus = UnfinishedStatus.None
-)
+    val unfinished: UnfinishedStatus = UnfinishedStatus.None,
+    /** profile-v2: an existing profile saved before age and daily activity existed. Today asks once, inline. */
+    val missingAge: Boolean = false,
+    val missingActivity: Boolean = false
+) {
+    val profileNeedsInfo: Boolean get() = missingAge || missingActivity
+}
 
 /**
  * Today dashboard. Everything is computed LOCALLY from Room and the pure domain helpers; nothing here calls
@@ -214,12 +226,16 @@ class TodayViewModel(
 
         return TodayUiState(
             isLoading = false,
+            missingAge = profile != null && profile.age == null,
+            missingActivity = profile != null && profile.dailyActivity == null,
             today = today,
             hasRoutine = savedRoutine != null && savedRoutine.routine.days.isNotEmpty(),
             upNext = next?.let {
-                UpNext(it, summarizeExercises(it.exercises.map { e -> e.exerciseName }), it.exercises.size, it.exercises.sumOf { e -> e.sets })
+                UpNext(it, summarizeExercises(it.exercises.map { e -> e.exerciseName }), it.exercises.size, it.exercises.filterNot { e -> e.isCardio }.sumOf { e -> e.sets })
             },
             week = week,
+            cardioDoneMin = cardioMinutesThisWeek(workouts, today, zone),
+            cardioPlannedMin = plannedWeeklyCardioMinutes(savedRoutine?.routine),
             streakWeeks = streak,
             weeklyBars = workoutsPerWeek(dates, today, AutoFitConstants.DASHBOARD_WEEKS),
             goalPerWeek = goal,
@@ -280,6 +296,16 @@ class TodayViewModel(
 
     fun onStartHandled() {
         _state.update { it.copy(startPayload = null) }
+    }
+
+    /** Answers the one-time card: fills ONLY what is still missing, never overwrites an existing answer. */
+    fun saveMissingProfile(age: Int?, activity: DailyActivity?) {
+        viewModelScope.launch {
+            val profile = profileRepository.observeProfile().first() ?: return@launch
+            profileRepository.saveProfile(
+                profile.copy(age = profile.age ?: age, dailyActivity = profile.dailyActivity ?: activity)
+            )
+        }
     }
 
     fun logMeasurement(type: MeasurementType, value: Double) {

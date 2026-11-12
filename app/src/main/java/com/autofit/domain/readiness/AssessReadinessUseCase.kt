@@ -1,6 +1,7 @@
 package com.autofit.domain.readiness
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
@@ -27,7 +28,9 @@ data class Assessment(
     val lastSessionName: String?,
     val consecutiveReds: Int,
     val isDeload: Boolean,
-    val reasons: List<String>
+    val reasons: List<String>,
+    /** The most common beginner tap of the last session (null when none). Simplified mode words the signal with it. */
+    val lastEffort: EffortTap? = null
 ) {
     /** False only when neither signal existed (so the Yellow is a default, not evidence). */
     val hasData: Boolean get() = rhrDeviationPct != null || rirDelta != null
@@ -121,7 +124,8 @@ class AssessReadinessUseCase(
             lastSessionName = recent?.routineDayName,
             consecutiveReds = consecutiveReds,
             isDeload = consecutiveReds >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD,
-            reasons = reasonsFor(deviation, baseline, rirDelta)
+            reasons = reasonsFor(deviation, baseline, rirDelta),
+            lastEffort = recent?.mostlyEffort
         )
     }
 

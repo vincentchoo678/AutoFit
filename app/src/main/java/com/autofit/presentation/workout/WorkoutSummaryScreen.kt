@@ -1,6 +1,8 @@
 package com.autofit.presentation.workout
 
 import android.content.res.Configuration
+import com.autofit.presentation.common.EffortWording
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.format.plural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.clickable
@@ -35,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.cardioText
 import com.autofit.domain.workout.BestSet
 import com.autofit.domain.workout.ExerciseSessionSummary
 import com.autofit.domain.workout.SessionEffort
@@ -85,7 +91,18 @@ fun WorkoutSummaryScreen(
             }
             val clock = rememberCompletionClock(animate, onStarted = viewModel::markCompletionPlayed)
             Box(modifier.fillMaxSize()) {
-                SummaryContent(s.summary, onDone, prCount = s.prCount, clock = clock)
+                SummaryContent(
+                    s.summary, onDone, prCount = s.prCount, clock = clock,
+                    flexCard = s.flexCard, onUpdateRoutine = viewModel::onUpdateRoutine, onKeepOriginal = viewModel::onKeepOriginal
+                )
+                val snackbar = remember { SnackbarHostState() }
+                LaunchedEffect(s.routineUpdated) {
+                    if (s.routineUpdated) {
+                        snackbar.showSnackbar("Routine updated")
+                        viewModel.onRoutineUpdatedShown()
+                    }
+                }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
                 if (!clock.finished) {
                     CompletionRing(clock)
                     // Tap anywhere to jump to the final state.
@@ -110,9 +127,14 @@ fun SummaryContent(
     modifier: Modifier = Modifier,
     prCount: Int = 0,
     /** Null = final state (previews, tests). */
-    clock: CompletionClock? = null
+    clock: CompletionClock? = null,
+    /** "You changed today's workout"; null = no card. */
+    flexCard: FlexCardUiState? = null,
+    onUpdateRoutine: () -> Unit = {},
+    onKeepOriginal: () -> Unit = {}
 ) {
     val minutes = ((summary.durationSeconds + 30) / 60).coerceAtLeast(1)
+    val simplified = LocalSimplifiedMode.current
 
     Column(modifier.fillMaxSize()) {
         LazyColumn(
@@ -139,15 +161,27 @@ fun SummaryContent(
                 Column(Modifier.completionReveal(clock, 2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                         StatBlock(summary.totalSets.toString(), "Sets completed")
-                        StatBlock(
-                            summary.effort?.let { String.format(Locale.US, "%.1f", it.avgAchievedRir) },
-                            "Average RIR"
-                        )
+                        if (!simplified) {
+                            StatBlock(
+                                summary.effort?.let { String.format(Locale.US, "%.1f", it.avgAchievedRir) },
+                                "Average RIR"
+                            )
+                        }
                         StatBlock(summary.exercises.size.toString(), "Exercises")
                     }
                     PrChip(prCount, clock)
-                    EffortCaption(summary.effort)
+                    if (simplified) {
+                        // "You rated 4 of 6 exercises (mostly Good)"; hidden when nothing was rated.
+                        EffortWording.summaryCaption(summary.ratedExercises, summary.strengthExercises, summary.mostlyEffort)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+                        }
+                    } else {
+                        EffortCaption(summary.effort)
+                    }
                 }
+            }
+            if (flexCard != null) {
+                item { FlexCard(flexCard, onUpdate = onUpdateRoutine, onKeep = onKeepOriginal, modifier = Modifier.completionReveal(clock, 3)) }
             }
             item {
                 Column(Modifier.completionReveal(clock, 3), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,9 +239,13 @@ private fun ExerciseRow(exercise: ExerciseSessionSummary, modifier: Modifier = M
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
-            Text(plural(exercise.setCount, "set", "sets"), style = MaterialTheme.typography.labelMedium)
+            // Cardio has no sets: its row is "<name>" and "20 min, easy" on the right.
+            if (exercise.cardio == null) Text(plural(exercise.setCount, "set", "sets"), style = MaterialTheme.typography.labelMedium)
         }
-        Text(bestSetText(exercise.bestSet), style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody)
+        Text(
+            exercise.cardio?.let { cardioText(it.minutes, it.effort) } ?: bestSetText(exercise.bestSet),
+            style = MaterialTheme.typography.bodyLarge, color = AutoFitTheme.colors.TextBody
+        )
     }
 }
 

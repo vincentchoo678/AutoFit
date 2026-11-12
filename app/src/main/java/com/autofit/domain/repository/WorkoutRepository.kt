@@ -1,9 +1,14 @@
 package com.autofit.domain.repository
 
+import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.RirSource
+import com.autofit.domain.workout.EditedExercise
+import com.autofit.domain.workout.WorkoutTimes
 import com.autofit.domain.workout.LoggedSetRecord
 import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.WorkoutSessionSummary
@@ -39,15 +44,45 @@ interface WorkoutRepository {
         setNumber: Int,
         weightKg: Float,
         reps: Int,
-        rirAchieved: Float,
-        targetRir: Float
+        /** Null in simplified (no RIR) mode until the user taps Easy / Good / Hard. */
+        rirAchieved: Float?,
+        targetRir: Float,
+        /** Where [rirAchieved] came from; null when it is null. */
+        rirSource: RirSource?
     )
+
+    /**
+     * The beginner effort tap: writes the estimated RIR (EFFORT_TAP) onto EVERY working set of [exerciseId] in the
+     * workout (a changed tap overwrites). A null [tap] clears it back to "no RIR".
+     */
+    suspend fun setExerciseEffort(workoutId: Long, exerciseId: Long, tap: EffortTap?)
+
+    /**
+     * Logs a cardio exercise as ONE row (set 1, weight 0, reps 0, no RIR). Idempotent like [logSet].
+     * Cardio never enters strength maths.
+     */
+    suspend fun logCardio(workoutId: Long, exerciseId: Long, result: CardioResult)
+
+    /** The last COMPLETED cardio log of an exercise (null if none): the input of cardio progression. */
+    suspend fun getLastCardioResult(exerciseId: Long): CardioResult?
 
     /** Removes a previously logged set (untick). */
     suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int)
 
     /** Sets of the latest COMPLETED workout (not [excludeWorkoutId]) containing [exerciseId], by set number. */
     suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet>
+
+    /**
+     * Edit workout: like [getPreviousSessionSets] but only workouts that finished before [beforeMillis] (the edited
+     * workout's start), so the "Previous" column shows the session BEFORE it, never a newer one.
+     */
+    suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<PreviousSet>
+
+    /**
+     * Edit workout: replaces this workout's sets with [exercises] (ticked sets only, renumbered 1..n per exercise) and,
+     * when [times] is given, its start and end, in ONE transaction. routineId, import fields and readiness are untouched.
+     */
+    suspend fun replaceWorkout(workoutId: Long, exercises: List<EditedExercise>, times: WorkoutTimes?)
 
     /**
      * Assembles a ready-to-use [PerformanceLog] for
@@ -87,6 +122,9 @@ interface WorkoutRepository {
 
     /** Deletes a logged set (if it was ever saved) and renumbers later saved sets of that exercise down by one, atomically. */
     suspend fun deleteSetAndRenumber(workoutId: Long, exerciseId: Long, setNumber: Int)
+
+    /** Removes every saved set (or the cardio log) of one exercise from this session: "Remove exercise". */
+    suspend fun removeExerciseFromWorkout(workoutId: Long, exerciseId: Long)
 
     /** Deletes the whole session; its performances go with it (ON DELETE CASCADE). */
     suspend fun discardWorkout(workoutId: Long)

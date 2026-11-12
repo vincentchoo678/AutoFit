@@ -17,7 +17,13 @@ data class UserProfileEntity(
      */
     @ColumnInfo(name = "equipmentAccess") val homeEquipment: String,
     /** "GYM" or "HOME". The SQL default must stay 'GYM' to match MIGRATION_3_4's ADD COLUMN. */
-    @ColumnInfo(defaultValue = "'GYM'") val trainingLocation: String
+    @ColumnInfo(defaultValue = "'GYM'") val trainingLocation: String,
+    /** Pool access tick. The SQL default must stay 0 to match MIGRATION_8_9's ADD COLUMN. */
+    @ColumnInfo(defaultValue = "0") val hasPool: Boolean = false,
+    /** profile-v2 columns: nullable, no SQL default (existing users have none), matching MIGRATION_10_11. */
+    val dailyActivity: String? = null,
+    val age: Int? = null,
+    val gender: String? = null
 ) {
     companion object { const val SINGLE_ROW_ID = 1 }
 }

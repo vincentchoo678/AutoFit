@@ -96,7 +96,8 @@ fun HistoryScreen(
     viewModel: HistoryViewModel,
     onOpenWorkout: (Long) -> Unit,
     onGoToRoutine: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditWorkout: (Long) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     HistoryContent(
@@ -106,7 +107,8 @@ fun HistoryScreen(
         onOpenWorkout = onOpenWorkout,
         onGoToRoutine = onGoToRoutine,
         onDelete = viewModel::delete,
-        modifier = modifier
+        modifier = modifier,
+        onEdit = onEditWorkout
     )
 }
 
@@ -119,7 +121,8 @@ fun HistoryContent(
     onOpenWorkout: (Long) -> Unit,
     onGoToRoutine: () -> Unit,
     onDelete: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEdit: (Long) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -201,7 +204,8 @@ fun HistoryContent(
                             prs = state.prs,
                             zone = zone,
                             onClick = { onOpenWorkout(item.workout.id) },
-                            onDelete = { deleteId = item.workout.id }
+                            onDelete = { deleteId = item.workout.id },
+                            onEdit = { onEdit(item.workout.id) }
                         )
                     }
                 }
@@ -218,7 +222,8 @@ private fun WorkoutCard(
     prs: Set<PrKey>,
     zone: ZoneId,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: () -> Unit = {}
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val start = LocalDateTime.ofInstant(workout.startedAt, zone)
@@ -242,12 +247,13 @@ private fun WorkoutCard(
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Workout options") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Edit workout") }, onClick = { menuOpen = false; onEdit() })
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
                 }
             }
         }
         Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(cardDateLine(start), style = MaterialTheme.typography.labelMedium)
+            Text(cardDateLine(start) + if (workout.isImported) " \u00B7 Imported" else "", style = MaterialTheme.typography.labelMedium)
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val stat = TextStyle(fontSize = 13.sp)
@@ -272,7 +278,7 @@ private fun ExerciseRow(workout: CompletedWorkout, ex: CompletedExercise, prs: S
     val best = bestSet(ex)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "${ex.sets.size} × ${ex.name}",
+            if (ex.isCardio) ex.name else "${ex.sets.size} × ${ex.name}",
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -281,6 +287,10 @@ private fun ExerciseRow(workout: CompletedWorkout, ex: CompletedExercise, prs: S
         if (best != null) {
             if (PrKey(workout.id, ex.exerciseId, best.setNumber) in prs) PrPill(Modifier.padding(end = 6.dp))
             Text(formatSetText(ex, best), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+        } else if (ex.isCardio) {
+            ex.sets.firstOrNull()?.let {
+                Text(formatSetText(ex, it), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+            }
         }
     }
 }

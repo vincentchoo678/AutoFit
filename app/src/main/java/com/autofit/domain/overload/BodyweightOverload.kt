@@ -30,7 +30,8 @@ fun prescribeBodyweightReps(
     if (previousSets.isEmpty()) return null
 
     val lastReps = previousSets.maxOf { it.reps }
-    val achievedRir = previousSets.map { it.rirAchieved }.average().toFloat()
+    // Sets without a recorded RIR (imported history) count as "on target": unknown effort is not evidence.
+    val achievedRir = previousSets.mapNotNull { it.rirAchieved }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: targetRir
     val surplus = achievedRir - targetRir
     val ceiling = repMax.coerceAtLeast(repMin)
 
@@ -116,15 +117,39 @@ class PrescribeOverloadUseCase(
         repMax: Int,
         targetRir: Float,
         readiness: ReadinessLevel,
-        /** Non-null for barbell exercises: the weighted result is then snapped to a weight the plates can make. */
-        loadable: LoadableSettings? = null
+        loadable: LoadableSettings? = null,
+        simplified: Boolean = false,
+        hasRealSignal: Boolean = true
+    ): OverloadRecommendation? {
+        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal)
+        // Simplified mode never shows "RIR", whichever rule produced the sentence.
+        return if (simplified && result != null) result.copy(rationale = plainRationale(result.rationale)) else result
+    }
+
+    private fun compute(
+        log: PerformanceLog?,
+        previousSets: List<PreviousSet>,
+        isBodyweight: Boolean,
+        repMin: Int,
+        repMax: Int,
+        targetRir: Float,
+        readiness: ReadinessLevel,
+        loadable: LoadableSettings?,
+        simplified: Boolean,
+        hasRealSignal: Boolean
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
             return prescribeBodyweightReps(
                 previousSets, repMin, repMax, targetRir, readiness, log?.consecutiveRedFlags ?: 0
             )
         }
-        val result = log?.let { weighted(it, readiness) } ?: return null
+        // Simplified mode: rep completion for weighted exercises. Null (Red, no history) falls through to the
+        // unchanged weighted path, so Red and deload keep their existing rules.
+        if (log == null) return null
+        val beginner = if (simplified) {
+            prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets))
+        } else null
+        val result = beginner ?: weighted(log, readiness)
         if (loadable == null || result.basis != OverloadBasis.WEIGHT || log.lastWeightKg <= 0f) return result
         // Runs AFTER the unchanged overload maths; action type and rationale are kept.
         // Snap from the UNROUNDED target (last x (1 + algorithm percent)), not from the 1.25-rounded weight, so the

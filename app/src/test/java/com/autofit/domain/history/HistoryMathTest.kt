@@ -127,4 +127,23 @@ class HistoryMathTest {
             result
         )
     }
+
+    // ---- edit workout: PRs read the sets live, so a corrected set is picked up ----
+
+    @Test fun anEdit_thatRaisesASetAboveTheOldBest_marksThePr() {
+        val first = workout(ex(1, false, s(1, 100f, 5)))
+        val secondBefore = workout(ex(1, false, s(1, 100f, 5))) // equals the old best: no PR
+        assertTrue(detectPersonalRecords(listOf(first, secondBefore)).isEmpty())
+        // The user fixes a typo (100 -> 102.5 kg): the same workout, edited, now beats the old best.
+        val secondEdited = secondBefore.copy(exercises = listOf(ex(1, false, s(1, 102.5f, 5))))
+        assertEquals(setOf(PrKey(secondBefore.id, 1, 1)), detectPersonalRecords(listOf(first, secondEdited)))
+    }
+
+    @Test fun anEdit_thatLowersTheBest_removesThePr() {
+        val first = workout(ex(1, false, s(1, 100f, 5)))
+        val second = workout(ex(1, false, s(1, 110f, 5)))
+        assertEquals(1, detectPersonalRecords(listOf(first, second)).size)
+        val lowered = second.copy(exercises = listOf(ex(1, false, s(1, 90f, 5))))
+        assertTrue(detectPersonalRecords(listOf(first, lowered)).isEmpty())
+    }
 }

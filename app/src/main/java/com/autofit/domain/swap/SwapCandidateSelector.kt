@@ -38,4 +38,4 @@ fun selectSwapCandidates(
  * the AI), capped at [AutoFitConstants.MAX_SWAP_CANDIDATES] to keep the prompt small. The cap applies ONLY here.
  */
 fun capForAi(rankedCandidates: List<MasterExercise>): List<MasterExercise> =
-    rankedCandidates.filter { !it.isCustom }.take(AutoFitConstants.MAX_SWAP_CANDIDATES)
+    rankedCandidates.filter { !it.isCustom && !it.isCardio }.take(AutoFitConstants.MAX_SWAP_CANDIDATES)

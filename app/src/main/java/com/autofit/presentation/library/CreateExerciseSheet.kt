@@ -26,6 +26,7 @@ import com.autofit.domain.exercise.CustomExerciseResult
 import com.autofit.domain.exercise.MUSCLE_GROUPS
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.TrackingType
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
@@ -37,7 +38,8 @@ class ExerciseDraft(
     val name: String,
     val muscleGroup: String,
     val required: Set<Equipment>,
-    val isCompound: Boolean
+    val isCompound: Boolean,
+    val trackingType: TrackingType = TrackingType.STRENGTH
 )
 
 /**
@@ -71,6 +73,7 @@ fun ExerciseFormContent(
     var group by rememberSaveable { mutableStateOf(editing?.primaryMuscleGroup ?: MUSCLE_GROUPS.first()) }
     var requiredTokens by rememberSaveable { mutableStateOf(editing?.requiredEquipment?.map { it.name }?.toSet() ?: emptySet()) }
     var compound by rememberSaveable { mutableStateOf(editing?.isCompound ?: true) }
+    var cardio by rememberSaveable { mutableStateOf(editing?.isCardio ?: false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
@@ -99,14 +102,25 @@ fun ExerciseFormContent(
             Text("The name can't be changed because your routines use it.", style = MaterialTheme.typography.labelSmall)
         }
 
-        Text("Muscle group", style = MaterialTheme.typography.labelMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MUSCLE_GROUPS.forEach { g -> ChoiceChip(g, selected = g == group, onClick = { group = g }) }
+        // The type is fixed once created (it decides how every log of this exercise is stored).
+        if (editing == null) {
+            Text("Type", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip("Strength", selected = !cardio, onClick = { cardio = false; requiredTokens = emptySet() })
+                ChoiceChip("Cardio", selected = cardio, onClick = { cardio = true; requiredTokens = emptySet() })
+            }
         }
 
-        Text("Equipment needed (none = bodyweight)", style = MaterialTheme.typography.labelMedium)
+        if (!cardio) {
+            Text("Muscle group", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MUSCLE_GROUPS.forEach { g -> ChoiceChip(g, selected = g == group, onClick = { group = g }) }
+            }
+        }
+
+        Text(if (cardio) "Equipment needed (none = outdoors or bodyweight)" else "Equipment needed (none = bodyweight)", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Equipment.entries.forEach { e ->
+            Equipment.entries.filter { (it in Equipment.CARDIO_ALL) == cardio }.forEach { e ->
                 ChoiceChip(
                     e.label,
                     selected = e.name in requiredTokens,
@@ -115,10 +129,12 @@ fun ExerciseFormContent(
             }
         }
 
-        Text("Type", style = MaterialTheme.typography.labelMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip("Compound", selected = compound, onClick = { compound = true })
-            ChoiceChip("Isolation", selected = !compound, onClick = { compound = false })
+        if (!cardio) {
+            Text("Compound or isolation", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip("Compound", selected = compound, onClick = { compound = true })
+                ChoiceChip("Isolation", selected = !compound, onClick = { compound = false })
+            }
         }
 
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued) }
@@ -129,7 +145,8 @@ fun ExerciseFormContent(
             modifier = Modifier.padding(top = 4.dp),
             onClick = {
                 saving = true
-                val draft = ExerciseDraft(name, group, requiredTokens.mapNotNull { t -> Equipment.entries.firstOrNull { it.name == t } }.toSet(), compound)
+                val draft = ExerciseDraft(name, group, requiredTokens.mapNotNull { t -> Equipment.entries.firstOrNull { it.name == t } }.toSet(), compound && !cardio,
+                    if (cardio) TrackingType.CARDIO else TrackingType.STRENGTH)
                 scope.launch {
                     when (val result = submit(draft)) {
                         is CustomExerciseResult.Saved -> onSaved(result.exercise)

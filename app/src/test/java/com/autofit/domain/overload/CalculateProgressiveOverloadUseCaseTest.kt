@@ -22,7 +22,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 8,
             lastRirAchieved = 2f,
             targetRir = 2f, // no surplus
-            experienceLevel = ExperienceLevel.BEGINNER
+            experienceLevel = ExperienceLevel.SOME
         )
 
         val result = useCase(log, ReadinessLevel.GREEN)
@@ -40,7 +40,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 8,
             lastRirAchieved = 2f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.INTERMEDIATE
+            experienceLevel = ExperienceLevel.CONSISTENT
         )
 
         val result = useCase(log, ReadinessLevel.GREEN)
@@ -56,7 +56,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 8,
             lastRirAchieved = 6f, // surplus of 4, but RIR_SURPLUS_CAP limits it to 3
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.INTERMEDIATE
+            experienceLevel = ExperienceLevel.CONSISTENT
         )
 
         val result = useCase(log, ReadinessLevel.GREEN)
@@ -76,7 +76,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 8,
             lastRirAchieved = 6f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.BEGINNER
+            experienceLevel = ExperienceLevel.SOME
         )
 
         val result = useCase(log, ReadinessLevel.GREEN)
@@ -92,7 +92,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 5,
             lastRirAchieved = 2f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.INTERMEDIATE
+            experienceLevel = ExperienceLevel.CONSISTENT
         )
 
         val result = useCase(log, ReadinessLevel.GREEN)
@@ -111,7 +111,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 6,
             lastRirAchieved = 2f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.BEGINNER
+            experienceLevel = ExperienceLevel.SOME
         )
 
         val result = useCase(log, ReadinessLevel.YELLOW)
@@ -130,7 +130,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 6,
             lastRirAchieved = 1f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.BEGINNER
+            experienceLevel = ExperienceLevel.SOME
         )
 
         val result = useCase(log, ReadinessLevel.YELLOW)
@@ -150,7 +150,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 8,
             lastRirAchieved = 0f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.INTERMEDIATE,
+            experienceLevel = ExperienceLevel.CONSISTENT,
             consecutiveRedFlags = 1
         )
 
@@ -169,7 +169,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 10,
             lastRirAchieved = 0f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.INTERMEDIATE,
+            experienceLevel = ExperienceLevel.CONSISTENT,
             consecutiveRedFlags = 2
         )
 
@@ -189,7 +189,7 @@ class CalculateProgressiveOverloadUseCaseTest {
             lastReps = 12,
             lastRirAchieved = 0f,
             targetRir = 2f,
-            experienceLevel = ExperienceLevel.BEGINNER,
+            experienceLevel = ExperienceLevel.SOME,
             consecutiveRedFlags = 3
         )
 

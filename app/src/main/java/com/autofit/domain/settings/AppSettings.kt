@@ -14,7 +14,9 @@ data class AppSettings(
     val restNotifications: Boolean = true,
     /** The notification permission dialog is shown at most once per install (bookkeeping, not a preference). */
     val notificationPermissionAsked: Boolean = false,
-    val theme: ThemeChoice = ThemeChoice.SYSTEM
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    /** "Show RIR (advanced)": NEW / SOME users who switch it on see RIR like everyone else. */
+    val showRirAdvanced: Boolean = false
 )
 
 interface SettingsRepository {
@@ -39,6 +41,8 @@ interface SettingsRepository {
     suspend fun markNotificationPermissionAsked()
 
     suspend fun setTheme(choice: ThemeChoice)
+
+    suspend fun setShowRirAdvanced(enabled: Boolean)
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

@@ -179,7 +179,9 @@ class RoutineEditingTest {
         assertTrue(validateRoutine(routine(day("D", ex("A", rir = -0.5f)))).single() is RoutineIssue.InvalidTargetRir)
         assertTrue(validateRoutine(routine(day("D", ex("A", rir = 5.5f)))).single() is RoutineIssue.InvalidTargetRir)
         assertTrue(validateRoutine(routine(day("D", ex("A", rir = 1.3f)))).single() is RoutineIssue.InvalidTargetRir)
-        assertTrue(validateRoutine(routine(day("D", ex("A", rir = 0f), ex("B", rir = 5f), ex("C", rir = 2.5f)))).isEmpty())
+        // Spec change (routine-prompt): the hard RIR limit is now 0..4 (was 0..5), so 4 is the valid boundary and 4.5 is not.
+        assertTrue(validateRoutine(routine(day("D", ex("A", rir = 4.5f)))).single() is RoutineIssue.InvalidTargetRir)
+        assertTrue(validateRoutine(routine(day("D", ex("A", rir = 0f), ex("B", rir = 4f), ex("C", rir = 2.5f)))).isEmpty())
     }
 
     @Test fun `issues carry the day index so the tab can be highlighted`() {

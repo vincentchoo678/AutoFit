@@ -24,11 +24,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.domain.model.AGE_RANGE_MESSAGE
+import com.autofit.domain.model.DailyActivity
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.FEWER_DAYS_HINT
+import com.autofit.domain.model.Gender
 import com.autofit.domain.model.TrainingGoal
 import com.autofit.domain.model.TrainingLocation
+import com.autofit.domain.model.suggestsFewerDays
 import com.autofit.presentation.common.BackTopAppBar
+import com.autofit.presentation.common.ui.AgeField
+import com.autofit.presentation.common.ui.ChoiceCard
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.ScreenHeader
@@ -86,11 +93,15 @@ fun ProfileSetupScreen(
             ProfileContent(
                 state = uiState,
                 onSelectExperience = viewModel::selectExperience,
+                onAgeChange = viewModel::onAgeChange,
+                onSelectGender = viewModel::selectGender,
+                onSelectDailyActivity = viewModel::selectDailyActivity,
                 onSelectGoal = viewModel::selectGoal,
                 onDecrementDays = viewModel::decrementDays,
                 onIncrementDays = viewModel::incrementDays,
                 onSelectLocation = viewModel::selectLocation,
                 onToggleEquipment = viewModel::toggleHomeEquipment,
+                onTogglePool = viewModel::toggleHasPool,
                 onSave = viewModel::save,
                 modifier = Modifier.weight(1f)
             )
@@ -104,11 +115,15 @@ fun ProfileSetupScreen(
 fun ProfileContent(
     state: ProfileUiState,
     onSelectExperience: (ExperienceLevel) -> Unit,
+    onAgeChange: (String) -> Unit,
+    onSelectGender: (Gender) -> Unit,
+    onSelectDailyActivity: (DailyActivity) -> Unit,
     onSelectGoal: (TrainingGoal) -> Unit,
     onDecrementDays: () -> Unit,
     onIncrementDays: () -> Unit,
     onSelectLocation: (TrainingLocation) -> Unit,
     onToggleEquipment: (Equipment) -> Unit,
+    onTogglePool: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -126,15 +141,38 @@ fun ProfileContent(
 
         SectionDivider()
         Section("Experience level") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExperienceLevel.entries.forEach { level ->
-                    ChoiceChip(
-                        label = level.label(),
+                    ChoiceCard(
+                        label = level.label,
+                        description = level.description,
                         selected = level == state.experienceLevel,
-                        onClick = { onSelectExperience(level) },
-                        large = true
+                        onClick = { onSelectExperience(level) }
                     )
                 }
+            }
+        }
+
+        SectionDivider()
+        Section("About you") {
+            AgeField(state.ageText, onAgeChange, state.ageError)
+            Text("Gender", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Gender.entries.forEach { gender ->
+                    ChoiceChip(gender.label, selected = gender == state.gender, onClick = { onSelectGender(gender) })
+                }
+            }
+        }
+
+        SectionDivider()
+        Section("How active is your day?") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DailyActivity.entries.forEach { activity ->
+                    ChoiceCard(activity.label, selected = activity == state.dailyActivity, onClick = { onSelectDailyActivity(activity) })
+                }
+            }
+            if (state.activityError) {
+                Text("Choose the one that fits best.", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.Fatigued)
             }
         }
 
@@ -166,6 +204,10 @@ fun ProfileContent(
                     StepperButton("+", "More training days", onIncrementDays, state.daysPerWeek < ProfileUiState.MAX_DAYS)
                 }
             }
+            // A gentle suggestion, never a block.
+            if (state.experienceLevel.suggestsFewerDays(state.daysPerWeek)) {
+                Text(FEWER_DAYS_HINT, style = MaterialTheme.typography.labelSmall)
+            }
         }
 
         SectionDivider()
@@ -190,11 +232,27 @@ fun ProfileContent(
                         )
                     }
                 }
+                Text("Cardio equipment", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Equipment.CARDIO_OPTIONS.forEach { equipment ->
+                        ChoiceChip(
+                            label = equipment.label,
+                            selected = equipment in state.homeEquipment,
+                            onClick = { onToggleEquipment(equipment) }
+                        )
+                    }
+                }
                 // Bodyweight exercises never need equipment, so they are always offered.
-                Text("Bodyweight exercises are always included.", style = MaterialTheme.typography.labelSmall)
+                Text("Bodyweight exercises and outdoor cardio are always included.", style = MaterialTheme.typography.labelSmall)
             } else {
-                Text("Full gym: every exercise is available.", style = MaterialTheme.typography.labelSmall)
+                Text("Full gym: every exercise and cardio machine is available.", style = MaterialTheme.typography.labelSmall)
             }
+            // The pool is its own tick for both places: a gym is not assumed to have one.
+            ChoiceChip(
+                label = Equipment.POOL.label,
+                selected = state.hasPool,
+                onClick = onTogglePool
+            )
         }
 
         PrimaryButton("Save profile", onClick = onSave, enabled = !state.isSaving)
@@ -215,11 +273,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-private fun ExperienceLevel.label(): String = when (this) {
-    ExperienceLevel.BEGINNER -> "Beginner"
-    ExperienceLevel.INTERMEDIATE -> "Intermediate"
-}
-
 private fun TrainingLocation.label(): String = when (this) {
     TrainingLocation.GYM -> "Full gym"
     TrainingLocation.HOME -> "Home"
@@ -236,7 +289,7 @@ private fun TrainingGoal.label(): String = when (this) {
 @Composable
 private fun ProfilePreviewHost(state: ProfileUiState) {
     AutoFitTheme {
-        ProfileContent(state, {}, {}, {}, {}, {}, {}, {})
+        ProfileContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -248,7 +301,7 @@ private fun ProfileFirstLaunchPreview() = ProfilePreviewHost(ProfileUiState(isLo
 @Composable
 private fun ProfileHomeEquipmentPreview() = ProfilePreviewHost(
     ProfileUiState(
-        isLoaded = true, isEditing = true, experienceLevel = ExperienceLevel.INTERMEDIATE,
+        isLoaded = true, isEditing = true, experienceLevel = ExperienceLevel.CONSISTENT, ageText = "15", ageError = AGE_RANGE_MESSAGE, dailyActivity = DailyActivity.ON_FEET,
         primaryGoal = TrainingGoal.STRENGTH, daysPerWeek = 3, trainingLocation = TrainingLocation.HOME,
         homeEquipment = setOf(Equipment.DUMBBELLS, Equipment.BENCH)
     )

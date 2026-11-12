@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.history.DateBounds
 import com.autofit.domain.measurements.Measurement
 import com.autofit.domain.measurements.MeasurementRepository
 import com.autofit.domain.measurements.MeasurementTrend
@@ -201,10 +202,13 @@ fun MeasurementDetailContent(
         if (oldestFirst.size < 2) {
             AppCard { Text("Log at least two entries to see a trend.", style = MaterialTheme.typography.bodyLarge) }
         } else {
+            // Same chart as exercise progress (axis, year row, scrubber); here it always spans all entries.
+            val chartPoints = oldestFirst.map {
+                ChartPoint(it.measuredAt.atZone(zone).toLocalDate(), it.value, formatMeasurement(type, it.value))
+            }
             LineChart(
-                points = oldestFirst.map { ChartPoint(it.value) },
-                firstLabel = shortDate(oldestFirst.first().measuredAt.atZone(zone).toLocalDate()),
-                lastLabel = shortDate(oldestFirst.last().measuredAt.atZone(zone).toLocalDate()),
+                points = chartPoints,
+                bounds = DateBounds(chartPoints.first().date, chartPoints.last().date),
                 formatY = { String.format(java.util.Locale.US, "%.1f", it) },
                 contentDescription = "${type.label} from ${formatMeasurement(type, oldestFirst.first().value)} to " +
                     formatMeasurement(type, oldestFirst.last().value) + " over ${oldestFirst.size} entries."

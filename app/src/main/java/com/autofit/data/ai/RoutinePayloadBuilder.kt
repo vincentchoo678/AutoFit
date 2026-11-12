@@ -6,6 +6,7 @@ import com.autofit.data.ai.dto.ProfileMetadataDto
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.data.mapper.toDbToken
 import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.model.isAvailableWith
 import com.autofit.domain.repository.WorkoutRepository
@@ -45,26 +46,35 @@ class RoutinePayloadBuilder(
         val library = masterExerciseRepository.getAll()
         // AI BOUNDARY: custom exercises are user-entered text and are NEVER sent to the AI, so they are left out of
         // the allowed list. (The equipment guardrail then also rejects any AI answer that names one.)
-        val allowed = library
-            .filter { it.isAvailableWith(owned) && !it.isCustom }
-            .map { it.name }
+        val offered = library.filter { it.isAvailableWith(owned) && !it.isCustom }
+        // Strength and cardio are separate lists: a cardio item carries minutes and effort, not sets and reps.
+        val allowed = offered.filter { !it.isCardio }.map { it.name }
+        val allowedCardio = offered.filter { it.isCardio }.map { it.name }
         // The same rule applies to the two recent workouts: a custom exercise's name must not leak through them.
         val customNames = library.filter { it.isCustom }.map { it.name.lowercase() }.toSet()
 
         return RoutineGenerationRequestPayload(
             profile = profile.toDto(),
             recentWorkouts = recentWorkouts.map { it.toCompressedDto(customNames) },
-            allowedExercises = allowed
+            allowedExercises = allowed,
+            allowedCardio = allowedCardio
         )
     }
 }
 
+// PRIVACY (NFR-04): only the age in years, a gender enum and a daily-activity enum are sent as profile metadata, because
+// routine design needs them. No name, no date of birth, nothing biometric (no heart rate, no measurements).
 private fun UserProfile.toDto(): ProfileMetadataDto = ProfileMetadataDto(
     experienceLevel = experienceLevel.name,
+    experienceDescription = experienceLevel.description,
     goal = primaryGoal.name,
     daysPerWeek = daysPerWeek,
+    trainingLocation = trainingLocation.name,
     // Field name kept for the AI contract; now carries the user's effective equipment tokens.
-    equipmentAccess = availableEquipment.sortedBy { it.ordinal }.map { it.toDbToken() }
+    equipmentAccess = availableEquipment.filter { it !in Equipment.CARDIO_ALL }.sortedBy { it.ordinal }.map { it.toDbToken() },
+    age = age,
+    gender = gender?.name,
+    dailyActivity = dailyActivity?.name
 )
 
 private fun CompletedWorkoutSummary.toCompressedDto(customNames: Set<String>): CompressedWorkoutDto {

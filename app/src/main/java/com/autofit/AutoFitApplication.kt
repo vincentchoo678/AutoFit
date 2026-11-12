@@ -106,6 +106,19 @@ class AutoFitApplication : Application() {
         )
     }
 
+    val importRepository: com.autofit.domain.importing.ImportRepository by lazy {
+        com.autofit.data.repository.ImportRepositoryImpl(
+            database.importDao(),
+            getSharedPreferences(com.autofit.data.repository.ImportRepositoryImpl.FILE_NAME, MODE_PRIVATE)
+        )
+    }
+
+    val sessionFlexStore: com.autofit.domain.workout.SessionFlexStore by lazy {
+        com.autofit.data.settings.SharedPreferencesSessionFlexStore(
+            getSharedPreferences(com.autofit.data.settings.SharedPreferencesSessionFlexStore.FILE_NAME, MODE_PRIVATE)
+        )
+    }
+
     // --- Rest-timer notification: one shared timer state, a foreground tracker, and the notifier the ViewModel uses ---
     val restTimerHolder = com.autofit.domain.workout.RestTimerHolder()
 

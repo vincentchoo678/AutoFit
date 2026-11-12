@@ -43,6 +43,8 @@ import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
+import com.autofit.presentation.common.EffortWording
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.flagColor
 import com.autofit.presentation.common.format.formatSignedDelta
 import com.autofit.presentation.common.format.formatSignedPercent
@@ -172,7 +174,10 @@ fun ReadinessContent(
             )
 
             if (state.isFallbackModeEnabled) {
-                TextAction("RIR-only mode on. Use Health Connect again", onClick = onUseHealthConnectAgain)
+                TextAction(
+                    if (LocalSimplifiedMode.current) EffortWording.EFFORT_ONLY_ACTION else "RIR-only mode on. Use Health Connect again",
+                    onClick = onUseHealthConnectAgain
+                )
             } else if (state.healthConnectAvailability == HealthConnectAvailability.Available) {
                 StatusDotLine("Health Connect syncing resting heart rate", AutoFitTheme.colors.Recovered)
             }
@@ -246,7 +251,7 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
                 )
             }
             // No green streak caption: the app does not track one.
-            if (assessment.rhrDeviationPct == null && assessment.rirDelta != null) OutlinedPill("RIR-only mode")
+            if (assessment.rhrDeviationPct == null && assessment.rirDelta != null) OutlinedPill(if (LocalSimplifiedMode.current) EffortWording.EFFORT_ONLY_PILL else "RIR-only mode")
         }
     }
 }
@@ -258,6 +263,7 @@ private fun StatsRow(assessment: Assessment) {
     fun tint(signal: ReadinessLevel): Color =
         if (signal == ReadinessLevel.GREEN) AutoFitTheme.colors.Ink else signal.flagColor()
 
+    val simplified = LocalSimplifiedMode.current
     val rhr = assessment.rhrDeviationPct
     val rir = assessment.rirDelta
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -267,8 +273,8 @@ private fun StatsRow(assessment: Assessment) {
             valueColor = rhr?.let { tint(classifyRhrDeviation(it)) } ?: AutoFitTheme.colors.Ink
         )
         StatBlock(
-            value = rir?.let { formatSignedDelta(it.toDouble()) },
-            label = "RIR delta",
+            value = if (simplified) EffortWording.effortWord(assessment.lastEffort, rir)?.replaceFirstChar { it.uppercase() } else rir?.let { formatSignedDelta(it.toDouble()) },
+            label = if (simplified) EffortWording.EFFORT_STAT_LABEL else "RIR delta",
             valueColor = rir?.let { tint(classifyRirDelta(it)) } ?: AutoFitTheme.colors.Ink
         )
         StatBlock(value = assessment.baselineBpm?.toString(), label = "Baseline bpm")
@@ -308,7 +314,11 @@ private fun BasedOnCard(state: ReadinessUiState, assessment: Assessment) {
                 textColor = AutoFitTheme.colors.TextBody
             )
             StatusDotLine(
-                text = rirBasedOnText(rir, assessment.lastSessionDate, assessment.lastSessionName),
+                text = if (LocalSimplifiedMode.current) {
+                    EffortWording.lastSessionEffort(assessment.lastEffort, rir, assessment.lastSessionDate, assessment.lastSessionName)
+                } else {
+                    rirBasedOnText(rir, assessment.lastSessionDate, assessment.lastSessionName)
+                },
                 dotColor = rir?.let { classifyRirDelta(it).flagColor() } ?: AutoFitTheme.colors.TextDisabled,
                 textColor = AutoFitTheme.colors.TextBody
             )
@@ -439,6 +449,11 @@ private fun DebugSeederHost(availability: HealthConnectAvailability, onChanged: 
     )
 }
 
+/** Shown under the demo buttons. Debug builds only; the release build is not used for the demo. */
+internal const val DEMO_TOOLS_HELP =
+    "Seeds 7 days of resting heart rate at 60 bpm plus today's value. Readiness updates automatically. " +
+        "A deload needs two finished workouts on Red days."
+
 /** Stateless card. The baseline is 7 days at 60 bpm, so 61/63/65 bpm = +1.7% / +5% / +8.3%. */
 @Composable
 private fun DebugSeederCard(
@@ -451,7 +466,7 @@ private fun DebugSeederCard(
     onClear: () -> Unit
 ) {
     AppCard {
-        Text("Test data (debug)", style = MaterialTheme.typography.titleMedium)
+        Text("Demo tools (debug build)", style = MaterialTheme.typography.titleMedium)
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton("Green: today 61 bpm (+1.7%)", onClick = onGreen, enabled = enabled)
             SecondaryButton("Yellow: today 63 bpm (+5%)", onClick = onYellow, enabled = enabled)
@@ -461,6 +476,7 @@ private fun DebugSeederCard(
         (caption ?: resultLine)?.let {
             Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 10.dp))
         }
+        Text(DEMO_TOOLS_HELP, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 10.dp))
     }
 }
 

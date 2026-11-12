@@ -60,7 +60,7 @@ interface WorkoutLogDao {
         """
         SELECT routineDayName AS routineDayName, MAX(completedAtMillis) AS lastDoneMillis
         FROM workout_logs
-        WHERE completedAtMillis IS NOT NULL
+        WHERE completedAtMillis IS NOT NULL AND importSource IS NULL
         GROUP BY routineDayName
         """
     )

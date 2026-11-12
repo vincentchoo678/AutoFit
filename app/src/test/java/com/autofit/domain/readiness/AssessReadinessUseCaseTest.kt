@@ -54,7 +54,13 @@ private class FakeWorkouts(var last: WorkoutSessionSummary? = null) : WorkoutRep
     override suspend fun getUnfinishedWorkout(): com.autofit.domain.workout.UnfinishedWorkout? = null
     override suspend fun getLoggedSets(workoutId: Long): List<com.autofit.domain.workout.LoggedSetRecord> = emptyList()
     override suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long) { completed += workoutId }
-    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float, targetRir: Float) = Unit
+    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float?, targetRir: Float, rirSource: com.autofit.domain.model.RirSource?) = Unit
+    override suspend fun setExerciseEffort(workoutId: Long, exerciseId: Long, tap: com.autofit.domain.model.EffortTap?) = Unit
+    override suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<com.autofit.domain.model.PreviousSet> = emptyList()
+    override suspend fun replaceWorkout(workoutId: Long, exercises: List<com.autofit.domain.workout.EditedExercise>, times: com.autofit.domain.workout.WorkoutTimes?) = Unit
+    override suspend fun logCardio(workoutId: Long, exerciseId: Long, result: com.autofit.domain.model.CardioResult) = Unit
+    override suspend fun getLastCardioResult(exerciseId: Long): com.autofit.domain.model.CardioResult? = null
+    override suspend fun removeExerciseFromWorkout(workoutId: Long, exerciseId: Long) = Unit
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) = Unit
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> = emptyList()
     override suspend fun buildPerformanceLogForExercise(exerciseId: Long, exerciseName: String, targetRir: Float, experienceLevel: ExperienceLevel): PerformanceLog? = null
@@ -267,5 +273,32 @@ class AssessReadinessUseCaseTest {
         assertFalse(first.isDeload)
         runBlocking { FinishWorkoutUseCase(workouts, readiness)(1L, first, LocalDate.of(2026, 9, 17)) }
         assertTrue(runBlocking { uc() }.isDeload) // saved Red + current Red
+    }
+
+    // ---- beginner effort: no tap means no RIR signal ----
+
+    private fun sessionWithoutEffort(daysAgo: Long) = WorkoutSessionSummary(
+        workoutId = 1, routineDayName = "Push A", completedAtMillis = now - daysAgo * day, durationSeconds = 3000,
+        totalSets = 3, totalVolumeKg = 100f, exercises = emptyList(), effort = null
+    )
+
+    @Test fun beginnerSessionWithNoTaps_isNotARirSignal_soReadinessIsYellowNotEnoughData() {
+        val a = assess(FakeRhr(), sessionWithoutEffort(1))
+        assertNull(a.rirDelta)
+        assertFalse(a.hasData)
+        assertEquals(ReadinessLevel.YELLOW, a.level)
+    }
+
+    @Test fun beginnerSessionWithNoTaps_leavesTheHeartRateSignalAlone() {
+        val a = assess(FakeRhr(rhr(61)), sessionWithoutEffort(1))
+        assertNull(a.rirDelta)
+        assertEquals(ReadinessLevel.GREEN, a.level)
+        assertTrue(a.hasData)
+    }
+
+    @Test fun lastEffort_comesFromTheMostRecentSession() {
+        val rated = session(0f, 1).copy(mostlyEffort = com.autofit.domain.model.EffortTap.GOOD)
+        assertEquals(com.autofit.domain.model.EffortTap.GOOD, assess(FakeRhr(), rated).lastEffort)
+        assertNull(assess(FakeRhr(), session(0f, 1)).lastEffort)
     }
 }

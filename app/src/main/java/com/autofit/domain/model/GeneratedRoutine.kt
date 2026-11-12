@@ -5,8 +5,14 @@ data class RoutineExercise(
     val sets: Int,
     val repRangeLow: Int,
     val repRangeHigh: Int,
-    val targetRir: Float
-)
+    val targetRir: Float,
+    /** CARDIO items use [minutes] and [effort]; their sets/reps/RIR are unused (sets = 1, reps 0, RIR 0). */
+    val kind: TrackingType = TrackingType.STRENGTH,
+    val minutes: Int = 0,
+    val effort: CardioEffort = CardioEffort.EASY
+) {
+    val isCardio: Boolean get() = kind == TrackingType.CARDIO
+}
 
 data class RoutineDay(
     val dayName: String,

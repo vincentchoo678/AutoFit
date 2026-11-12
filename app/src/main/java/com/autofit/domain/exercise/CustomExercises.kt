@@ -3,6 +3,7 @@ package com.autofit.domain.exercise
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.MasterExercise
+import com.autofit.domain.model.TrackingType
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.routine.SavedRoutine
@@ -78,15 +79,26 @@ class CustomExerciseManager(
     private val library: MasterExerciseRepository,
     private val routines: RoutineRepository
 ) {
-    suspend fun create(rawName: String, muscleGroup: String, required: Set<Equipment>, isCompound: Boolean): CustomExerciseResult {
+    suspend fun create(
+        rawName: String,
+        muscleGroup: String,
+        required: Set<Equipment>,
+        isCompound: Boolean,
+        trackingType: TrackingType = TrackingType.STRENGTH
+    ): CustomExerciseResult {
         val name = when (val v = validateCustomName(rawName, library.getAll().map { it.name })) {
             is CustomNameResult.Valid -> v.name
             is CustomNameResult.Invalid -> return CustomExerciseResult.Invalid(v.message)
         }
-        if (muscleGroup !in MUSCLE_GROUPS) return CustomExerciseResult.Invalid("Choose a muscle group.")
+        // Cardio ignores the muscle and compound choices: it is always group "Cardio", never compound.
+        val cardio = trackingType == TrackingType.CARDIO
+        if (!cardio && muscleGroup !in MUSCLE_GROUPS) return CustomExerciseResult.Invalid("Choose a muscle group.")
         val draft = MasterExercise(
-            id = 0, name = name, primaryMuscleGroup = muscleGroup, equipmentType = equipmentTypeFor(required),
-            isCompound = isCompound, requiredEquipment = required, isCustom = true
+            id = 0, name = name,
+            primaryMuscleGroup = if (cardio) AutoFitConstants.CARDIO_MUSCLE_GROUP else muscleGroup,
+            equipmentType = if (cardio) AutoFitConstants.CARDIO_EQUIPMENT_TYPE else equipmentTypeFor(required),
+            isCompound = isCompound && !cardio, requiredEquipment = required, isCustom = true,
+            trackingType = trackingType
         )
         val id = library.insertCustom(draft)
         return CustomExerciseResult.Saved(draft.copy(id = id))
@@ -98,6 +110,11 @@ class CustomExerciseManager(
      */
     suspend fun update(exercise: MasterExercise, muscleGroup: String, required: Set<Equipment>, isCompound: Boolean): CustomExerciseResult {
         if (!exercise.isCustom) return CustomExerciseResult.Invalid("Only your own exercises can be edited.")
+        // A custom cardio exercise keeps its group and type; only its equipment can change.
+        if (exercise.isCardio) {
+            library.updateCustom(exercise.id, exercise.primaryMuscleGroup, exercise.equipmentType, required, false)
+            return CustomExerciseResult.Saved(exercise.copy(requiredEquipment = required))
+        }
         if (muscleGroup !in MUSCLE_GROUPS) return CustomExerciseResult.Invalid("Choose a muscle group.")
         library.updateCustom(exercise.id, muscleGroup, equipmentTypeFor(required), required, isCompound)
         return CustomExerciseResult.Saved(

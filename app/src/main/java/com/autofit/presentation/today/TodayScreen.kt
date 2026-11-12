@@ -1,6 +1,7 @@
 package com.autofit.presentation.today
 
 import android.content.res.Configuration
+import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.format.plural
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
@@ -161,6 +162,7 @@ fun TodayScreen(
         onResume = viewModel::resumeWorkout,
         onDiscardUnfinished = { confirmDiscard = true },
         onSaveUnfinished = viewModel::saveUnfinishedWorkout,
+        onSaveProfileAnswers = viewModel::saveMissingProfile,
         onOpenReadiness = onOpenReadiness,
         onConnectHeartRate = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
         onStartWorkout = viewModel::startWorkout,
@@ -189,7 +191,8 @@ fun TodayContent(
     modifier: Modifier = Modifier,
     onResume: () -> Unit = {},
     onDiscardUnfinished: () -> Unit = {},
-    onSaveUnfinished: () -> Unit = {}
+    onSaveUnfinished: () -> Unit = {},
+    onSaveProfileAnswers: (Int?, com.autofit.domain.model.DailyActivity?) -> Unit = { _, _ -> }
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -205,11 +208,12 @@ fun TodayContent(
         }
 
         UnfinishedSection(state, zone, onResume, onDiscardUnfinished, onSaveUnfinished)
+        if (state.profileNeedsInfo) ProfileQuestionCard(state.missingAge, state.missingActivity, onSaveProfileAnswers)
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
         TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
         state.errorMessage?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
-        state.week?.let { WeekSection(it, state.streakWeeks) }
+        state.week?.let { WeekSection(it, state.streakWeeks, state.cardioDoneMin, state.cardioPlannedMin) }
         InsightsSection(state.insights)
         WeeklyBarsSection(state)
         BodySection(state, onOpenMeasurements, onLogWeight)
@@ -274,7 +278,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            Text(readinessSignalsCaption(a), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+            Text(readinessSignalsCaption(a, LocalSimplifiedMode.current), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextAction("Details", onClick = onOpen)
                 if (state.healthConnect == HealthConnectAvailability.PermissionsNotGranted) {
@@ -321,7 +325,7 @@ private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnot
 }
 
 @Composable
-private fun WeekSection(week: WeekProgress, streakWeeks: Int) {
+private fun WeekSection(week: WeekProgress, streakWeeks: Int, cardioDoneMin: Int = 0, cardioPlannedMin: Int = 0) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("This week", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -332,6 +336,14 @@ private fun WeekSection(week: WeekProgress, streakWeeks: Int) {
             week.days.forEachIndexed { i, day -> DayCircle(letters[i], day) }
         }
         Text(weekCaption(streakWeeks, week.goal), style = MaterialTheme.typography.labelSmall)
+        // Hidden when the active routine has no cardio.
+        if (cardioPlannedMin > 0) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("Cardio this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(cardioWeekText(cardioDoneMin, cardioPlannedMin), style = MaterialTheme.typography.labelMedium)
+            }
+            Text(CARDIO_WEEK_CAPTION, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 

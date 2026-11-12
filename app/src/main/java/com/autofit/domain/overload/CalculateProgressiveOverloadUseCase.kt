@@ -1,10 +1,10 @@
 package com.autofit.domain.overload
 
 import com.autofit.domain.common.AutoFitConstants
-import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.ProgressionTier
 import com.autofit.domain.model.ReadinessLevel
 import kotlin.math.roundToInt
 
@@ -38,7 +38,8 @@ class CalculateProgressiveOverloadUseCase {
     }
 
     private fun handleGreen(log: PerformanceLog): OverloadRecommendation {
-        val basePercent = if (log.experienceLevel == ExperienceLevel.BEGINNER) {
+        // The tier (not the level) picks the rates, so migrated users keep exactly the old numbers.
+        val basePercent = if (log.experienceLevel.progressionTier() == ProgressionTier.BEGINNER) {
             AutoFitConstants.BEGINNER_BASE_PERCENT
         } else {
             AutoFitConstants.INTERMEDIATE_BASE_PERCENT
@@ -61,7 +62,7 @@ class CalculateProgressiveOverloadUseCase {
             recommendedReps = log.lastReps,
             percentChange = percent,
             rationale = "Fully recovered. Load increased ${"%.1f".format(percent)}% " +
-                "(${log.experienceLevel.name.lowercase()} baseline + RIR surplus bonus)."
+                "(${log.experienceLevel.progressionTier().name.lowercase()} baseline + RIR surplus bonus)."
         )
     }
 

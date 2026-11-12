@@ -3,6 +3,7 @@ package com.autofit.data.local
 import com.autofit.data.local.dao.MasterExerciseDao
 import com.autofit.data.local.entity.MasterExerciseEntity
 import com.autofit.data.local.entity.MasterExerciseSeedData
+import com.autofit.data.local.entity.TrackingTypeDb
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -26,10 +27,10 @@ private class FakeMasterDao : MasterExerciseDao {
     override suspend fun existsByName(name: String) = rows.any { it.name.equals(name, true) }
     override suspend fun findByNameExact(name: String) = rows.firstOrNull { it.name.equals(name, true) }
     override suspend fun count() = rows.size
-    override suspend fun updateByName(name: String, muscle: String, type: String, required: String, compound: Boolean) {
+    override suspend fun updateByName(name: String, muscle: String, type: String, required: String, compound: Boolean, trackingType: TrackingTypeDb) {
         rows.replaceAll {
             if (it.name.equals(name, true) && !it.isCustom) {
-                it.copy(primaryMuscleGroup = muscle, equipmentType = type, requiredEquipment = required, isCompound = compound)
+                it.copy(primaryMuscleGroup = muscle, equipmentType = type, requiredEquipment = required, isCompound = compound, trackingType = trackingType)
             } else it
         }
     }

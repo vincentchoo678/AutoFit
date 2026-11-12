@@ -15,8 +15,8 @@ import java.time.Instant
 
 enum class ProgressMetric(val label: String) {
     EST_1RM("Est. 1RM"),
-    TOP_WEIGHT("Top weight"),
-    REPS("Reps")
+    REPS("Reps"),
+    MINUTES("Minutes")
 }
 
 data class ProgressPoint(val workoutId: Long, val time: Instant, val value: Double, val isPr: Boolean)
@@ -26,14 +26,18 @@ fun isRepsOnly(sessions: List<ExerciseSession>): Boolean =
     sessions.isNotEmpty() &&
         sessions.all { it.exercise.isBodyweight && it.exercise.sets.all { s -> s.weightKg == 0f } }
 
+/** A cardio exercise: minutes over time is its only metric. */
+fun isCardioHistory(sessions: List<ExerciseSession>): Boolean = sessions.isNotEmpty() && sessions.all { it.exercise.isCardio }
+
 fun availableMetrics(sessions: List<ExerciseSession>): List<ProgressMetric> =
-    if (isRepsOnly(sessions)) listOf(ProgressMetric.REPS) else listOf(ProgressMetric.EST_1RM, ProgressMetric.TOP_WEIGHT)
+    if (isCardioHistory(sessions)) listOf(ProgressMetric.MINUTES)
+    else if (isRepsOnly(sessions)) listOf(ProgressMetric.REPS) else listOf(ProgressMetric.EST_1RM)
 
 /** The chart value of one session for [metric]; null when the session cannot be scored (e.g. only long sets for e1RM). */
 fun metricValue(session: ExerciseSession, metric: ProgressMetric): Double? = when (metric) {
     // The best set by score, shown as its score (e1RM, or reps for unloaded bodyweight).
     ProgressMetric.EST_1RM, ProgressMetric.REPS -> bestSet(session.exercise)?.let { setScore(session.exercise, it) }
-    ProgressMetric.TOP_WEIGHT -> session.exercise.sets.maxOfOrNull { it.weightKg }?.toDouble()
+    ProgressMetric.MINUTES -> session.exercise.sets.sumOf { it.durationSec ?: 0 }.takeIf { it > 0 }?.let { it / 60.0 }
 }
 
 /** PRs inside one exercise's own history (PR logic is per exercise, so this matches the global result). */
@@ -54,8 +58,8 @@ fun progressPoints(sessionsOldestFirst: List<ExerciseSession>, metric: ProgressM
 /** "102.4 kg e1RM" / "25 reps" / "100.0 kg". */
 fun formatMetricValue(value: Double, metric: ProgressMetric): String = when (metric) {
     ProgressMetric.EST_1RM -> "${formatKg(value)} kg e1RM"
-    ProgressMetric.TOP_WEIGHT -> "${formatKg(value)} kg"
     ProgressMetric.REPS -> plural(Math.round(value).toInt(), "rep", "reps")
+    ProgressMetric.MINUTES -> "${Math.round(value)} min"
 }
 
 fun bestOf(points: List<ProgressPoint>): Double? = points.maxOfOrNull { it.value }

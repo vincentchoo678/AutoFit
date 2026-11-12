@@ -17,7 +17,9 @@ suspend fun resolvePlannedExercises(day: RoutineDay, masterExerciseRepository: M
             targetSets = routineExercise.sets,
             repRangeLow = routineExercise.repRangeLow,
             repRangeHigh = routineExercise.repRangeHigh,
-            targetRir = routineExercise.targetRir
+            targetRir = routineExercise.targetRir,
+            minutes = routineExercise.minutes,
+            effort = routineExercise.effort
         )
     }
     return planned.takeIf { it.size == day.exercises.size }

@@ -26,11 +26,13 @@ fun estimatedOneRepMax(weightKg: Float, reps: Int): Double? = when {
  * Null when the set cannot be scored (a weighted set above the e1RM rep limit).
  */
 fun setScore(exercise: CompletedExercise, set: LoggedSet): Double? =
-    if (exercise.isBodyweight && set.weightKg == 0f) set.reps.toDouble() else estimatedOneRepMax(set.weightKg, set.reps)
+    // Cardio is time, not strength: it never scores, so it can never be a PR, an e1RM or an "improver".
+    if (exercise.isCardio) null
+    else if (exercise.isBodyweight && set.weightKg == 0f) set.reps.toDouble() else estimatedOneRepMax(set.weightKg, set.reps)
 
 /** The highest-scoring set; ties go to the EARLIER set (later set number loses). Unscorable sets rank last. */
 fun bestSet(exercise: CompletedExercise): LoggedSet? =
-    exercise.sets.sortedBy { it.setNumber }.let { sets ->
+    if (exercise.isCardio) null else exercise.sets.sortedBy { it.setNumber }.let { sets ->
         var best: LoggedSet? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (set in sets) {

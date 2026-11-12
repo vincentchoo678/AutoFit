@@ -5,6 +5,13 @@ import com.autofit.data.local.dao.MasterExerciseDao
 import com.autofit.data.local.dao.WorkoutLogDao
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.WorkoutLogEntity
+import com.autofit.data.mapper.cardioEffortFromDb
+import com.autofit.data.mapper.rirSourceFromDb
+import com.autofit.data.mapper.toPerformanceEntities
+import com.autofit.domain.workout.EditedExercise
+import com.autofit.domain.workout.WorkoutTimes
+import com.autofit.data.mapper.toDb
+import com.autofit.data.mapper.toDbText
 import com.autofit.data.mapper.toPerformanceLog
 import com.autofit.data.mapper.toSessionSummary
 import com.autofit.data.mapper.toSummary
@@ -12,10 +19,13 @@ import com.autofit.data.local.entity.WorkoutWithPerformances
 import com.autofit.domain.workout.LoggedSetRecord
 import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.WorkoutSessionSummary
+import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.RirSource
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 import kotlinx.coroutines.flow.Flow
@@ -65,7 +75,11 @@ class WorkoutRepositoryImpl(
 
     override suspend fun getLoggedSets(workoutId: Long): List<LoggedSetRecord> =
         exercisePerformanceDao.getForWorkout(workoutId).map {
-            LoggedSetRecord(it.exerciseId, it.setNumber, it.weightKg, it.reps, it.rirAchieved, it.targetRir, it.timestampMillis)
+            LoggedSetRecord(
+                it.exerciseId, it.setNumber, it.weightKg, it.reps, it.rirAchieved, it.targetRir, it.timestampMillis,
+                cardio = it.durationSec?.let { sec -> CardioResult(sec, it.distanceMeters, cardioEffortFromDb(it.effort)) },
+                rirSource = rirSourceFromDb(it.rirSource)
+            )
         }
 
     override suspend fun completeWorkoutAt(workoutId: Long, completedAtMillis: Long) {
@@ -89,8 +103,9 @@ class WorkoutRepositoryImpl(
         setNumber: Int,
         weightKg: Float,
         reps: Int,
-        rirAchieved: Float,
-        targetRir: Float
+        rirAchieved: Float?,
+        targetRir: Float,
+        rirSource: RirSource?
     ) {
         // Delete-then-insert keeps logging idempotent for the same set number.
         exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
@@ -103,10 +118,41 @@ class WorkoutRepositoryImpl(
                 reps = reps,
                 rirAchieved = rirAchieved,
                 timestampMillis = System.currentTimeMillis(),
-                targetRir = targetRir
+                targetRir = targetRir,
+                rirSource = rirSource?.toDb()
             )
         )
     }
+
+    override suspend fun setExerciseEffort(workoutId: Long, exerciseId: Long, tap: EffortTap?) {
+        exercisePerformanceDao.setEffortForExercise(
+            workoutId, exerciseId, tap?.estimatedRir, tap?.let { RirSource.EFFORT_TAP.toDb() }
+        )
+    }
+
+    override suspend fun logCardio(workoutId: Long, exerciseId: Long, result: CardioResult) {
+        exercisePerformanceDao.deleteSet(workoutId, exerciseId, 1)
+        exercisePerformanceDao.insert(
+            ExercisePerformanceEntity(
+                workoutLogId = workoutId,
+                exerciseId = exerciseId,
+                setNumber = 1,
+                weightKg = 0f,
+                reps = 0,
+                rirAchieved = null,
+                timestampMillis = System.currentTimeMillis(),
+                targetRir = null,
+                durationSec = result.durationSec,
+                distanceMeters = result.distanceMeters,
+                effort = result.effort?.toDbText()
+            )
+        )
+    }
+
+    override suspend fun getLastCardioResult(exerciseId: Long): CardioResult? =
+        exercisePerformanceDao.getLastPerformanceForExercise(exerciseId)?.let {
+            it.durationSec?.let { sec -> CardioResult(sec, it.distanceMeters, cardioEffortFromDb(it.effort)) }
+        }
 
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) {
         exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
@@ -116,6 +162,10 @@ class WorkoutRepositoryImpl(
         exercisePerformanceDao.deleteSetAndRenumber(workoutId, exerciseId, setNumber)
     }
 
+    override suspend fun removeExerciseFromWorkout(workoutId: Long, exerciseId: Long) {
+        exercisePerformanceDao.deleteForExercise(workoutId, exerciseId)
+    }
+
     // Performances cascade (FK workoutLogId ON DELETE CASCADE), so one delete removes the whole session.
     override suspend fun discardWorkout(workoutId: Long) {
         workoutLogDao.deleteById(workoutId)
@@ -123,8 +173,23 @@ class WorkoutRepositoryImpl(
 
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> =
         exercisePerformanceDao.getPreviousSessionSets(exerciseId, excludeWorkoutId).map {
-            PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved)
+            PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
         }
+
+    override suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<PreviousSet> =
+        exercisePerformanceDao.getPreviousSessionSetsBefore(exerciseId, excludeWorkoutId, beforeMillis).map {
+            PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
+        }
+
+    override suspend fun replaceWorkout(workoutId: Long, exercises: List<EditedExercise>, times: WorkoutTimes?) {
+        val workout = workoutLogDao.getById(workoutId) ?: return
+        val base = exercisePerformanceDao.getForWorkout(workoutId).minOfOrNull { it.timestampMillis } ?: workout.startedAtMillis
+        // One transaction (replaceWorkoutSets). No readiness call anywhere: the saved assessment is the one made before
+        // this workout; PRs, volume, history, charts and the next readiness RIR signal read the sets live.
+        exercisePerformanceDao.replaceWorkoutSets(
+            workoutId, toPerformanceEntities(workoutId, exercises, base), times?.let { it.startMillis to it.endMillis }
+        )
+    }
 
     override suspend fun buildPerformanceLogForExercise(
         exerciseId: Long,

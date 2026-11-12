@@ -63,6 +63,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setAutoWarmups(enabled) }
     }
 
+    fun setShowRirAdvanced(enabled: Boolean) {
+        viewModelScope.launch { repository.setShowRirAdvanced(enabled) }
+    }
+
     fun setBarWeight(kg: Double) {
         viewModelScope.launch { repository.setBarWeightKg(kg) }
     }
@@ -111,6 +115,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             viewModel::setDefaultRestCompound, viewModel::setDefaultRestIsolation,
             onRestNotifications = viewModel::setRestNotifications,
             onTheme = viewModel::setTheme,
+            onShowRirAdvanced = viewModel::setShowRirAdvanced,
             notificationsBlocked = notificationsBlocked,
             onOpenNotificationSettings = {
                 context.startActivity(
@@ -135,6 +140,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     onRestNotifications: (Boolean) -> Unit = {},
     onTheme: (ThemeChoice) -> Unit = {},
+    onShowRirAdvanced: (Boolean) -> Unit = {},
     notificationsBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {}
 ) {
@@ -163,6 +169,27 @@ fun SettingsContent(
             Switch(
                 checked = settings.autoWarmups,
                 onCheckedChange = onAutoWarmups,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
+                    uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,
+                    uncheckedBorderColor = AutoFitTheme.colors.Outline
+                )
+            )
+        }
+        SectionDivider()
+
+        // Beginners (New / Some experience) never see RIR unless they switch this on; everyone else always does.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Show RIR (advanced)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Reps in reserve: how many more reps you could have done",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Switch(
+                checked = settings.showRirAdvanced,
+                onCheckedChange = onShowRirAdvanced,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
                     uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,

@@ -12,6 +12,8 @@ fun AiFailureReason.userMessage(): String = when (this) {
     AiFailureReason.INVALID_RESPONSE -> "The AI's answer couldn't be read. Try again."
     AiFailureReason.HALLUCINATED_EXERCISE ->
         "The AI suggested an exercise that isn't in your library, so it was rejected for safety."
+    AiFailureReason.INVALID_ROUTINE_STRUCTURE ->
+        "The AI's routine didn't meet AutoFit's training rules, so it wasn't saved. Try again."
     AiFailureReason.UNKNOWN -> "Something went wrong with the AI request. Try again."
 }
 

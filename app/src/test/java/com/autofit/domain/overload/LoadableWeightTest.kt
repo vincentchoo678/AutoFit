@@ -69,7 +69,7 @@ class LoadableWeightTest {
     // 6-8. Through the single entry point
     private val entry = PrescribeOverloadUseCase()
     private fun log(weight: Float, rir: Float = 2f, reps: Int = 8, reds: Int = 0) =
-        PerformanceLog("Bench", weight, reps, rir, 2f, ExperienceLevel.INTERMEDIATE, reds)
+        PerformanceLog("Bench", weight, reps, rir, 2f, ExperienceLevel.CONSISTENT, reds)
     private fun sets(kg: Float) = listOf(PreviousSet(1, kg, 8, 2f))
     private fun run(log: PerformanceLog, level: ReadinessLevel, loadable: LoadableSettings?) =
         entry(log, sets(log.lastWeightKg), false, 6, 10, 2f, level, loadable)

@@ -60,6 +60,116 @@ class DaoRulesTest {
         ExercisePerformanceEntity(workoutLogId = workoutId, exerciseId = exerciseId, setNumber = n, weightKg = kg, reps = 5, rirAchieved = 2f, timestampMillis = t)
     )
 
+    // ---------------------------------------------------------------------------------------------- edit workout
+
+    @Test fun replaceWorkoutSets_replacesTheRows_andKeepsTheWorkoutRowFields() = runBlocking {
+        val bench = exercise("Bench")
+        val w = logs.insert(WorkoutLogEntity(routineDayName = "Push", startedAtMillis = 1_000, completedAtMillis = 5_000, routineId = 9, importSource = "STRONG_CSV", importBatchId = "b1"))
+        set(w, bench, 1, 100f, 1_100); set(w, bench, 2, 100f, 1_200); set(w, bench, 3, 100f, 1_300)
+        perf.replaceWorkoutSets(
+            w,
+            listOf(
+                ExercisePerformanceEntity(workoutLogId = 0, exerciseId = bench, setNumber = 1, weightKg = 102.5f, reps = 5, rirAchieved = 2f, timestampMillis = 1_100),
+                ExercisePerformanceEntity(workoutLogId = 0, exerciseId = bench, setNumber = 2, weightKg = 102.5f, reps = 4, rirAchieved = null, timestampMillis = 1_101, rirSource = null)
+            ),
+            times = null
+        )
+        val rows = perf.getForWorkout(w)
+        assertEquals(listOf(102.5f, 102.5f), rows.map { it.weightKg })
+        assertEquals(listOf(1, 2), rows.map { it.setNumber })
+        assertTrue(rows.all { it.workoutLogId == w })
+        val log = logs.getById(w)!!
+        assertEquals(1_000L, log.startedAtMillis) // times untouched when none are given
+        assertEquals(5_000L, log.completedAtMillis)
+        assertEquals(9L, log.routineId)
+        assertEquals("STRONG_CSV", log.importSource)
+        assertEquals("b1", log.importBatchId)
+    }
+
+    @Test fun replaceWorkoutSets_updatesTheTimes_onlyWhenGiven() = runBlocking {
+        val bench = exercise("Bench")
+        val w = workout(1_000, 5_000)
+        set(w, bench, 1, 100f, 1_100)
+        val row = ExercisePerformanceEntity(workoutLogId = 0, exerciseId = bench, setNumber = 1, weightKg = 100f, reps = 5, rirAchieved = 2f, timestampMillis = 1_100)
+        perf.replaceWorkoutSets(w, listOf(row), times = 2_000L to 6_000L)
+        assertEquals(2_000L, logs.getById(w)!!.startedAtMillis)
+        assertEquals(6_000L, logs.getById(w)!!.completedAtMillis)
+    }
+
+    @Test fun replaceWorkoutSets_isOneTransaction_aFailedInsertLeavesNothingPartial() = runBlocking {
+        val bench = exercise("Bench")
+        val w = workout(1_000, 5_000)
+        set(w, bench, 1, 100f, 1_100); set(w, bench, 2, 105f, 1_200)
+        val good = ExercisePerformanceEntity(workoutLogId = 0, exerciseId = bench, setNumber = 1, weightKg = 200f, reps = 1, rirAchieved = 0f, timestampMillis = 1_100)
+        val bad = good.copy(exerciseId = 9_999, setNumber = 2) // no such exercise: the RESTRICT foreign key fails mid-transaction
+        try {
+            perf.replaceWorkoutSets(w, listOf(good, bad), times = 2_000L to 6_000L)
+            fail("the insert of an unknown exercise should have failed")
+        } catch (expected: SQLiteConstraintException) {
+        }
+        // The DELETE that ran first is rolled back, and the times were never changed.
+        assertEquals(listOf(100f, 105f), perf.getForWorkout(w).map { it.weightKg })
+        assertEquals(1_000L, logs.getById(w)!!.startedAtMillis)
+        assertEquals(5_000L, logs.getById(w)!!.completedAtMillis)
+    }
+
+    @Test fun previousSetsBefore_isTheSessionBeforeThisWorkout_notANewerOne() = runBlocking {
+        val bench = exercise("Bench")
+        val older = workout(1_000, 2_000)
+        val edited = workout(10_000, 11_000)
+        val newer = workout(20_000, 21_000)
+        set(older, bench, 1, 70f, 1_500); set(edited, bench, 1, 80f, 10_500); set(newer, bench, 1, 90f, 20_500)
+        // The live query would pick the newest OTHER workout (90 kg); edit mode must pick the one before.
+        assertEquals(90f, perf.getPreviousSessionSets(bench, edited).single().weightKg, 0f)
+        assertEquals(70f, perf.getPreviousSessionSetsBefore(bench, edited, 10_000).single().weightKg, 0f)
+        assertTrue(perf.getPreviousSessionSetsBefore(bench, older, 1_000).isEmpty()) // nothing before the first workout
+    }
+
+    @Test fun anEditedWorkout_feedsTheLastPerformance_andKeepsItsExerciseOrder() = runBlocking {
+        val bench = exercise("Bench")
+        val row = exercise("Row")
+        val w = workout(1_000, 5_000)
+        set(w, bench, 1, 100f, 1_100); set(w, row, 1, 60f, 1_200)
+        perf.replaceWorkoutSets(
+            w,
+            listOf(
+                ExercisePerformanceEntity(workoutLogId = 0, exerciseId = row, setNumber = 1, weightKg = 62.5f, reps = 8, rirAchieved = 2f, timestampMillis = 1_100),
+                ExercisePerformanceEntity(workoutLogId = 0, exerciseId = bench, setNumber = 1, weightKg = 102.5f, reps = 5, rirAchieved = 2f, timestampMillis = 1_101)
+            ),
+            times = null
+        )
+        assertEquals(102.5f, perf.getLastPerformanceForExercise(bench)!!.weightKg, 0f)
+        assertEquals(62.5f, perf.getLastPerformanceForExercise(row)!!.weightKg, 0f)
+        val order = logs.getWithPerformances(w)!!.performances.sortedWith(compareBy({ it.timestampMillis }, { it.id })).map { it.exerciseId }
+        assertEquals(listOf(row, bench), order)
+    }
+
+    // beginner effort: one tap writes the estimate onto every WORKING set of one exercise in one workout.
+    @Test fun effortTap_updatesEveryWorkingSetOfThatExerciseOnly() = runBlocking {
+        val bench = exercise("Bench")
+        val row = exercise("Row")
+        val w1 = workout(1_000, null)
+        val w2 = workout(2_000, null)
+        set(w1, bench, 1, 80f, 1_100); set(w1, bench, 2, 80f, 1_200); set(w1, row, 1, 60f, 1_300); set(w2, bench, 1, 80f, 2_100)
+        perf.setEffortForExercise(w1, bench, 3f, "EFFORT_TAP")
+        val rows = perf.getForWorkout(w1)
+        assertTrue(rows.filter { it.exerciseId == bench }.all { it.rirAchieved == 3f && it.rirSource == "EFFORT_TAP" })
+        assertTrue(rows.filter { it.exerciseId == row }.all { it.rirAchieved == 2f && it.rirSource == null }) // other exercise untouched
+        assertTrue(perf.getForWorkout(w2).all { it.rirAchieved == 2f && it.rirSource == null }) // other workout untouched
+        perf.setEffortForExercise(w1, bench, 0f, "EFFORT_TAP") // a changed tap overwrites
+        assertTrue(perf.getForWorkout(w1).filter { it.exerciseId == bench }.all { it.rirAchieved == 0f })
+        perf.setEffortForExercise(w1, bench, null, null) // clearing
+        assertTrue(perf.getForWorkout(w1).filter { it.exerciseId == bench }.all { it.rirAchieved == null && it.rirSource == null })
+    }
+
+    @Test fun effortTap_neverTouchesACardioRow() = runBlocking {
+        val bike = exercise("Bike")
+        val w = workout(1_000, null)
+        perf.insert(ExercisePerformanceEntity(workoutLogId = w, exerciseId = bike, setNumber = 1, weightKg = 0f, reps = 0, rirAchieved = null, timestampMillis = 1_100, durationSec = 1200))
+        perf.setEffortForExercise(w, bike, 3f, "EFFORT_TAP")
+        assertNull(perf.getForWorkout(w).single().rirAchieved)
+    }
+
     // ---------------------------------------------------------------------------------------------- 1
 
     @Test fun progressionReads_useCompletedWorkoutsOnly() = runBlocking {
