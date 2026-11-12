@@ -116,7 +116,7 @@ workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tes
 4. HTTP error mapping (429 / 529 / timeouts) is unit-tested only. One emulator (Pixel 8, API 37) for all instrumented tests.
 5. Muscle groups are broad (Arms, Legs), so swap lists can mix them. Library lacks some gym staples (e.g. Chest Dip, Back Extension).
 6. Imported custom exercises are never sent to the AI, so imported history only partly informs generation.
-7. Measured 12 Nov: 3 of 5 generations needed the repair call (8 calls for 5 taps) because soft rep ranges (8-15, 12-20) broke the hard width rule; fixed by routine-prompt-v3 (re-measure after).
+7. Repair calls, measured 12 Nov: prompt v2 needed a repair in 3 of 5 generations (8 calls for 5 taps) because soft rep ranges (8-15, 12-20) broke the hard width rule; after routine-prompt-v3, 0 of 6 (6 calls for 6 taps). Not a gap any more; keep as an evaluation result.
 8. Rest notification uses the `specialUse` foreground-service type (Play Console declaration needed if published).
 9. Dumbbells and machines keep 1.25 kg rounding; only barbells snap to loadable weights. A manual workout time cannot cross midnight.
 10. The free-text "Anything to mention?" box was not built (it would add user text to the AI payload).
