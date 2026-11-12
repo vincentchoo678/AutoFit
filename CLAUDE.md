@@ -88,6 +88,9 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
     - Build: `.\gradlew.bat assembleDebug`
     - Unit tests: `.\gradlew.bat testDebugUnitTest`
     - Clean: `.\gradlew.bat clean`
+    - Instrumented tests: NEVER use `connectedDebugAndroidTest` (or any Gradle `connected*` task): it uninstalls the
+      app and wipes the owner's emulator data. Run `.\gradlew.bat assembleDebug assembleDebugAndroidTest`, install both
+      APKs with `adb install -r`, then `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`.
 
 ## 6. Coding standards
 
