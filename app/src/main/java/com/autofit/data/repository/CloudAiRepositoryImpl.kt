@@ -1,5 +1,7 @@
 package com.autofit.data.repository
 
+import android.util.Log
+import com.autofit.BuildConfig
 import com.autofit.data.ai.AiClient
 import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
@@ -18,7 +20,9 @@ class CloudAiRepositoryImpl(
     private val aiClient: AiClient,
     private val payloadBuilder: RoutinePayloadBuilder,
     private val validateGeneratedRoutine: ValidateGeneratedRoutineUseCase,
-    private val validateStructure: ValidateRoutineStructureUseCase = ValidateRoutineStructureUseCase()
+    private val validateStructure: ValidateRoutineStructureUseCase = ValidateRoutineStructureUseCase(),
+    /** Diagnostics only: the repair note text, never the payload or profile. Shows in the same logcat filter as the client. */
+    private val log: (String) -> Unit = { if (BuildConfig.DEBUG) Log.w("ClaudeAiClient", it) }
 ) : CloudAiRepository {
 
     /**
@@ -41,6 +45,8 @@ class CloudAiRepositoryImpl(
             outcome as Attempt.StructureProblem
             structureFailure = outcome.failure
             repairNote = outcome.note
+            // Only when a repair call will actually follow.
+            if (attempt < AutoFitConstants.MAX_GENERATION_ATTEMPTS) log("DEBUG repair: ${outcome.note}")
         }
         return structureFailure ?: AiOutcome.Failure(AiFailureReason.UNKNOWN, "No attempt was made")
     }

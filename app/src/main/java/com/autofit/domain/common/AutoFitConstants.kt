@@ -312,7 +312,7 @@ object AutoFitConstants {
     const val HYPERTROPHY_ISOLATION_REPS_A_LOW = 10
     const val HYPERTROPHY_ISOLATION_REPS_A_HIGH = 15
     const val HYPERTROPHY_ISOLATION_REPS_B_LOW = 12
-    const val HYPERTROPHY_ISOLATION_REPS_B_HIGH = 20
+    const val HYPERTROPHY_ISOLATION_REPS_B_HIGH = 18
     const val STRENGTH_MAIN_REPS_LOW = 3
     const val STRENGTH_MAIN_REPS_HIGH = 6
     const val STRENGTH_COMPOUND_REPS_LOW = 5
@@ -325,9 +325,9 @@ object AutoFitConstants {
     const val GENERAL_ISOLATION_REPS_HIGH = 15
     /** Bodyweight: easy variations 8-15 or 12-20, hard variations 5-10 or 6-12. */
     const val BODYWEIGHT_EASY_REPS_A_LOW = 8
-    const val BODYWEIGHT_EASY_REPS_A_HIGH = 15
+    const val BODYWEIGHT_EASY_REPS_A_HIGH = 14
     const val BODYWEIGHT_EASY_REPS_B_LOW = 12
-    const val BODYWEIGHT_EASY_REPS_B_HIGH = 20
+    const val BODYWEIGHT_EASY_REPS_B_HIGH = 18
     const val BODYWEIGHT_HARD_REPS_A_LOW = 5
     const val BODYWEIGHT_HARD_REPS_A_HIGH = 10
     const val BODYWEIGHT_HARD_REPS_B_LOW = 6

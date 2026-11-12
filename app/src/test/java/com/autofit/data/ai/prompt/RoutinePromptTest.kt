@@ -19,7 +19,14 @@ class RoutinePromptTest {
 
     private val prompt = buildRoutineSystemPrompt()
 
-    @Test fun version_isTwo() = assertEquals(2, ROUTINE_PROMPT_VERSION)
+    @Test fun version_isThree() = assertEquals(3, ROUTINE_PROMPT_VERSION)
+
+    @Test fun softRepRanges_fitTheHardWidthRule_inTheText() {
+        assertTrue(prompt.contains("12-18"))
+        assertTrue(prompt.contains("8-14"))
+        assertFalse(prompt.contains("8-15"))
+        assertFalse(prompt.contains("12-20"))
+    }
 
     @Test fun sections_appearInTheSpecOrder() {
         val positions = ROUTINE_PROMPT_SECTIONS.mapIndexed { i, title ->

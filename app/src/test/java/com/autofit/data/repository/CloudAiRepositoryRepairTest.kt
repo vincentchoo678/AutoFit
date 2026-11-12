@@ -51,8 +51,11 @@ class CloudAiRepositoryRepairTest {
     )
     private val profile = UserProfile(ExperienceLevel.CONSISTENT, TrainingGoal.STRENGTH, 4, TrainingLocation.HOME, emptySet())
 
+    private val logged = mutableListOf<String>()
+
     private fun repo(client: FakeAiClient) = CloudAiRepositoryImpl(
-        client, RoutinePayloadBuilder(FakeWorkoutRepo(), library), ValidateGeneratedRoutineUseCase(ValidateExerciseNameUseCase(library))
+        client, RoutinePayloadBuilder(FakeWorkoutRepo(), library), ValidateGeneratedRoutineUseCase(ValidateExerciseNameUseCase(library)),
+        log = { logged += it }
     )
 
     private fun strength(name: String) = AiRoutineExerciseDto("STRENGTH", name, 3, 8, 12, 2f, 0, "NONE")
@@ -77,6 +80,16 @@ class CloudAiRepositoryRepairTest {
         assertEquals(2, client.calls)
         assertNull(client.repairNotes[0])
         assertTrue(client.repairNotes[1]!!.contains("Day count was 6, must be 4."))
+    }
+
+    @Test fun repairPath_logsTheNoteOnce_andAFirstTrySuccessLogsNothing() = runBlocking {
+        repo(FakeAiClient(listOf(routine(4)))).generateRoutine(profile)
+        assertTrue(logged.isEmpty())
+
+        val client = FakeAiClient(listOf(routine(6), routine(4)))
+        repo(client).generateRoutine(profile)
+        assertEquals(1, logged.size)
+        assertEquals("DEBUG repair: ${client.repairNotes[1]}", logged.single())
     }
 
     @Test fun bothAnswersWrong_isInvalidRoutineStructure_afterExactlyTwoCalls() = runBlocking {

@@ -1,4 +1,6 @@
-# AutoFit training principles (v0.4, owner-approved)
+# AutoFit training principles (v0.5, owner-approved)
+
+Changelog: v0.5 soft rep ranges fitted inside the hard width rule.
 
 Save as `docs/training-principles.md`. This is the source of truth for (a) the routine-generation system prompt and (b) the local post-generation quality checks. Edit the values here first; the spec copies them into `AutoFitConstants` and the prompt.
 
@@ -73,10 +75,10 @@ Local check uses the library's 6 groups (Chest, Back, Shoulders, Arms, Legs, Cor
 - **[H]** Rep range width (`high - low`) between 2 and 6, so the on-phone progression (add a rep, then add load) has room to work.
 | Goal | Compound lifts | Isolation / accessories | Target RIR (beginner / intermediate) |
 |---|---|---|---|
-| Hypertrophy | 6-10 or 8-12 | 10-15 or 12-20 | compounds 2-3 / 1-2; isolation 1-2 / 0-2 |
+| Hypertrophy | 6-10 or 8-12 | 10-15 or 12-18 | compounds 2-3 / 1-2; isolation 1-2 / 0-2 |
 | Strength | main lifts 3-6, other compounds 5-8 | 8-12 | main lifts 2-3 / 1-2; others 2 / 1-2 |
 | General fitness | 8-12 | 10-15 | 2-3 / 2 |
-- Bodyweight exercises that most users can do for many reps (push-ups, squats, lunges): 8-15 or 12-20; hard variations (pull-ups, pike push-ups, archer push-ups): 5-10 or 6-12.
+- Bodyweight exercises that most users can do for many reps (push-ups, squats, lunges): 8-14 or 12-18; hard variations (pull-ups, pike push-ups, archer push-ups): 5-10 or 6-12.
 
 ## 6. Exercise selection
 - **[H]** Every name exactly from `allowedExercises` (enforced by structured output + the existing guardrail).

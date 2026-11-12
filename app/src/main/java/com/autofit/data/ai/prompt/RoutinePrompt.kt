@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
  * Version of the routine prompt text. Bump it whenever the text or the schema convention changes; the report records
  * the version next to each example routine (it is deliberately NOT stored in the database).
  */
-const val ROUTINE_PROMPT_VERSION = 2
+const val ROUTINE_PROMPT_VERSION = 3
 
 /** The warning that goes with the example routine; tests check it is there. */
 const val PROMPT_EXAMPLE_WARNING = "Example only: never copy its names unless they are in your allowed lists."
