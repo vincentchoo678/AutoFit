@@ -69,6 +69,14 @@ class RoutineFoldersTest {
     }
     @Test fun relative_aFutureTime_isToday() = assertEquals("Today", text(now + 3 * 24 * 3600 * 1000L))
 
+    // ---- dropAction (drag a card onto a target) ----
+
+    @Test fun drop_onAnotherFolder_moves() = assertEquals(DropAction.Move(2L), dropAction(routineFolderId = 1L, targetFolderId = 2L))
+    @Test fun drop_fromAFolderOntoMyRoutines_unfiles() = assertEquals(DropAction.Move(null), dropAction(1L, null))
+    @Test fun drop_fromMyRoutinesOntoAFolder_files() = assertEquals(DropAction.Move(3L), dropAction(null, 3L))
+    @Test fun drop_onItsOwnFolder_isANoOp() = assertEquals(DropAction.NoOp, dropAction(5L, 5L))
+    @Test fun drop_noFolderOntoNoFolder_isANoOp() = assertEquals(DropAction.NoOp, dropAction(null, null))
+
     // ---- lastDoneByRoutine ----
 
     private fun workout(id: Long, routineId: Long?, finishedMillis: Long, imported: Boolean = false) = CompletedWorkout(

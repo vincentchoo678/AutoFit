@@ -45,6 +45,19 @@ fun FolderNameCheck.message(): String? = when (this) {
     FolderNameCheck.Duplicate -> "You already have a folder with that name."
 }
 
+/** What dropping a routine card on a target does. */
+sealed interface DropAction {
+    /** File the routine in [folderId]; null = "My routines" (no folder). */
+    data class Move(val folderId: Long?) : DropAction
+
+    /** Nothing happens (dropped on the folder it is already in). */
+    data object NoOp : DropAction
+}
+
+/** Dropping on the routine's own folder (or no folder onto no folder) does nothing; anything else moves it. */
+fun dropAction(routineFolderId: Long?, targetFolderId: Long?): DropAction =
+    if (routineFolderId == targetFolderId) DropAction.NoOp else DropAction.Move(targetFolderId)
+
 /** "Today", "Yesterday", "<n> days ago" up to 13 days, then "<d MMM>". Null time = "Not done yet". */
 fun relativeDateText(
     lastMillis: Long?,

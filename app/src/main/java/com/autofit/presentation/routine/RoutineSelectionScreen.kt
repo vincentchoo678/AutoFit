@@ -28,6 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,7 +107,9 @@ class RoutineTabActions(
     val onRenameFolder: (folderId: Long) -> Unit = {},
     val onDeleteFolder: (folderId: Long) -> Unit = {},
     val onMoveRoutine: (routineId: Long) -> Unit = {},
-    val onToggleMyRoutines: () -> Unit = {}
+    val onToggleMyRoutines: () -> Unit = {},
+    /** A card was dropped on a folder (id) or on "My routines" (null). True = the routine really moved. */
+    val onDropRoutine: (routineId: Long, targetFolderId: Long?) -> Boolean = { _, _ -> false }
 )
 
 private enum class PendingAction {
@@ -188,18 +194,37 @@ fun RoutineSelectionScreen(
         },
         onDeleteFolder = { id -> folderTargetId = id; pending = PendingAction.DELETE_FOLDER },
         onMoveRoutine = { id -> targetId = id; pending = PendingAction.MOVE_ROUTINE },
-        onToggleMyRoutines = viewModel::toggleMyRoutines
+        onToggleMyRoutines = viewModel::toggleMyRoutines,
+        onDropRoutine = viewModel::dropRoutine
     )
+
+    // "Moved <name> to <folder>" with Undo after a drag. The ViewModel clears it after REMOVE_UNDO_MS, which also
+    // cancels this snackbar (same pattern as "Removed <exercise>" on the workout screen).
+    val snackbarHost = remember { SnackbarHostState() }
+    val lastMove = uiState.lastMove
+    LaunchedEffect(lastMove?.token) {
+        if (lastMove != null) {
+            val result = snackbarHost.showSnackbar(
+                message = "Moved ${lastMove.name} to ${lastMove.targetName}",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Indefinite
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoMove()
+        }
+    }
 
     // A tab root has no back arrow (like Today, History, Profile); system Back is handled by the BackHandler above and
     // the nav host. Inside another routine's day grid, "Back to routines" in the content returns to the overview.
-    Column(modifier.fillMaxSize()) {
-        RoutineHomeContent(
-            state = uiState,
-            profile = userProfile,
-            actions = actions,
-            modifier = Modifier.weight(1f)
-        )
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            RoutineHomeContent(
+                state = uiState,
+                profile = userProfile,
+                actions = actions,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter))
     }
 
     val shown = uiState.shown
@@ -324,7 +349,10 @@ fun RoutineSelectionScreen(
             AlertDialog(
                 onDismissRequest = { pending = null },
                 containerColor = AutoFitTheme.colors.Surface,
-                title = { Text("Delete ${folder?.name ?: "this folder"}? Its ${plural(count, "routine", "routines")} move to My routines.") },
+                title = {
+                    val verb = if (count == 1) "moves" else "move"
+                    Text("Delete ${folder?.name ?: "this folder"}? Its ${plural(count, "routine", "routines")} $verb to My routines.")
+                },
                 confirmButton = {
                     TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
                         pending = null

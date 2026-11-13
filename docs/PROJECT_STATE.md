@@ -1,6 +1,6 @@
 # AutoFit: project state and handoff
 
-Last updated: 12 Nov 2026, after routine-prompt (+ fix) and import-fix. **If this file disagrees with the code, the code wins**; fix this file.
+Last updated: 13 Nov 2026, after routine-drag. **If this file disagrees with the code, the code wins**; fix this file.
 Rules for the coding agent: `CLAUDE.md` (the contract). Training rules: `docs/training-principles.md` (v0.4). Each change has a `docs/<name>-spec.md`
 and a `docs/reports/<name>-report.md`; the reports hold the details this file only summarises.
 
@@ -8,11 +8,15 @@ and a `docs/reports/<name>-report.md`; the reports hold the details this file on
 - Deadline: FYP Project II, about 9 Dec 2026. Planned code freeze: **21 Nov** (bug fixes only after that).
 - Rubric: system 50, report 30, presentation 10, progress 10. AI use must be disclosed in the report.
 - **Done and committed** (all checked on the emulator by the owner): everything up to quality-tests (see section 6), then cardio, workout-flex,
-  strong-import, progress-polish (+ fix), profile-v2, beginner-effort, edit-workout, routine-prompt (+ fix), import-fix.
-- **Tests (12 Nov): 1030 JVM unit tests, 92 instrumented, all passing** (instrumented: migrations, DAO/SQL rules, import rules, Compose UI smoke).
+  strong-import, progress-polish (+ fix), profile-v2, beginner-effort, edit-workout, routine-prompt (+ fix), import-fix,
+  routine-prompt-v3, nav-regenerate-fix, nfr-release (evidence, security audit, perf script), release-docs (R8, README, user guide),
+  demo-mode (debug), ui-polish-2, routine-tweaks, history-routine, routine-folders (DB v13), routine-drag.
+- **Tests (13 Nov): 1,120 JVM unit tests, 112 instrumented, all passing** (instrumented: migrations, DAO/SQL rules, import rules, Compose UI
+  smoke, NFR-01 maths timing). Lint: 0 errors.
   Inventory: `docs/reports/test-inventory.md` (last regenerated at strong-import; regenerate before the testing chapter).
-- **Remaining specs:** `adherence-review-spec.md` (ONLY after supervisor approval), `nfr-release-spec.md` (NFR timing, real token logging from the
-  API `usage` field, release build, README). Optional: add Chest Dip / Back Extension to the library; local "How to" sheet (free-exercise-db, public
+- **Open owner checks:** release APK smoke test + release perf re-run on a SECOND emulator (release-docs checklist).
+- **Remaining spec:** `adherence-review-spec.md` (ONLY after supervisor approval; meeting about 16 Nov; drop to future work if later than ~17 Nov).
+  NFR evidence: `docs/reports/nfr-evidence.md`, `security-audit.md`, `perf-results.md`. Optional: add Chest Dip / Back Extension to the library; local "How to" sheet (free-exercise-db, public
   domain); fully local swap (compare against the AI swap for the report).
 - **Other to-dos:** supervisor meeting (`docs/supervisor-meeting-checklist.md`: AI-use disclosure, cardio scope change, adherence-review approval,
   NFR-02 token reframing); GitHub v1.0.0 private repo (secret scan first, never commit `local.properties`); report (architecture and readiness
@@ -62,12 +66,12 @@ Clean Architecture + MVVM + Repository, manual DI in `AutoFitApplication`.
 - Other pieces unchanged since 4 Nov: resume logic (12 h), routines library (many routines, one active), smart workout (warm-ups, plates, loadable
   barbell snap), rest notification service, dark mode palette, Health Connect debug seeder (debug builds only).
 
-## 4. Database (Room v12, schemas in `app/schemas/`, all migrations in `AppDatabase.MIGRATIONS`, each covered by `MigrationTest`)
+## 4. Database (Room v13, schemas in `app/schemas/`, all migrations in `AppDatabase.MIGRATIONS`, each covered by `MigrationTest`)
 Tables: `workout_logs`, `exercise_performances` (one row per set; a cardio log is one row), `readiness_history`, `master_exercises` (206 seeded:
 184 strength + 22 cardio, plus custom), `exercise_swap_cache`, `saved_routines`, `user_profile` (single row), `body_measurements`.
 Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchieved`, `durationSec`, `distanceMeters`, `effort`); 9->10 import
 (`importSource`, `importBatchId` + index); 10->11 profile-v2 (BEGINNER->SOME, INTERMEDIATE->CONSISTENT; `dailyActivity`, `age`, `gender`);
-11->12 beginner-effort (`rirSource`). No destructive migration; the library is synced by name at every start, ids preserved.
+11->12 beginner-effort (`rirSource`); 12->13 routine-folders (`routine_folders` table, nullable `saved_routines.folderId`, no FK). No destructive migration; the library is synced by name at every start, ids preserved.
 
 ## 5. Behaviour decisions (documented, do not "fix" without asking)
 - Readiness: worst signal wins (RHR deviation vs 7-day baseline: <=3 % fresh, <=7 % moderate, >7 % fatigued; RIR delta: >=0, >=-1, < -1).
@@ -109,6 +113,17 @@ workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tes
 - Owner's Strong export: 6,200 rows, 462 workouts, 86 exercise names; after import-fix about 62 auto-match and 24 go to review.
 - Health Connect passed with seeded data on 4 Nov (Green / Yellow / Red, deload, revoke degrades to RIR-only).
 
+## 7b. Added 13 Nov (details in the reports)
+- Demo mode (debug builds only): Settings scenarios Off / Green / Yellow / Red / Deload replace the RHR and effort INPUTS via the
+  `ReadinessSignalOverride` port; the real maths runs; scenario preview table; banner; demo values never saved to readiness history.
+- Build from history (local, no AI): New routine -> From my history; days from the most recent session of each picked workout name
+  (last 56 days), fitted to the hard rules, reviewed in the editor. AI payload now keeps sets without RIR (imported, untapped beginner sets);
+  `avgRir` is omitted when unknown. Measured: +166 input tokens with real imported history.
+- Routine folders (DB v13) with collapsible two-column card grids, "My routines", move via menu or long-press drag and drop with Undo.
+- Backup rules exclude the database and preferences from cloud backup (NFR-04). Release build with R8: 2.5 MB (debug 22.6 MB).
+- UI: tab re-tap returns to the tab root; green "done" tokens (Today circles, weekly bars, calendar); generation progress bar with stages
+  (an estimate); day sheet footer pinned; reminders card only in the editor.
+
 ## 8. Known gaps and limitations (for the report)
 1. Bodyweight progression is rep-based only; no progression to harder variations.
 2. Health Connect verified with seeded data only, not a real wearable. Two workouts on one day share one readiness row.
@@ -120,6 +135,10 @@ workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tes
 8. Rest notification uses the `specialUse` foreground-service type (Play Console declaration needed if published).
 9. Dumbbells and machines keep 1.25 kg rounding; only barbells snap to loadable weights. A manual workout time cannot cross midnight.
 10. The free-text "Anything to mention?" box was not built (it would add user text to the AI payload).
+11. Drag and drop of routines does not auto-scroll near the screen edges (collapse folders to keep targets on screen).
+12. The demo scenario preview copies the Workout screen's input wiring; a later change there must be mirrored.
+13. Green "done" colour departs from the mockups' "colour only for readiness" rule (deliberate, owner decision 13 Nov).
+14. History scrolling: 23 % janky frames in the debug build (release re-measure pending).
 
 ## 9. Design assets
 Mockups `docs/design/ui-design-v3/` (11 SVG screens). Report screenshots go in `docs/screenshots/`, named after the mockup number, in light and dark.

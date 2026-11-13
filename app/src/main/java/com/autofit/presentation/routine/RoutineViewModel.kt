@@ -3,6 +3,7 @@ package com.autofit.presentation.routine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.history.CompletedWorkout
 import com.autofit.domain.history.HistoryRepository
 import com.autofit.domain.model.AiOutcome
@@ -12,10 +13,12 @@ import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.routine.DropAction
 import com.autofit.domain.routine.RoutineFolder
 import com.autofit.domain.routine.RoutineLibrary
 import com.autofit.domain.routine.RoutineSource
 import com.autofit.domain.routine.SavedRoutine
+import com.autofit.domain.routine.dropAction
 import com.autofit.domain.routine.historyWindowStartMillis
 import com.autofit.domain.routine.lastDoneByDay
 import com.autofit.domain.routine.lastDoneByRoutine
@@ -23,11 +26,24 @@ import com.autofit.domain.settings.SettingsRepository
 import com.autofit.presentation.common.routineGenerationMessage
 import com.autofit.presentation.workout.PlannedExercise
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/**
+ * A routine just moved by dragging it: the snackbar says "Moved <name> to <targetName>" and offers Undo, which moves it
+ * back to [previousFolderId]. [token] makes each move distinct so the snackbar restarts.
+ */
+data class MovedRoutine(
+    val token: Long,
+    val routineId: Long,
+    val name: String,
+    val targetName: String,
+    val previousFolderId: Long?
+)
 
 /** "Make <name> your active routine?" after a new routine was saved without becoming active. */
 data class ActivationPrompt(val routineId: Long, val name: String)
@@ -65,7 +81,9 @@ data class RoutineUiState(
     /** routineId -> latest completed-workout millis; absent means never done (the "Last done" line on a card). */
     val lastDoneByRoutine: Map<Long, Long> = emptyMap(),
     /** The "My routines" block (routines in no folder) is collapsed; stored in settings. */
-    val myRoutinesCollapsed: Boolean = false
+    val myRoutinesCollapsed: Boolean = false,
+    /** The last routine moved by drag and drop, offered for Undo for [AutoFitConstants.REMOVE_UNDO_MS]. */
+    val lastMove: MovedRoutine? = null
 ) {
     val active: SavedRoutine? get() = routines.firstOrNull { it.isActive }
 
@@ -170,6 +188,39 @@ class RoutineViewModel(
     /** [folderId] null = "No folder". */
     fun moveRoutine(routineId: Long, folderId: Long?) {
         viewModelScope.launch { routineRepository.moveRoutine(routineId, folderId) }
+    }
+
+    private var moveCounter = 0L
+
+    /**
+     * A card was dropped on a folder ([targetFolderId]) or on "My routines" (null). Returns true only when the routine
+     * really moved (not for its own folder, nor an unknown id); then [RoutineUiState.lastMove] offers Undo.
+     */
+    fun dropRoutine(routineId: Long, targetFolderId: Long?): Boolean {
+        val state = _uiState.value
+        val routine = state.routines.firstOrNull { it.id == routineId } ?: return false
+        if (dropAction(routine.folderId, targetFolderId) is DropAction.NoOp) return false
+
+        val token = ++moveCounter
+        val targetName = targetFolderId?.let { id -> state.folders.firstOrNull { it.id == id }?.name } ?: MY_ROUTINES
+        viewModelScope.launch { routineRepository.moveRoutine(routineId, targetFolderId) }
+        _uiState.update { it.copy(lastMove = MovedRoutine(token, routineId, routine.name, targetName, routine.folderId)) }
+        viewModelScope.launch {
+            delay(AutoFitConstants.REMOVE_UNDO_MS) // the snackbar goes with it
+            _uiState.update { if (it.lastMove?.token == token) it.copy(lastMove = null) else it }
+        }
+        return true
+    }
+
+    /** Moves the last dragged routine back to the folder it came from. */
+    fun undoMove() {
+        val move = _uiState.value.lastMove ?: return
+        _uiState.update { it.copy(lastMove = null) }
+        viewModelScope.launch { routineRepository.moveRoutine(move.routineId, move.previousFolderId) }
+    }
+
+    private companion object {
+        const val MY_ROUTINES = "My routines"
     }
 
     private var generationJob: Job? = null
