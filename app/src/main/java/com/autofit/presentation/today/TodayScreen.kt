@@ -198,6 +198,7 @@ fun TodayContent(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        com.autofit.presentation.common.DemoBanner()
         ScreenHeader(title = "Today", overline = state.today.format(OverlineFormat))
 
         if (state.isLoading) {

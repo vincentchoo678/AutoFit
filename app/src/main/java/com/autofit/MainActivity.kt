@@ -24,7 +24,10 @@ import com.autofit.presentation.navigation.AutoFitNavHost
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.theme.DarkPalette
 import com.autofit.presentation.theme.LightPalette
+import com.autofit.domain.readiness.DemoScenario
+import com.autofit.presentation.common.LocalDemoLabel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
@@ -58,7 +61,12 @@ class MainActivity : ComponentActivity() {
                 }
             }.collectAsStateWithLifecycle(initialValue = false)
 
-            CompositionLocalProvider(LocalSimplifiedMode provides simplified) {
+            // Demo mode label (debug only; the store is null in release, so this stays null there).
+            val demoLabel by remember {
+                app.demoScenarioStore?.scenario?.map { s -> s.label.takeIf { s != DemoScenario.OFF } } ?: flowOf(null)
+            }.collectAsStateWithLifecycle(initialValue = null)
+
+            CompositionLocalProvider(LocalSimplifiedMode provides simplified, LocalDemoLabel provides demoLabel) {
                 AutoFitTheme(theme) {
                     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                         AutoFitNavHost(modifier = Modifier.padding(innerPadding))

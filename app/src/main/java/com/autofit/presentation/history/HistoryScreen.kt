@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -191,7 +191,17 @@ fun HistoryContent(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                itemsIndexed(items) { _, item ->
+                // Stable keys + content types let Lazy reuse and skip rows instead of recomposing them on every scroll.
+                items(
+                    items,
+                    key = { item ->
+                        when (item) {
+                            is HistoryItem.Month -> "m-${item.month}" // YearMonth.toString() is yyyy-MM
+                            is HistoryItem.Workout -> "w-${item.workout.id}"
+                        }
+                    },
+                    contentType = { item -> if (item is HistoryItem.Month) "month" else "workout" }
+                ) { item ->
                     when (item) {
                         is HistoryItem.Month -> Text(
                             monthHeader(item.month),

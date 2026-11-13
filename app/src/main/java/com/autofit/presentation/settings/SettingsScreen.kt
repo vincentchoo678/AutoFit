@@ -49,14 +49,32 @@ import com.autofit.presentation.workout.formatPlate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val repository: SettingsRepository) : ViewModel() {
+class SettingsViewModel(
+    private val repository: SettingsRepository,
+    /** Debug builds only; null in release (no Demo mode section). */
+    private val demoController: com.autofit.domain.readiness.DemoScenarioController? = null,
+    private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null
+) : ViewModel() {
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    private val _preview = MutableStateFlow<com.autofit.domain.readiness.ScenarioPreviewResult?>(null)
+
+    /** Null in release builds; otherwise the chosen scenario + the preview table. */
+    val demo: StateFlow<DemoModeUi?> = if (demoController == null) {
+        MutableStateFlow(null)
+    } else {
+        kotlinx.coroutines.flow.combine(demoController.scenario, _preview) { s, p -> DemoModeUi(s, p, demoController::set) }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    }
+
     init {
         viewModelScope.launch { repository.observe().collect { _settings.value = it } }
+        // The preview does not depend on the chosen scenario (it shows all four), so one read per screen open is enough.
+        if (loadPreview != null) viewModelScope.launch { _preview.value = loadPreview() }
     }
 
     fun setAutoWarmups(enabled: Boolean) {
@@ -92,15 +110,20 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setAvailablePlatesKg(togglePlate(_settings.value.availablePlatesKg, plate)) }
     }
 
-    class Factory(private val repository: SettingsRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: SettingsRepository,
+        private val demoController: com.autofit.domain.readiness.DemoScenarioController? = null,
+        private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(repository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(repository, demoController, loadPreview) as T
     }
 }
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val demo by viewModel.demo.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Re-checked every time the screen comes back (the user may change it in system settings).
     var notificationsBlocked by remember { mutableStateOf(false) }
@@ -117,6 +140,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onTheme = viewModel::setTheme,
             onShowRirAdvanced = viewModel::setShowRirAdvanced,
             notificationsBlocked = notificationsBlocked,
+            demo = demo,
             // Debug builds only: the log exists only there.
             onExportAiUsage = (context.applicationContext as? com.autofit.AutoFitApplication)?.aiUsageLog
                 ?.takeIf { com.autofit.BuildConfig.DEBUG }
@@ -148,7 +172,9 @@ fun SettingsContent(
     notificationsBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {},
     /** Non-null only in debug builds: shares the AI token log. */
-    onExportAiUsage: (() -> Unit)? = null
+    onExportAiUsage: (() -> Unit)? = null,
+    /** Non-null only in debug builds: the Demo mode section. */
+    demo: DemoModeUi? = null
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -274,6 +300,10 @@ fun SettingsContent(
             SectionDivider()
             Text("Debug", style = MaterialTheme.typography.labelMedium)
             TextAction("Export AI usage", onClick = onExportAiUsage)
+        }
+        if (demo != null) {
+            SectionDivider()
+            DemoModeSection(demo)
         }
     }
 }

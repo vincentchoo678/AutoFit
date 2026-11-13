@@ -247,6 +247,18 @@ object AutoFitConstants {
     // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
     // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
 
+    // --- Demo mode (debug builds only): sample signals fed to the REAL readiness maths ---
+    const val DEMO_BASELINE_RHR = 60
+    const val DEMO_BASELINE_DAYS = 7
+    const val DEMO_GREEN_RHR = 59
+    const val DEMO_GREEN_RIR_DELTA = 0.5f
+    const val DEMO_YELLOW_RHR = 63
+    const val DEMO_YELLOW_RIR_DELTA = -0.5f
+    const val DEMO_RED_RHR = 66
+    const val DEMO_RED_RIR_DELTA = -1.5f
+    /** Deload = the Red signals plus one earlier saved Red session, so today's Red makes two in a row. */
+    const val DEMO_DELOAD_SAVED_RED_STREAK = 1
+
     // --- Non-functional requirement budgets (NFR evidence tests) ---
     /** NFR-01: the local readiness + overload maths for one session start must stay under this (p95, ms). */
     const val NFR_MATHS_BUDGET_MS = 50

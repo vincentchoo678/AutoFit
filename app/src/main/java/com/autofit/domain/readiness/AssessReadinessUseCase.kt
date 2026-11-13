@@ -64,11 +64,14 @@ class AssessReadinessUseCase(
     private val readinessRepository: ReadinessRepository,
     private val evaluate: EvaluateReadinessUseCase = EvaluateReadinessUseCase(),
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
-    private val zone: ZoneId = ZoneId.systemDefault()
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Demo mode (debug only). Default: never overrides, so behaviour is exactly the real one. */
+    private val override: ReadinessSignalOverride = ReadinessSignalOverride.None
 ) {
 
     /** [useRhr] = false forces RIR-only (the user's "skip Health Connect" choice). */
     suspend operator fun invoke(useRhr: Boolean = true): Assessment {
+        override.current()?.let { return assessDemo(it) }
         // RHR: getRhrSnapshot() already reads only when granted and never throws; the catch is belt and braces.
         val snapshot = if (useRhr) {
             try {
@@ -126,6 +129,25 @@ class AssessReadinessUseCase(
             isDeload = consecutiveReds >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD,
             reasons = reasonsFor(deviation, baseline, rirDelta),
             lastEffort = recent?.mostlyEffort
+        )
+    }
+
+    /** Demo: the sample signals go through the SAME evaluator and streak rule as real ones. */
+    private fun assessDemo(demo: DemoSignals): Assessment {
+        val fused = evaluate(ReadinessInput(demo.baseline, demo.todayRhr, targetRir = 0f, actualRir = demo.rirDelta))
+        val consecutiveReds = demo.savedRedStreak + if (fused.level == ReadinessLevel.RED) 1 else 0
+        val baseline = demo.baseline.average().roundToInt()
+        return Assessment(
+            level = fused.level,
+            rhrDeviationPct = fused.rhrDeviationPercent,
+            baselineBpm = baseline,
+            todayBpm = demo.todayRhr,
+            rirDelta = demo.rirDelta,
+            lastSessionDate = null,
+            lastSessionName = null,
+            consecutiveReds = consecutiveReds,
+            isDeload = consecutiveReds >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD,
+            reasons = reasonsFor(fused.rhrDeviationPercent, baseline, demo.rirDelta).map { "$it (demo values)" }
         )
     }
 

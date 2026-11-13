@@ -79,9 +79,34 @@ class AutoFitApplication : Application() {
         )
     }
 
+    /** Demo mode scenario store: debug builds only (null in release, so the Settings section and banner never exist). */
+    val demoScenarioStore: com.autofit.data.settings.DemoScenarioStore? by lazy {
+        if (BuildConfig.DEBUG) {
+            com.autofit.data.settings.DemoScenarioStore(
+                getSharedPreferences(com.autofit.data.settings.DemoScenarioStore.FILE_NAME, MODE_PRIVATE)
+            )
+        } else {
+            null
+        }
+    }
+
+    /** Settings > Demo mode preview table (debug UI only; reads, never saves). */
+    val loadScenarioPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase by lazy {
+        com.autofit.domain.readiness.LoadScenarioPreviewUseCase(
+            routineRepository, historyRepository, workoutRepository, masterExerciseRepository, profileRepository, settingsRepository
+        )
+    }
+
+    /** Release gets ReadinessSignalOverride.None: real signals only. */
+    private val readinessOverride: com.autofit.domain.readiness.ReadinessSignalOverride by lazy {
+        com.autofit.data.settings.demoOverrideFor(BuildConfig.DEBUG) { demoScenarioStore }
+    }
+
     /** Automatic readiness: gathers RHR + last-session RIR itself and never saves (see FinishWorkoutUseCase). */
     val assessReadiness: com.autofit.domain.readiness.AssessReadinessUseCase by lazy {
-        com.autofit.domain.readiness.AssessReadinessUseCase(rhrDataSource, workoutRepository, readinessRepository)
+        com.autofit.domain.readiness.AssessReadinessUseCase(
+            rhrDataSource, workoutRepository, readinessRepository, override = readinessOverride
+        )
     }
 
     val resolveUnfinishedWorkout: com.autofit.domain.workout.ResolveUnfinishedWorkoutUseCase by lazy {
@@ -89,11 +114,11 @@ class AutoFitApplication : Application() {
     }
 
     val saveUnfinishedWorkout: com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase by lazy {
-        com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase(workoutRepository, readinessRepository, assessReadiness)
+        com.autofit.domain.workout.SaveUnfinishedWorkoutUseCase(workoutRepository, readinessRepository, assessReadiness, readinessOverride)
     }
 
     val finishWorkout: com.autofit.domain.workout.FinishWorkoutUseCase by lazy {
-        com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository)
+        com.autofit.domain.workout.FinishWorkoutUseCase(workoutRepository, readinessRepository, readinessOverride)
     }
 
     val customExerciseManager: com.autofit.domain.exercise.CustomExerciseManager by lazy {

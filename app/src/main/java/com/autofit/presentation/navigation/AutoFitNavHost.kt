@@ -410,7 +410,14 @@ fun AutoFitNavHost(
         }
 
         composable(AutoFitRoutes.SETTINGS) {
-            val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(application.settingsRepository))
+            val viewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.Factory(
+                    application.settingsRepository,
+                    // Debug builds only: both are null in release, so the Demo mode section never shows.
+                    demoController = application.demoScenarioStore,
+                    loadPreview = application.demoScenarioStore?.let { application.loadScenarioPreview }
+                )
+            )
             SettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 

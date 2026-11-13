@@ -1,6 +1,7 @@
 package com.autofit.domain.workout
 
 import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.readiness.ReadinessSignalOverride
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 import java.time.LocalDate
@@ -16,7 +17,9 @@ import java.time.ZoneId
  */
 class FinishWorkoutUseCase(
     private val workoutRepository: WorkoutRepository,
-    private val readinessRepository: ReadinessRepository
+    private val readinessRepository: ReadinessRepository,
+    /** Demo mode (debug only): while a scenario is active its sample values must never reach readiness_history. */
+    private val override: ReadinessSignalOverride = ReadinessSignalOverride.None
 ) {
     /** [times] = manually chosen start/end; null = automatic (started when the session did, ended now). */
     suspend operator fun invoke(
@@ -29,7 +32,7 @@ class FinishWorkoutUseCase(
         if (times == null) workoutRepository.completeWorkout(workoutId)
         else workoutRepository.completeWorkoutBetween(workoutId, times.startMillis, times.endMillis)
         // A backdated workout files no readiness row: today's assessment would land on the wrong day.
-        if (usedAssessment != null && shouldSaveReadiness(times, today, zone)) {
+        if (usedAssessment != null && override.current() == null && shouldSaveReadiness(times, today, zone)) {
             readinessRepository.saveReadinessAssessment(
                 date = today,
                 input = usedAssessment.toReadinessInput(),

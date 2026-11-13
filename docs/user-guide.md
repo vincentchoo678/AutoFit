@@ -1,0 +1,53 @@
+# AutoFit user guide
+
+AutoFit plans your training week and adjusts each session to how recovered you are. Weights and readiness are worked out on your phone; the AI only suggests routines and exercise swaps.
+
+## 1. First launch
+1. Open AutoFit and fill in your profile: experience, goal, days per week, Gym or Home (and the equipment you have), age, gender and daily activity.
+2. Optional: import your history from a Strong CSV (Profile, Import workout history).
+3. Go to Routines and tap **Generate with AI**, or **Build my own**. The new routine appears for you to review.
+
+`[screenshot: profile setup]`  `[screenshot: generated routine]`
+
+Needs an internet connection only for generating a routine and for new swaps.
+
+## 2. Readiness
+Readiness is a Green, Yellow or Red flag for today.
+- **Green:** train as planned, weights go up a little.
+- **Yellow:** keep it steady.
+- **Red:** weights come down; after repeated Red sessions you get a lighter deload session.
+
+It comes from your resting heart rate versus your 7-day average (if you connect Health Connect) and from how hard your last session felt. With no data it shows Yellow. Health Connect is optional: tap connect on the Readiness screen when you want it, and the app works without it.
+
+`[screenshot: readiness screen]`
+
+## 3. Starting a workout
+1. On Today, tap **Start** for the next day (or resume an unfinished workout).
+2. Each exercise shows the suggested weight and reps. Enter what you did for every set and tick it off. A rest timer starts, with a notification.
+3. Warm-up sets and the plates to load are available from the exercise.
+4. Beginners tap Easy, Good or Hard instead of entering effort numbers.
+5. Finish the workout to see the summary. If you changed the day, choose **Update routine** or **Keep original**.
+
+New exercises have no suggested weight: enter a starting weight yourself.
+
+`[screenshot: workout screen]`  `[screenshot: summary]`
+
+## 4. Swapping an exercise
+Open the swap sheet on an exercise to see replacements for the same muscle group that fit your equipment. Pick one; the new exercise works out its own weight from its own history. Repeated swaps are remembered, so they work offline.
+
+`[screenshot: swap sheet]`
+
+## 5. History
+History lists finished workouts by month, with a calendar, personal records and progress charts (estimated 1RM, reps for bodyweight, minutes for cardio). Open a workout to see or edit it. Edits do not change past readiness results. Body measurements have their own screen.
+
+`[screenshot: history]`  `[screenshot: progress chart]`
+
+## 6. Routines
+Routines keeps all your routines; one is active. You can generate, build, edit, duplicate or switch. The editor shows gentle reminders when a plan is unbalanced, but only breaks of the hard rules (for example sets per exercise or days per week) are blocked.
+
+`[screenshot: routines]`  `[screenshot: routine editor]`
+
+## 7. Settings
+Warm-up sets, barbell weight and your plates, default rest times, rest notifications, light or dark theme and "Show RIR (advanced)" for beginners who want to log effort numbers.
+
+`[screenshot: settings]`

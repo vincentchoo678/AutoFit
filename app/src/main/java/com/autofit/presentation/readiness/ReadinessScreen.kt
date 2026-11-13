@@ -127,6 +127,7 @@ fun ReadinessContent(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        com.autofit.presentation.common.DemoBanner()
         Row(verticalAlignment = Alignment.Top) {
             ScreenHeader(
                 title = "Readiness",

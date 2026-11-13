@@ -368,6 +368,7 @@ fun WorkoutBody(
             )
         }
 
+        com.autofit.presentation.common.DemoBanner(Modifier.padding(horizontal = 20.dp))
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically

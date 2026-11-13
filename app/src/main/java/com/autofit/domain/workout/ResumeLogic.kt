@@ -4,6 +4,7 @@ import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.RirSource
 import com.autofit.domain.readiness.AssessReadinessUseCase
+import com.autofit.domain.readiness.ReadinessSignalOverride
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
 import java.time.LocalDate
@@ -78,11 +79,14 @@ class ResolveUnfinishedWorkoutUseCase(private val workoutRepository: WorkoutRepo
 class SaveUnfinishedWorkoutUseCase(
     private val workoutRepository: WorkoutRepository,
     private val readinessRepository: ReadinessRepository,
-    private val assessReadiness: AssessReadinessUseCase
+    private val assessReadiness: AssessReadinessUseCase,
+    /** Demo mode (debug only): demo values never enter readiness_history. */
+    private val override: ReadinessSignalOverride = ReadinessSignalOverride.None
 ) {
     suspend operator fun invoke(workout: UnfinishedWorkout, today: LocalDate = LocalDate.now()) {
         val assessment = assessReadiness()
         workoutRepository.completeWorkoutAt(workout.id, workout.lastSetMillis ?: workout.startedAtMillis)
+        if (override.current() != null) return
         readinessRepository.saveReadinessAssessment(
             date = today,
             input = assessment.toReadinessInput(),

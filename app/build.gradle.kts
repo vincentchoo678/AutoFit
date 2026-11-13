@@ -27,7 +27,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -35,11 +35,36 @@ android {
         buildConfigField("String", "CLAUDE_API_KEY", "\"${claudeApiKey.replace("\"", "\\\"")}\"")
     }
 
+    // Release signing is optional: only when all four values exist (local.properties or environment) is the APK signed.
+    // Otherwise assembleRelease still succeeds and produces an unsigned APK (see README, "Signing a release build").
+    fun signingValue(name: String): String? =
+        (localProperties.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = signingValue("storeFile")
+    val releaseStorePassword = signingValue("storePassword")
+    val releaseKeyAlias = signingValue("keyAlias")
+    val releaseKeyPassword = signingValue("keyPassword")
+    val canSignRelease = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it != null }
+
+    signingConfigs {
+        if (canSignRelease) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // R8 + resource shrinking ON. Keep rules for the reflective parts are in proguard-rules.pro.
             optimization {
-                enable = false
+                enable = true
             }
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (canSignRelease) signingConfig = signingConfigs.getByName("release")
         }
     }
 
