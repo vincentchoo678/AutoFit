@@ -197,6 +197,12 @@ class FakeRoutines : RoutineRepository {
     override suspend fun setActive(id: Long) = Unit
     override suspend fun rename(id: Long, name: String) = Unit
     override suspend fun delete(id: Long) = Unit
+    override fun observeFolders(): Flow<List<com.autofit.domain.routine.RoutineFolder>> = flowOf(emptyList())
+    override suspend fun createFolder(name: String): Long = 1L
+    override suspend fun renameFolder(id: Long, name: String) = Unit
+    override suspend fun deleteFolder(id: Long) = Unit
+    override suspend fun setFolderCollapsed(id: Long, collapsed: Boolean) = Unit
+    override suspend fun moveRoutine(routineId: Long, folderId: Long?) = Unit
 }
 
 class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
@@ -212,6 +218,7 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override suspend fun markNotificationPermissionAsked() { state.value = state.value.copy(notificationPermissionAsked = true) }
     override suspend fun setTheme(choice: ThemeChoice) { state.value = state.value.copy(theme = choice) }
     override suspend fun setShowRirAdvanced(enabled: Boolean) { state.value = state.value.copy(showRirAdvanced = enabled) }
+    override suspend fun setMyRoutinesCollapsed(collapsed: Boolean) { state.value = state.value.copy(myRoutinesCollapsed = collapsed) }
 }
 
 class FakeSwapCache : SwapCacheRepository {
@@ -282,6 +289,29 @@ class StatefulRoutines : RoutineRepository {
     }
     override suspend fun rename(id: Long, name: String) = Unit
     override suspend fun delete(id: Long) { list.value = list.value.filterNot { it.id == id } }
+
+    // Folders: real bookkeeping (a move changes folderId, deleting a folder unfiles and never deletes a routine).
+    private val folders = MutableStateFlow<List<com.autofit.domain.routine.RoutineFolder>>(emptyList())
+    private var nextFolderId = 1L
+    override fun observeFolders(): Flow<List<com.autofit.domain.routine.RoutineFolder>> = folders
+    override suspend fun createFolder(name: String): Long {
+        val id = nextFolderId++
+        folders.value = folders.value + com.autofit.domain.routine.RoutineFolder(id, name, position = folders.value.size, collapsed = false)
+        return id
+    }
+    override suspend fun renameFolder(id: Long, name: String) {
+        folders.value = folders.value.map { if (it.id == id) it.copy(name = name) else it }
+    }
+    override suspend fun deleteFolder(id: Long) {
+        list.value = list.value.map { if (it.folderId == id) it.copy(folderId = null) else it }
+        folders.value = folders.value.filterNot { it.id == id }
+    }
+    override suspend fun setFolderCollapsed(id: Long, collapsed: Boolean) {
+        folders.value = folders.value.map { if (it.id == id) it.copy(collapsed = collapsed) else it }
+    }
+    override suspend fun moveRoutine(routineId: Long, folderId: Long?) {
+        list.value = list.value.map { if (it.id == routineId) it.copy(folderId = folderId) else it }
+    }
 
     /** Test setup helper: add a routine directly. */
     fun seed(routine: GeneratedRoutine, active: Boolean): Long {

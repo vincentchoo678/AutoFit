@@ -2,7 +2,9 @@ package com.autofit.data.repository
 
 import com.autofit.data.mapper.SavedRoutineJson
 import com.autofit.data.mapper.toSavedJson
+import com.autofit.data.local.dao.RoutineFolderDao
 import com.autofit.data.local.dao.SavedRoutineDao
+import com.autofit.domain.routine.RoutineFolder
 import com.autofit.data.local.entity.SavedRoutineEntity
 import com.autofit.data.mapper.toDb
 import com.autofit.data.mapper.toDomain
@@ -17,6 +19,7 @@ import kotlinx.serialization.json.Json
 
 class RoutineRepositoryImpl(
     private val savedRoutineDao: SavedRoutineDao,
+    private val routineFolderDao: RoutineFolderDao,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : RoutineRepository {
 
@@ -53,6 +56,22 @@ class RoutineRepositoryImpl(
     }
 
     override suspend fun delete(id: Long) = savedRoutineDao.deleteById(id)
+
+    // ---- folders ----
+
+    override fun observeFolders(): Flow<List<RoutineFolder>> =
+        routineFolderDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun createFolder(name: String): Long = routineFolderDao.insertAtEnd(name, System.currentTimeMillis())
+
+    override suspend fun renameFolder(id: Long, name: String) = routineFolderDao.rename(id, name)
+
+    // One DAO transaction: unfile the routines, then delete the folder. Routines are never deleted here.
+    override suspend fun deleteFolder(id: Long) = routineFolderDao.deleteFolder(id)
+
+    override suspend fun setFolderCollapsed(id: Long, collapsed: Boolean) = routineFolderDao.setCollapsed(id, collapsed)
+
+    override suspend fun moveRoutine(routineId: Long, folderId: Long?) = savedRoutineDao.setFolder(routineId, folderId)
 
     private fun encode(routine: GeneratedRoutine): String =
         json.encodeToString(SavedRoutineJson.serializer(), routine.toSavedJson())

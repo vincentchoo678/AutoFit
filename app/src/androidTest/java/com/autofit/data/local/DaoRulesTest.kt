@@ -302,7 +302,7 @@ class DaoRulesTest {
         }
         // ... and the app's guard says no before it gets there.
         val library = MasterExerciseRepositoryImpl(master, perf)
-        val manager = CustomExerciseManager(library, RoutineRepositoryImpl(routines))
+        val manager = CustomExerciseManager(library, RoutineRepositoryImpl(routines, db.routineFolderDao()))
         val result = manager.delete(library.getById(id)!!)
         assertTrue(result is CustomExerciseResult.Blocked)
         assertNotNull(master.getById(id))
@@ -312,7 +312,7 @@ class DaoRulesTest {
     @Test fun unusedCustomExercise_canBeDeleted() = runBlocking {
         val id = exercise("My Unused", custom = true)
         val library = MasterExerciseRepositoryImpl(master, perf)
-        val manager = CustomExerciseManager(library, RoutineRepositoryImpl(routines))
+        val manager = CustomExerciseManager(library, RoutineRepositoryImpl(routines, db.routineFolderDao()))
         assertEquals(CustomExerciseResult.Deleted, manager.delete(library.getById(id)!!))
         assertNull(master.getById(id))
     }
@@ -386,5 +386,71 @@ class DaoRulesTest {
         workout(9_000, 9_500)                  // completed, newest overall
         assertEquals(newestOpen, logs.getNewestUnfinished()!!.id)
         assertTrue(olderOpen != newestOpen)
+    }
+
+    // ---------------------------------------------------------------- routine folders (schema v13)
+
+    private suspend fun routine(name: String, folderId: Long? = null, active: Boolean = false) = routines.insert(
+        SavedRoutineEntity(routineName = name, routineJson = "{}", isActive = active, createdAtMillis = 1L, source = RoutineSourceDb.CUSTOM, folderId = folderId)
+    )
+
+    @Test fun deletingAFolder_unfilesItsRoutines_deletesOnlyTheFolder_andKeepsHistoryAndOtherFolders() = runBlocking {
+        val folders = db.routineFolderDao()
+        val f1 = folders.insertAtEnd("Upper Lower", 1L)
+        val f2 = folders.insertAtEnd("Other", 2L)
+        val a = routine("A", f1, active = true)
+        val b = routine("B", f1)
+        val c = routine("C", f2)
+        val d = routine("D")
+        val workoutId = workout(1_000, 2_000, routineId = a)
+
+        folders.deleteFolder(f1)
+
+        val all = routines.observeAll().first().associateBy { it.id }
+        assertEquals(4, all.size) // no routine deleted
+        assertNull(all.getValue(a).folderId)
+        assertNull(all.getValue(b).folderId)
+        assertEquals(f2, all.getValue(c).folderId) // another folder is untouched
+        assertNull(all.getValue(d).folderId)
+        assertTrue(all.getValue(a).isActive) // the active flag is unchanged
+        assertEquals(listOf("Other"), folders.observeAll().first().map { it.name })
+        assertNotNull(logs.getById(workoutId)) // history unchanged
+        assertEquals(a, logs.getById(workoutId)?.routineId)
+    }
+
+    @Test fun newFolders_goToTheEnd_inPositionOrder_andCollapseIsStored() = runBlocking {
+        val folders = db.routineFolderDao()
+        val first = folders.insertAtEnd("First", 1L)
+        val second = folders.insertAtEnd("Second", 2L)
+        folders.setCollapsed(first, true)
+        folders.rename(second, "Renamed")
+        val rows = folders.observeAll().first()
+        assertEquals(listOf(first, second), rows.map { it.id })
+        assertEquals(listOf(0, 1), rows.map { it.position })
+        assertEquals(listOf(true, false), rows.map { it.collapsed })
+        assertEquals("Renamed", rows.last().name)
+    }
+
+    @Test fun movingARoutine_filesAndUnfilesIt() = runBlocking {
+        val folder = db.routineFolderDao().insertAtEnd("F", 1L)
+        val id = routine("A")
+        routines.setFolder(id, folder)
+        assertEquals(folder, routines.getById(id)?.folderId)
+        routines.setFolder(id, null)
+        assertNull(routines.getById(id)?.folderId)
+    }
+
+    @Test fun duplicatingARoutine_keepsItsFolder_throughTheRealRepository() = runBlocking {
+        val folder = db.routineFolderDao().insertAtEnd("F", 1L)
+        val repo = RoutineRepositoryImpl(routines, db.routineFolderDao())
+        // A real, decodable routine: saveNew encodes it, duplicate reads it back.
+        val original = repo.saveNew(
+            com.autofit.domain.model.GeneratedRoutine("A", listOf(com.autofit.domain.model.RoutineDay("D", listOf(com.autofit.domain.model.RoutineExercise("Squat", 3, 6, 10, 2f))))),
+            com.autofit.domain.routine.RoutineSource.CUSTOM
+        )
+        repo.moveRoutine(original, folder)
+        val copy = repo.duplicate(original)
+        assertNotNull(copy)
+        assertEquals(folder, repo.getRoutine(copy!!)?.folderId)
     }
 }

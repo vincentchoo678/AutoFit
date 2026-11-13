@@ -38,6 +38,7 @@ import com.autofit.presentation.workout.WorkoutSummaryViewModel
 import com.autofit.testing.FakeCloudAi
 import com.autofit.testing.FakeHistory
 import com.autofit.testing.FakeLibrary
+import com.autofit.testing.FakeSettings
 import com.autofit.testing.FakeMeasurements
 import com.autofit.testing.FakeProfile
 import com.autofit.testing.FakeReadiness
@@ -70,7 +71,7 @@ class ViewModelsTest {
 
     // ------------------------------------------------------------------------------------ RoutineViewModel
 
-    private fun routineVm(store: StatefulRoutines, ai: FakeCloudAi) = RoutineViewModel(ai, FakeLibrary(), store, FakeHistory())
+    private fun routineVm(store: StatefulRoutines, ai: FakeCloudAi) = RoutineViewModel(ai, FakeLibrary(), store, FakeHistory(), FakeSettings())
 
     @Test fun routine_generate_savesANewRoutine_andKeepsTheOldOne() = runTest(main.dispatcher) {
         val store = StatefulRoutines()

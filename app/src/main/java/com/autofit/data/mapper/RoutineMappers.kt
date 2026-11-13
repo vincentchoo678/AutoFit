@@ -8,7 +8,9 @@ import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.model.TrackingType
 import com.autofit.data.local.entity.RoutineSourceDb
+import com.autofit.data.local.entity.RoutineFolderEntity
 import com.autofit.data.local.entity.SavedRoutineEntity
+import com.autofit.domain.routine.RoutineFolder
 import com.autofit.domain.routine.RoutineSource
 import com.autofit.domain.routine.SavedRoutine
 import kotlinx.serialization.json.Json
@@ -63,6 +65,8 @@ fun RoutineSource.toDb(): RoutineSourceDb = when (this) {
     RoutineSource.UNKNOWN -> RoutineSourceDb.UNKNOWN
 }
 
+fun RoutineFolderEntity.toDomain(): RoutineFolder = RoutineFolder(id = id, name = name, position = position, collapsed = collapsed)
+
 /** Null when the stored JSON no longer decodes (the caller treats that row as missing). */
 fun SavedRoutineEntity.toSavedRoutine(json: Json): SavedRoutine? = try {
     SavedRoutine(
@@ -70,7 +74,8 @@ fun SavedRoutineEntity.toSavedRoutine(json: Json): SavedRoutine? = try {
         routine = json.decodeFromString(SavedRoutineJson.serializer(), routineJson).toDomain().copy(routineName = routineName),
         source = source.toDomain(),
         createdAtMillis = createdAtMillis,
-        isActive = isActive
+        isActive = isActive,
+        folderId = folderId
     )
 } catch (e: IllegalArgumentException) { // SerializationException extends this
     null

@@ -169,7 +169,7 @@ class AutoFitApplication : Application() {
     }
 
     val routineRepository: RoutineRepository by lazy {
-        RoutineRepositoryImpl(savedRoutineDao = database.savedRoutineDao())
+        RoutineRepositoryImpl(savedRoutineDao = database.savedRoutineDao(), routineFolderDao = database.routineFolderDao())
     }
 
     val profileRepository: ProfileRepository by lazy {

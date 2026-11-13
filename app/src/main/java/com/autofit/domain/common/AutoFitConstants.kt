@@ -247,6 +247,12 @@ object AutoFitConstants {
     // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
     // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
 
+    // --- Routine folders ---
+    /** A folder name is 1..this many characters after trimming. */
+    const val FOLDER_NAME_MAX = 40
+    /** A routine card's "Last done" shows "<n> days ago" up to this many days, then the date. */
+    const val RELATIVE_DAYS_MAX = 13
+
     // --- "From my history" routine (local, no AI) ---
     /** Only workouts finished within this many days are offered, and the option is hidden when there are none. */
     const val HISTORY_ROUTINE_WINDOW_DAYS = 56

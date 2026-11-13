@@ -58,6 +58,12 @@ private class FakeRoutines(private val routines: List<SavedRoutine>) : RoutineRe
     override suspend fun setActive(id: Long) = Unit
     override suspend fun rename(id: Long, name: String) = Unit
     override suspend fun delete(id: Long) = Unit
+    override fun observeFolders(): Flow<List<com.autofit.domain.routine.RoutineFolder>> = flowOf(emptyList())
+    override suspend fun createFolder(name: String): Long = 1L
+    override suspend fun renameFolder(id: Long, name: String) = Unit
+    override suspend fun deleteFolder(id: Long) = Unit
+    override suspend fun setFolderCollapsed(id: Long, collapsed: Boolean) = Unit
+    override suspend fun moveRoutine(routineId: Long, folderId: Long?) = Unit
 }
 
 class CustomExerciseTest {

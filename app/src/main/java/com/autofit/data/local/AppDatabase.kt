@@ -13,6 +13,7 @@ import com.autofit.data.local.dao.ExercisePerformanceDao
 import com.autofit.data.local.dao.ExerciseSwapCacheDao
 import com.autofit.data.local.dao.ImportDao
 import com.autofit.data.local.dao.MasterExerciseDao
+import com.autofit.data.local.dao.RoutineFolderDao
 import com.autofit.data.local.dao.ReadinessHistoryDao
 import com.autofit.data.local.dao.SavedRoutineDao
 import com.autofit.data.local.dao.UserProfileDao
@@ -22,6 +23,7 @@ import com.autofit.data.local.entity.ExercisePerformanceEntity
 import com.autofit.data.local.entity.ExerciseSwapCacheEntity
 import com.autofit.data.local.entity.MasterExerciseEntity
 import com.autofit.data.local.entity.ReadinessHistoryEntity
+import com.autofit.data.local.entity.RoutineFolderEntity
 import com.autofit.data.local.entity.SavedRoutineEntity
 import com.autofit.data.local.entity.UserProfileEntity
 import com.autofit.data.local.entity.WorkoutLogEntity
@@ -44,9 +46,10 @@ import kotlinx.coroutines.launch
         ExerciseSwapCacheEntity::class,
         SavedRoutineEntity::class,
         UserProfileEntity::class,
-        BodyMeasurementEntity::class
+        BodyMeasurementEntity::class,
+        RoutineFolderEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -61,6 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userProfileDao(): UserProfileDao
     abstract fun bodyMeasurementDao(): BodyMeasurementDao
     abstract fun importDao(): ImportDao
+    abstract fun routineFolderDao(): RoutineFolderDao
 
     companion object {
         private const val DATABASE_NAME = "autofit.db"
@@ -222,12 +226,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // routine-folders. A new table and one nullable column: no routine, workout or set is touched.
+                // Existing routines start in no folder (folderId NULL); there is deliberately no foreign key.
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `routine_folders` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL, " +
+                        "`collapsed` INTEGER NOT NULL DEFAULT 0, " +
+                        "`createdAtMillis` INTEGER NOT NULL)"
+                )
+                db.execSQL("ALTER TABLE `saved_routines` ADD COLUMN `folderId` INTEGER")
+            }
+        }
+
         /**
          * Every registered migration, in order. The builder below uses exactly this list, and the instrumented
          * migration tests use it too, so a migration that exists but is not registered fails the full-chain test.
          */
         val MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
         )
 
         @Volatile

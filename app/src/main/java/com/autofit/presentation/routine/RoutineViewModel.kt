@@ -12,11 +12,14 @@ import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.CloudAiRepository
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.RoutineRepository
+import com.autofit.domain.routine.RoutineFolder
 import com.autofit.domain.routine.RoutineLibrary
 import com.autofit.domain.routine.RoutineSource
 import com.autofit.domain.routine.SavedRoutine
 import com.autofit.domain.routine.historyWindowStartMillis
 import com.autofit.domain.routine.lastDoneByDay
+import com.autofit.domain.routine.lastDoneByRoutine
+import com.autofit.domain.settings.SettingsRepository
 import com.autofit.presentation.common.routineGenerationMessage
 import com.autofit.presentation.workout.PlannedExercise
 import kotlinx.coroutines.Job
@@ -56,9 +59,20 @@ data class RoutineUiState(
     /** Lower-cased exercise name -> library entry, so the preview sheet can show muscle group and equipment. */
     val exerciseInfo: Map<String, MasterExercise> = emptyMap(),
     /** At least one completed workout finished inside the "From my history" window; shows that option. */
-    val hasRecentHistory: Boolean = false
+    val hasRecentHistory: Boolean = false,
+    /** The folders in position order (routine-folders). */
+    val folders: List<RoutineFolder> = emptyList(),
+    /** routineId -> latest completed-workout millis; absent means never done (the "Last done" line on a card). */
+    val lastDoneByRoutine: Map<Long, Long> = emptyMap(),
+    /** The "My routines" block (routines in no folder) is collapsed; stored in settings. */
+    val myRoutinesCollapsed: Boolean = false
 ) {
     val active: SavedRoutine? get() = routines.firstOrNull { it.isActive }
+
+    /** Routines filed in no folder: the "My routines" block. */
+    val unfiledRoutines: List<SavedRoutine> get() = routines.filter { r -> folders.none { it.id == r.folderId } }
+
+    fun routinesIn(folderId: Long): List<SavedRoutine> = routines.filter { it.folderId == folderId }
 
     /** The routine on screen: the opened "other" routine, else the active one. */
     val shown: SavedRoutine? get() = routines.firstOrNull { it.id == viewingRoutineId } ?: active
@@ -74,7 +88,8 @@ class RoutineViewModel(
     private val cloudAiRepository: CloudAiRepository,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val routineRepository: RoutineRepository,
-    private val historyRepository: HistoryRepository
+    private val historyRepository: HistoryRepository,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val library = RoutineLibrary(routineRepository)
@@ -98,6 +113,12 @@ class RoutineViewModel(
                 _uiState.update { withLastDone(it.copy(hasRecentHistory = recent)) }
             }
         }
+        viewModelScope.launch {
+            routineRepository.observeFolders().collect { folders -> _uiState.update { it.copy(folders = folders) } }
+        }
+        viewModelScope.launch {
+            settingsRepository.observe().collect { s -> _uiState.update { it.copy(myRoutinesCollapsed = s.myRoutinesCollapsed) } }
+        }
         // The saved routines in Room are the single source of truth for what the screen shows.
         viewModelScope.launch {
             routineRepository.observeRoutines().collect { saved ->
@@ -116,7 +137,40 @@ class RoutineViewModel(
     }
 
     private fun withLastDone(state: RoutineUiState): RoutineUiState =
-        state.copy(lastDoneByDay = state.shown?.let { lastDoneByDay(workouts, it.id) } ?: emptyMap())
+        state.copy(
+            lastDoneByDay = state.shown?.let { lastDoneByDay(workouts, it.id) } ?: emptyMap(),
+            lastDoneByRoutine = lastDoneByRoutine(workouts)
+        )
+
+    // ---------------------------------------------------------------- folders
+
+    fun createFolder(validName: String) {
+        viewModelScope.launch { routineRepository.createFolder(validName) }
+    }
+
+    fun renameFolder(id: Long, validName: String) {
+        viewModelScope.launch { routineRepository.renameFolder(id, validName) }
+    }
+
+    /** The routines inside go back to "My routines"; nothing is deleted but the folder. */
+    fun deleteFolder(id: Long) {
+        viewModelScope.launch { routineRepository.deleteFolder(id) }
+    }
+
+    fun toggleFolder(id: Long) {
+        val folder = _uiState.value.folders.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch { routineRepository.setFolderCollapsed(id, !folder.collapsed) }
+    }
+
+    fun toggleMyRoutines() {
+        val collapsed = _uiState.value.myRoutinesCollapsed
+        viewModelScope.launch { settingsRepository.setMyRoutinesCollapsed(!collapsed) }
+    }
+
+    /** [folderId] null = "No folder". */
+    fun moveRoutine(routineId: Long, folderId: Long?) {
+        viewModelScope.launch { routineRepository.moveRoutine(routineId, folderId) }
+    }
 
     private var generationJob: Job? = null
 
@@ -267,11 +321,12 @@ class RoutineViewModel(
         private val cloudAiRepository: CloudAiRepository,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val routineRepository: RoutineRepository,
-        private val historyRepository: HistoryRepository
+        private val historyRepository: HistoryRepository,
+        private val settingsRepository: SettingsRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RoutineViewModel(cloudAiRepository, masterExerciseRepository, routineRepository, historyRepository) as T
+            return RoutineViewModel(cloudAiRepository, masterExerciseRepository, routineRepository, historyRepository, settingsRepository) as T
         }
     }
 }

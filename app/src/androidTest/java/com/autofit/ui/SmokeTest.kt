@@ -3,6 +3,7 @@ package com.autofit.ui
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -674,18 +676,71 @@ class SmokeTest {
         }
     }
 
-    @Test fun routines_withFiveOthers_startCollapsed_andExpandOnTap() {
-        showRoutines(others = 5)
-        compose.onNodeWithText("Other routines (5)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Routine number 3").assertDoesNotExist() // collapsed: no rows
-        compose.onNodeWithText("Other routines (5)").performClick()
-        compose.onNodeWithText("Routine number 3").performScrollTo().assertIsDisplayed()
+    // ---------------------------------------------------------------- routine-folders (replaces "Other routines (n)")
+
+    private fun folderedRoutine(id: Long, active: Boolean, folderId: Long?) = savedRoutine(id, active).copy(folderId = folderId)
+
+    /** Routine 1 is active and unfiled; routines 2..4 are in the folder "Upper Lower". The collapse tap updates the state. */
+    private fun showFolderedRoutines() {
+        compose.setContent {
+            var state by remember {
+                mutableStateOf(
+                    com.autofit.presentation.routine.RoutineUiState(
+                        hasLoadedSavedRoutine = true,
+                        routines = listOf(folderedRoutine(1, true, null)) + (2L..4L).map { folderedRoutine(it, false, 10L) },
+                        folders = listOf(com.autofit.domain.routine.RoutineFolder(10L, "Upper Lower", 0, collapsed = false))
+                    )
+                )
+            }
+            AutoFitTheme {
+                com.autofit.presentation.routine.RoutineHomeContent(
+                    state, polishProfile,
+                    com.autofit.presentation.routine.RoutineTabActions(
+                        onToggleFolder = { id -> state = state.copy(folders = state.folders.map { if (it.id == id) it.copy(collapsed = !it.collapsed) else it }) }
+                    )
+                )
+            }
+        }
     }
 
-    @Test fun routines_withThreeOthers_startExpanded() {
-        showRoutines(others = 3)
-        compose.onNodeWithText("Other routines (3)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Routine number 3").performScrollTo().assertIsDisplayed()
+    @Test fun routineFolder_withThreeRoutines_showsItsCount_andThreeCards() {
+        showFolderedRoutines()
+        compose.onNodeWithText("Your routines").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Upper Lower (3)").performScrollTo().assertIsDisplayed()
+        (2..4).forEach { compose.onNodeWithText("Routine number $it").performScrollTo().assertIsDisplayed() }
+        compose.onNodeWithText("My routines (1)").performScrollTo().assertIsDisplayed() // the active, unfiled routine
+    }
+
+    @Test fun routineFolder_collapsesToOneLine_onTap_andOpensAgain() {
+        showFolderedRoutines()
+        compose.onNodeWithText("Upper Lower (3)").performScrollTo().performClick()
+        compose.onNodeWithText("Upper Lower (3)").assertIsDisplayed() // the header stays
+        (2..4).forEach { compose.onNodeWithText("Routine number $it").assertDoesNotExist() }
+        compose.onNodeWithText("Upper Lower (3)").performClick()
+        (2..4).forEach { compose.onNodeWithText("Routine number $it").performScrollTo().assertIsDisplayed() }
+    }
+
+    @Test fun routineFolder_menu_showsTheFourItems() {
+        showFolderedRoutines()
+        compose.onNodeWithContentDescription("Folder options").performScrollTo().performClick()
+        compose.onNodeWithText("Collapse folder").assertIsDisplayed()
+        compose.onNodeWithText("Add routine").assertIsDisplayed()
+        compose.onNodeWithText("Rename").assertIsDisplayed()
+        compose.onNodeWithText("Delete").assertIsDisplayed()
+    }
+
+    @Test fun routineCard_menu_hasMoveToFolder() {
+        showFolderedRoutines()
+        // The first card menu on screen belongs to the header routine; the card menus are the "Routine options" after it.
+        compose.onAllNodesWithContentDescription("Routine options")[1].performScrollTo().performClick()
+        compose.onNodeWithText("Move to folder...").assertIsDisplayed()
+    }
+
+    @Test fun routines_withoutFolders_listEverythingUnderMyRoutines() {
+        showRoutines(others = 5)
+        compose.onNodeWithText("My routines (6)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("New folder", useUnmergedTree = true).assertDoesNotExist() // an icon, found by description below
+        compose.onNodeWithContentDescription("New folder").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun routines_newRoutine_isUnderStartAnEmptyWorkout() {

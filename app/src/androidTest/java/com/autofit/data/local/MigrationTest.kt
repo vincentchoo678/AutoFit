@@ -378,11 +378,47 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrate12To13_addsFolders_everyRoutineKeepsItsRowAndActiveFlag_andStartsInNoFolder() {
+        helper.createDatabase(dbName, 12).use { db ->
+            db.insertSquat()
+            db.execSQL("INSERT INTO saved_routines (id, routineName, routineJson, isActive, createdAtMillis, source) VALUES (1, 'Upper', '{}', 0, 100, 'AI')")
+            db.execSQL("INSERT INTO saved_routines (id, routineName, routineJson, isActive, createdAtMillis, source) VALUES (2, 'Lower', '{}', 1, 200, 'CUSTOM')")
+            db.execSQL("INSERT INTO saved_routines (id, routineName, routineJson, isActive, createdAtMillis, source) VALUES (3, 'Old', '{}', 0, 300, 'UNKNOWN')")
+            db.insertWorkout(1, 1_000, 2_000)
+            db.execSQL("UPDATE workout_logs SET routineId = 2 WHERE id = 1")
+        }
+        helper.runMigrationsAndValidate(dbName, 13, true, migration(12)).use { db ->
+            assertTrue(db.tableExists("routine_folders"))
+            assertEquals(0, db.count("routine_folders"))
+            assertTrue("folderId" in db.columnNames("saved_routines"))
+            // Nothing lost: three routines, the same names, the same active one, the same source, all unfiled.
+            db.query("SELECT id, routineName, isActive, source, folderId FROM saved_routines ORDER BY id").use { c ->
+                assertEquals(3, c.count)
+                val expected = listOf(Triple(1L, "Upper", 0), Triple(2L, "Lower", 1), Triple(3L, "Old", 0))
+                expected.forEach { (id, name, active) ->
+                    assertTrue(c.moveToNext())
+                    assertEquals(id, c.getLong(0))
+                    assertEquals(name, c.getString(1))
+                    assertEquals(active, c.getInt(2))
+                    assertTrue(c.isNull(4)) // no folder
+                }
+            }
+            // History is untouched.
+            assertEquals(1, db.count("workout_logs"))
+            db.query("SELECT routineId FROM workout_logs WHERE id = 1").use { c -> assertTrue(c.moveToFirst()); assertEquals(2L, c.getLong(0)) }
+            // The new table and column work: a folder (collapsed defaults to 0) and a filed routine.
+            db.execSQL("INSERT INTO routine_folders (name, position, createdAtMillis) VALUES ('Upper Lower', 0, 500)")
+            db.execSQL("UPDATE saved_routines SET folderId = 1 WHERE id = 1")
+            db.query("SELECT collapsed FROM routine_folders WHERE id = 1").use { c -> assertTrue(c.moveToFirst()); assertEquals(0, c.getInt(0)) }
+            db.query("SELECT folderId FROM saved_routines WHERE id = 1").use { c -> assertTrue(c.moveToFirst()); assertEquals(1L, c.getLong(0)) }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- full chain
 
     @Test fun everyMigrationIsRegisteredAndContiguous() {
         val starts = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..11).map { it to it + 1 }, starts)
+        assertEquals((1..12).map { it to it + 1 }, starts)
     }
 
     @Test fun fullChain_fromTheOldestSchemaToTheCurrent_thenOpensTheRealDatabase() {
@@ -391,7 +427,7 @@ class MigrationTest {
             db.insertWorkout(1, 1_000, 2_000)
             db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis) VALUES (10, 1, 1, 1, 100.0, 5, 2.0, 1500)")
         }
-        helper.runMigrationsAndValidate(dbName, 12, true, *AppDatabase.MIGRATIONS).close()
+        helper.runMigrationsAndValidate(dbName, 13, true, *AppDatabase.MIGRATIONS).close()
 
         // Now open it through the real database class with the production migration list (what the app does).
         val context = InstrumentationRegistry.getInstrumentation().targetContext

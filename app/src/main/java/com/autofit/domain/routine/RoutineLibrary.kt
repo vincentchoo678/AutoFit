@@ -17,7 +17,9 @@ data class SavedRoutine(
     val routine: GeneratedRoutine,
     val source: RoutineSource,
     val createdAtMillis: Long,
-    val isActive: Boolean
+    val isActive: Boolean,
+    /** The folder it is filed in; null = "My routines". */
+    val folderId: Long? = null
 ) {
     val name: String get() = routine.routineName
 }

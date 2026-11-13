@@ -44,6 +44,14 @@ private class FakeRoutineRepo : RoutineRepository {
     override suspend fun delete(id: Long) {
         rows.removeAll { it.id == id }
     }
+    override fun observeFolders(): Flow<List<RoutineFolder>> = flowOf(emptyList())
+    override suspend fun createFolder(name: String): Long = 1L
+    override suspend fun renameFolder(id: Long, name: String) = Unit
+    override suspend fun deleteFolder(id: Long) = Unit
+    override suspend fun setFolderCollapsed(id: Long, collapsed: Boolean) = Unit
+    override suspend fun moveRoutine(routineId: Long, folderId: Long?) {
+        rows.replaceAll { if (it.id == routineId) it.copy(folderId = folderId) else it }
+    }
 }
 
 class RoutineLibraryTest {

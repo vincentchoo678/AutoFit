@@ -16,7 +16,9 @@ data class AppSettings(
     val notificationPermissionAsked: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     /** "Show RIR (advanced)": NEW / SOME users who switch it on see RIR like everyone else. */
-    val showRirAdvanced: Boolean = false
+    val showRirAdvanced: Boolean = false,
+    /** The "My routines" block on the Routine tab is collapsed (it has no table row, so the flag lives here). */
+    val myRoutinesCollapsed: Boolean = false
 )
 
 interface SettingsRepository {
@@ -43,6 +45,8 @@ interface SettingsRepository {
     suspend fun setTheme(choice: ThemeChoice)
 
     suspend fun setShowRirAdvanced(enabled: Boolean)
+
+    suspend fun setMyRoutinesCollapsed(collapsed: Boolean)
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

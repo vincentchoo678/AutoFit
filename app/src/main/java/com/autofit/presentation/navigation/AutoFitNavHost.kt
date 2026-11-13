@@ -575,7 +575,8 @@ fun AutoFitNavHost(
                     cloudAiRepository = application.cloudAiRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     routineRepository = application.routineRepository,
-                    historyRepository = application.historyRepository
+                    historyRepository = application.historyRepository,
+                    settingsRepository = application.settingsRepository
                 )
             )
 
@@ -646,7 +647,8 @@ fun AutoFitNavHost(
                     cloudAiRepository = application.cloudAiRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     routineRepository = application.routineRepository,
-                    historyRepository = application.historyRepository
+                    historyRepository = application.historyRepository,
+                    settingsRepository = application.settingsRepository
                 )
             )
             val activate = backStackEntry.arguments?.getBoolean(AutoFitRoutes.ARG_ACTIVATE) == true
@@ -730,7 +732,7 @@ fun AutoFitNavHost(
                             selection,
                             RoutineViewModel.Factory(
                                 application.cloudAiRepository, application.masterExerciseRepository,
-                                application.routineRepository, application.historyRepository
+                                application.routineRepository, application.historyRepository, application.settingsRepository
                             )
                         )[RoutineViewModel::class.java]
                         vm.onRoutineCreated(id, name, madeActive)

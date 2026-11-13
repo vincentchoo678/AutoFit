@@ -56,7 +56,10 @@ import com.autofit.domain.routine.RoutineNameResult
 import com.autofit.domain.routine.RoutineSource
 import com.autofit.domain.routine.SavedRoutine
 import com.autofit.domain.routine.formatRelativeDay
+import com.autofit.domain.routine.FolderNameCheck
+import com.autofit.domain.routine.message
 import com.autofit.domain.routine.summarizeExercises
+import com.autofit.domain.routine.validateFolderName
 import com.autofit.domain.routine.validateRoutineName
 import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.BackTopAppBar
@@ -92,10 +95,21 @@ class RoutineTabActions(
     val onNewRoutine: () -> Unit = {},
     val onOpenDay: (Int) -> Unit = {},
     /** "From my history": opens the pick screen (local, no AI). */
-    val onFromHistory: () -> Unit = {}
+    val onFromHistory: () -> Unit = {},
+    // Folders (routine-folders)
+    val onNewFolder: () -> Unit = {},
+    val onToggleFolder: (folderId: Long) -> Unit = {},
+    val onAddRoutineToFolder: (folderId: Long) -> Unit = {},
+    val onRenameFolder: (folderId: Long) -> Unit = {},
+    val onDeleteFolder: (folderId: Long) -> Unit = {},
+    val onMoveRoutine: (routineId: Long) -> Unit = {},
+    val onToggleMyRoutines: () -> Unit = {}
 )
 
-private enum class PendingAction { NEW_SHEET, REGENERATE, RENAME, DELETE }
+private enum class PendingAction {
+    NEW_SHEET, REGENERATE, RENAME, DELETE,
+    NEW_FOLDER, RENAME_FOLDER, DELETE_FOLDER, ADD_TO_FOLDER, MOVE_ROUTINE
+}
 
 @Composable
 fun RoutineSelectionScreen(
@@ -118,6 +132,10 @@ fun RoutineSelectionScreen(
     var renameText by rememberSaveable { mutableStateOf("") }
     var renameError by rememberSaveable { mutableStateOf<String?>(null) }
     var previewIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Folder dialogs: which folder, and the name being typed.
+    var folderTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var folderNameText by rememberSaveable { mutableStateOf("") }
+    var folderNameError by rememberSaveable { mutableStateOf<String?>(null) }
 
     // One-shot navigation: fires once when prepareWorkout() populates the payload, then clears it.
     LaunchedEffect(uiState.plannedExercisesForWorkout) {
@@ -152,7 +170,25 @@ fun RoutineSelectionScreen(
             pending = PendingAction.DELETE
         },
         onNewRoutine = { pending = PendingAction.NEW_SHEET },
-        onOpenDay = { previewIndex = it }
+        onOpenDay = { previewIndex = it },
+        onFromHistory = onFromHistory,
+        onNewFolder = {
+            folderTargetId = null
+            folderNameText = ""
+            folderNameError = null
+            pending = PendingAction.NEW_FOLDER
+        },
+        onToggleFolder = viewModel::toggleFolder,
+        onAddRoutineToFolder = { id -> folderTargetId = id; pending = PendingAction.ADD_TO_FOLDER },
+        onRenameFolder = { id ->
+            folderTargetId = id
+            folderNameText = uiState.folders.firstOrNull { it.id == id }?.name.orEmpty()
+            folderNameError = null
+            pending = PendingAction.RENAME_FOLDER
+        },
+        onDeleteFolder = { id -> folderTargetId = id; pending = PendingAction.DELETE_FOLDER },
+        onMoveRoutine = { id -> targetId = id; pending = PendingAction.MOVE_ROUTINE },
+        onToggleMyRoutines = viewModel::toggleMyRoutines
     )
 
     // A tab root has no back arrow (like Today, History, Profile); system Back is handled by the BackHandler above and
@@ -248,6 +284,106 @@ fun RoutineSelectionScreen(
             dismissButton = { TextAction("Cancel", onClick = { pending = null }) }
         )
 
+        PendingAction.NEW_FOLDER, PendingAction.RENAME_FOLDER -> {
+            val renaming = pending == PendingAction.RENAME_FOLDER
+            // When renaming, the folder's own current name does not count as a duplicate.
+            val others = uiState.folders.filter { it.id != folderTargetId }.map { it.name }
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                containerColor = AutoFitTheme.colors.Surface,
+                title = { Text(if (renaming) "Rename folder" else "New folder") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = folderNameText,
+                            onValueChange = { folderNameText = it; folderNameError = null },
+                            singleLine = true,
+                            isError = folderNameError != null
+                        )
+                        folderNameError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued) }
+                    }
+                },
+                confirmButton = {
+                    TextAction(if (renaming) "Save" else "Create", onClick = {
+                        val check = validateFolderName(folderNameText, others)
+                        if (check is FolderNameCheck.Valid) {
+                            if (renaming) folderTargetId?.let { viewModel.renameFolder(it, check.name) } else viewModel.createFolder(check.name)
+                            pending = null
+                        } else {
+                            folderNameError = check.message()
+                        }
+                    })
+                },
+                dismissButton = { TextAction("Cancel", onClick = { pending = null }) }
+            )
+        }
+
+        PendingAction.DELETE_FOLDER -> {
+            val folder = uiState.folders.firstOrNull { it.id == folderTargetId }
+            val count = folder?.let { uiState.routinesIn(it.id).size } ?: 0
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                containerColor = AutoFitTheme.colors.Surface,
+                title = { Text("Delete ${folder?.name ?: "this folder"}? Its ${plural(count, "routine", "routines")} move to My routines.") },
+                confirmButton = {
+                    TextAction("Delete", color = AutoFitTheme.colors.Fatigued, onClick = {
+                        pending = null
+                        folderTargetId?.let { viewModel.deleteFolder(it) }
+                    })
+                },
+                dismissButton = { TextAction("Cancel", onClick = { pending = null }) }
+            )
+        }
+
+        PendingAction.ADD_TO_FOLDER -> AutoFitSheet(onDismiss = { pending = null }) {
+            val folder = uiState.folders.firstOrNull { it.id == folderTargetId }
+            // Routines that are not already in this folder; picking one moves it here.
+            val candidates = uiState.routines.filter { it.folderId != folderTargetId }
+            Text("Add routine${folder?.let { " to ${it.name}" }.orEmpty()}", style = MaterialTheme.typography.titleLarge)
+            if (candidates.isEmpty()) {
+                Text("Every routine is already in this folder.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+            } else {
+                LazyColumn(Modifier.padding(top = 8.dp)) {
+                    items(candidates, key = { it.id }) { r ->
+                        Text(
+                            r.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.fillMaxWidth().clickableRow {
+                                folderTargetId?.let { viewModel.moveRoutine(r.id, it) }
+                                pending = null
+                            }.padding(vertical = 12.dp)
+                        )
+                        SectionDivider()
+                    }
+                }
+            }
+        }
+
+        PendingAction.MOVE_ROUTINE -> AutoFitSheet(onDismiss = { pending = null }) {
+            Text("Move ${target?.name ?: "routine"} to", style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.padding(top = 8.dp)) {
+                uiState.folders.forEach { folder ->
+                    Text(
+                        folder.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth().clickableRow {
+                            targetId?.let { viewModel.moveRoutine(it, folder.id) }
+                            pending = null
+                        }.padding(vertical = 12.dp)
+                    )
+                    SectionDivider()
+                }
+                Text(
+                    "No folder",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth().clickableRow {
+                        targetId?.let { viewModel.moveRoutine(it, null) }
+                        pending = null
+                    }.padding(vertical = 12.dp)
+                )
+            }
+        }
+
         null -> Unit
     }
 
@@ -288,20 +424,7 @@ private fun Modifier.clickableRow(onClick: () -> Unit): Modifier = this.then(Mod
 private fun lastDoneText(millis: Long?, now: Long, zone: ZoneId): String =
     if (millis == null) "Not done yet" else "Last done: ${formatRelativeDay(millis, now, zone)}"
 
-private val CreatedFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-
-/** "3 workouts, AI" / "3 workouts, custom" / "3 workouts" (origin unknown) and "created 3 Nov". */
-internal fun otherRoutineSubtitle(routine: SavedRoutine, zone: ZoneId): String {
-    val origin = when (routine.source) {
-        RoutineSource.AI -> ", AI"
-        RoutineSource.CUSTOM -> ", custom"
-        RoutineSource.UNKNOWN -> ""
-    }
-    val created = Instant.ofEpochMilli(routine.createdAtMillis).atZone(zone).toLocalDate().format(CreatedFormat)
-    return "${plural(routine.routine.days.size, "workout", "workouts")}$origin  ·  created $created"
-}
-
-/** Stateless: the active routine, its day grid, "Other routines" and the New routine entry points. */
+/** Stateless: the active routine, its day grid, the "Your routines" folders and the New routine entry points. */
 @Composable
 fun RoutineHomeContent(
     state: RoutineUiState,
@@ -336,7 +459,7 @@ fun RoutineHomeContent(
                     TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
                 }
                 // A user who deleted the active routine but still has others lands here: let them pick one.
-                if (state.routines.isNotEmpty()) OtherRoutines(state.routines, zone, actions)
+                if (state.routines.isNotEmpty()) YourRoutinesSection(state, zone, actions)
             }
 
             else -> {
@@ -353,7 +476,7 @@ fun RoutineHomeContent(
                         TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
                         TextAction("+ New routine", onClick = actions.onNewRoutine)
                     }
-                    if (state.otherRoutines.isNotEmpty()) OtherRoutines(state.otherRoutines, zone, actions)
+                    if (state.routines.isNotEmpty()) YourRoutinesSection(state, zone, actions)
                     Spacer(Modifier.height(8.dp))
                 }
             }
@@ -382,39 +505,6 @@ private fun DayGrid(days: List<RoutineDay>, state: RoutineUiState, zone: ZoneId,
     }
 }
 
-/** Up to this many other routines the list starts expanded; more start collapsed. */
-private const val OTHER_ROUTINES_EXPANDED_MAX = 3
-
-@Composable
-private fun OtherRoutines(routines: List<SavedRoutine>, zone: ZoneId, actions: RoutineTabActions) {
-    // Many routines start collapsed so the screen stays short. The default is picked once; after that the user's
-    // choice wins and survives rotation.
-    var expanded by rememberSaveable { mutableStateOf(routines.size <= OTHER_ROUTINES_EXPANDED_MAX) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Other routines (${routines.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Icon(
-                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                contentDescription = if (expanded) "Collapse other routines" else "Expand other routines"
-            )
-        }
-        if (expanded) routines.forEach { routine ->
-            AppCard(onClick = { actions.onOpenRoutine(routine.id) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(routine.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(otherRoutineSubtitle(routine, zone), style = MaterialTheme.typography.labelMedium)
-                    }
-                    RoutineMenu(routine, isActive = false, actions)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: RoutineTabActions) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -432,7 +522,7 @@ private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: Rout
 }
 
 @Composable
-private fun RoutineMenu(routine: SavedRoutine, isActive: Boolean, actions: RoutineTabActions) {
+internal fun RoutineMenu(routine: SavedRoutine, isActive: Boolean, actions: RoutineTabActions, showMove: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Routine options") }
@@ -441,6 +531,8 @@ private fun RoutineMenu(routine: SavedRoutine, isActive: Boolean, actions: Routi
             DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; actions.onEditRoutine(routine.id) })
             DropdownMenuItem(text = { Text("Rename") }, onClick = { open = false; actions.onRename(routine.id) })
             DropdownMenuItem(text = { Text("Duplicate") }, onClick = { open = false; actions.onDuplicate(routine.id) })
+            // Cards only: files the routine in a folder (or in none).
+            if (showMove) DropdownMenuItem(text = { Text("Move to folder...") }, onClick = { open = false; actions.onMoveRoutine(routine.id) })
             if (isActive) DropdownMenuItem(text = { Text("Regenerate with AI") }, onClick = { open = false; actions.onRegenerate() })
             DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; actions.onDelete(routine.id) })
         }

@@ -67,6 +67,11 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setMyRoutinesCollapsed(collapsed: Boolean) {
+        prefs.edit().putBoolean(KEY_MY_ROUTINES_COLLAPSED, collapsed).apply()
+        state.value = read()
+    }
+
     // Exhaustive whens (no valueOf): a renamed or new enum entry cannot silently break stored values.
     private fun themeToStored(choice: ThemeChoice): String = when (choice) {
         ThemeChoice.SYSTEM -> "system"
@@ -96,7 +101,8 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
             restNotifications = prefs.getBoolean(KEY_REST_NOTIFICATIONS, defaults.restNotifications),
             notificationPermissionAsked = prefs.getBoolean(KEY_NOTIF_ASKED, defaults.notificationPermissionAsked),
             theme = themeFromStored(prefs.getString(KEY_THEME, null)),
-            showRirAdvanced = prefs.getBoolean(KEY_SHOW_RIR, defaults.showRirAdvanced)
+            showRirAdvanced = prefs.getBoolean(KEY_SHOW_RIR, defaults.showRirAdvanced),
+            myRoutinesCollapsed = prefs.getBoolean(KEY_MY_ROUTINES_COLLAPSED, defaults.myRoutinesCollapsed)
         )
     }
 
@@ -111,5 +117,6 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_NOTIF_ASKED = "notification_permission_asked"
         private const val KEY_THEME = "theme"
         private const val KEY_SHOW_RIR = "show_rir_advanced"
+        private const val KEY_MY_ROUTINES_COLLAPSED = "my_routines_collapsed"
     }
 }

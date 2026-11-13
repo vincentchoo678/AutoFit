@@ -20,5 +20,7 @@ data class SavedRoutineEntity(
     val routineJson: String,
     val isActive: Boolean,
     val createdAtMillis: Long,
-    @ColumnInfo(defaultValue = "'UNKNOWN'") val source: RoutineSourceDb = RoutineSourceDb.UNKNOWN
+    @ColumnInfo(defaultValue = "'UNKNOWN'") val source: RoutineSourceDb = RoutineSourceDb.UNKNOWN,
+    /** The folder this routine is filed in (schema v13); null = no folder. NO foreign key, see [RoutineFolderEntity]. */
+    val folderId: Long? = null
 )

@@ -38,6 +38,10 @@ abstract class SavedRoutineDao {
         activate(id)
     }
 
+    /** Files the routine in a folder, or in none when [folderId] is null. */
+    @Query("UPDATE saved_routines SET folderId = :folderId WHERE id = :id")
+    abstract suspend fun setFolder(id: Long, folderId: Long?)
+
     @Query("DELETE FROM saved_routines WHERE id = :id")
     abstract suspend fun deleteById(id: Long)
 }
