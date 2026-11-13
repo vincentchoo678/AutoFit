@@ -1,7 +1,9 @@
 package com.autofit.presentation.routine
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +23,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -41,7 +46,6 @@ import com.autofit.domain.routine.historyWindowStartMillis
 import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.format.plural
 import com.autofit.presentation.common.ui.PrimaryButton
-import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,15 +133,29 @@ fun HistoryRoutinePickScreen(
             onDraft(it)
         }
     }
+    HistoryRoutinePickScreenContent(state, onBack, viewModel::toggle, viewModel::build, modifier)
+}
+
+/** Stateless whole screen: back arrow + the ONE title, then the content. */
+@Composable
+fun HistoryRoutinePickScreenContent(
+    state: HistoryPickUiState,
+    onBack: () -> Unit,
+    onToggle: (String) -> Unit,
+    onBuild: () -> Unit,
+    modifier: Modifier = Modifier,
+    zone: ZoneId = ZoneId.systemDefault()
+) {
     Column(modifier.fillMaxSize()) {
-        BackTopAppBar(title = "Routine", onBack = onBack)
-        HistoryRoutinePickContent(state, viewModel::toggle, viewModel::build, Modifier.weight(1f))
+        BackTopAppBar(title = "Build from your history", onBack = onBack)
+        HistoryRoutinePickContent(state, onToggle, onBuild, Modifier.weight(1f), zone)
     }
 }
 
 private val LastDoneFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+private val CardShape = RoundedCornerShape(14.dp)
 
-/** Stateless: the checkbox list, the 1, 2, 3 order badges and the Build button. */
+/** Stateless: the explanation, one selectable card per workout name, the hint and the pinned Build button. */
 @Composable
 fun HistoryRoutinePickContent(
     state: HistoryPickUiState,
@@ -147,10 +165,10 @@ fun HistoryRoutinePickContent(
     zone: ZoneId = ZoneId.systemDefault()
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader(
-            title = "Build from your history",
-            subtitle = "Pick the workouts to turn into days, in the order you want them. " +
-                "${AutoFitConstants.HISTORY_ROUTINE_MIN_DAYS} to ${AutoFitConstants.HISTORY_ROUTINE_MAX_DAYS} workouts."
+        Text(
+            "Pick the workouts to turn into days, in the order you train them.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AutoFitTheme.colors.TextBody
         )
         when {
             state.isLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -163,16 +181,24 @@ fun HistoryRoutinePickContent(
                 modifier = Modifier.weight(1f)
             )
 
-            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.picks, key = { it.name.lowercase() }) { pick ->
                     val order = state.ticked.indexOf(pick.name) // -1 = not ticked
                     val full = state.ticked.size >= AutoFitConstants.HISTORY_ROUTINE_MAX_DAYS
-                    PickRow(pick, order, enabled = order >= 0 || !full, zone = zone) { onToggle(pick.name) }
+                    PickCard(pick, order, enabled = order >= 0 || !full, zone = zone) { onToggle(pick.name) }
+                }
+                item(key = "hint") {
+                    Text(
+                        "Days follow the order you tick. You can rename and reorder them in the editor next.",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                    )
                 }
             }
         }
         PrimaryButton(
-            text = "Build routine (${plural(state.ticked.size, "day", "days")})",
+            text = if (state.canBuild) "Build routine (${plural(state.ticked.size, "day", "days")})"
+            else "Pick at least ${AutoFitConstants.HISTORY_ROUTINE_MIN_DAYS} workouts",
             onClick = onBuild,
             enabled = state.canBuild,
             modifier = Modifier.padding(bottom = 16.dp)
@@ -180,29 +206,45 @@ fun HistoryRoutinePickContent(
     }
 }
 
+/**
+ * One workout as a full-width selectable card. The right side is always visible: an empty outlined circle, which becomes
+ * a numbered `Done` badge when ticked (the tick order is the day order). TalkBack reads the merged card as
+ * "<name>, <n> times, last <date>, selected, day <k>" / "not selected".
+ */
 @Composable
-private fun PickRow(pick: HistoryPick, order: Int, enabled: Boolean, zone: ZoneId, onClick: () -> Unit) {
+private fun PickCard(pick: HistoryPick, order: Int, enabled: Boolean, zone: ZoneId, onClick: () -> Unit) {
+    val colors = AutoFitTheme.colors
     val ticked = order >= 0
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)) {
-        Checkbox(
-            checked = ticked,
-            onCheckedChange = null, // the whole row is the click target
-            enabled = enabled,
-            colors = CheckboxDefaults.colors(checkedColor = AutoFitTheme.colors.Ink, checkmarkColor = AutoFitTheme.colors.OnInk)
-        )
-        Column(Modifier.weight(1f)) {
+    val last = Instant.ofEpochMilli(pick.lastMillis).atZone(zone).toLocalDate().format(LastDoneFormat)
+    val times = plural(pick.count, "time", "times")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else DISABLED_ALPHA) // at the 6-day limit the unticked cards look disabled
+            .clip(CardShape)
+            .background(colors.Fill)
+            .then(if (ticked) Modifier.border(1.5.dp, colors.Done, CardShape) else Modifier)
+            .selectable(selected = ticked, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${pick.name}, $times, last $last"
+                stateDescription = if (ticked) "selected, day ${order + 1}" else "not selected"
+            }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(pick.name, style = MaterialTheme.typography.titleMedium)
-            val last = Instant.ofEpochMilli(pick.lastMillis).atZone(zone).toLocalDate().format(LastDoneFormat)
-            Text("${plural(pick.count, "time", "times")}, last $last", style = MaterialTheme.typography.labelMedium)
+            Text("$times · last $last", style = MaterialTheme.typography.labelMedium, color = colors.TextSecondary)
         }
         if (ticked) {
-            // The tick order is the day order.
-            Box(
-                Modifier.size(24.dp).clip(CircleShape).background(AutoFitTheme.colors.Ink),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("${order + 1}", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.OnInk)
+            Box(Modifier.size(28.dp).clip(CircleShape).background(colors.Done), contentAlignment = Alignment.Center) {
+                Text("${order + 1}", style = MaterialTheme.typography.labelLarge, color = colors.OnDone)
             }
+        } else {
+            // Outline colour, not Divider: Divider is almost the card's own fill, so the empty circle would vanish.
+            Box(Modifier.size(28.dp).border(1.5.dp, colors.Outline, CircleShape))
         }
     }
 }
+
+private const val DISABLED_ALPHA = 0.45f

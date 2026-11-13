@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -774,38 +776,75 @@ class SmokeTest {
         com.autofit.domain.routine.HistoryPick("Afternoon Workout", 1, 1_730_000_000_000L)
     )
 
-    private fun showPick(ticked: List<String>) {
+    /** The whole pick screen with a real (stateful) tick list, so taps on the cards change the badges. */
+    private fun showPickScreen(initialTicked: List<String> = emptyList()) {
         compose.setContent {
+            var ticked by remember { mutableStateOf(initialTicked) }
             AutoFitTheme {
-                com.autofit.presentation.routine.HistoryRoutinePickContent(
+                com.autofit.presentation.routine.HistoryRoutinePickScreenContent(
                     com.autofit.presentation.routine.HistoryPickUiState(isLoading = false, picks = historyPicks, ticked = ticked),
-                    onToggle = {}, onBuild = {}, zone = java.time.ZoneId.of("UTC")
+                    onBack = {},
+                    onToggle = { name -> ticked = if (name in ticked) ticked - name else ticked + name },
+                    onBuild = {},
+                    zone = java.time.ZoneId.of("UTC")
                 )
             }
         }
     }
 
+    private fun stateDescriptionIs(text: String) =
+        androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, text)
+
     @Test fun historyPick_showsTheNamesWithTheirCounts() {
-        showPick(emptyList())
+        showPickScreen()
         compose.onNodeWithText("Upper").assertIsDisplayed()
         compose.onNodeWithText("Lower").assertIsDisplayed()
         compose.onNodeWithText("Afternoon Workout").assertIsDisplayed() // a generic name is listed like any other
-        compose.onNodeWithText("6 times", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("1 time,", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("6 times · last", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("1 time · last", substring = true).assertIsDisplayed()
     }
 
-    @Test fun historyPick_withNothingTicked_buildIsDisabled() {
-        showPick(emptyList())
-        compose.onNodeWithText("Build routine (0 days)").assertIsNotEnabled()
+    @Test fun historyPick_hasOneTitle_andNoSecondRoutineTitle() {
+        showPickScreen()
+        compose.onAllNodesWithText("Build from your history").assertCountEquals(1)
+        compose.onAllNodesWithText("Routine").assertCountEquals(0)
+        compose.onNodeWithText("Pick the workouts to turn into days, in the order you train them.").assertIsDisplayed()
     }
 
-    @Test fun historyPick_withOneTick_buildIsStillDisabled() {
-        showPick(listOf("Upper"))
-        compose.onNodeWithText("Build routine (1 day)").assertIsNotEnabled()
+    @Test fun historyPick_showsTheHintUnderTheList() {
+        showPickScreen()
+        compose.onNodeWithText("Days follow the order you tick. You can rename and reorder them in the editor next.").assertIsDisplayed()
+    }
+
+    @Test fun historyPick_withNothingTicked_buildSaysPickAtLeastTwo_andIsDisabled() {
+        showPickScreen()
+        compose.onNodeWithText("Pick at least 2 workouts").assertIsNotEnabled()
+    }
+
+    @Test fun historyPick_withOneTick_buildStillSaysPickAtLeastTwo() {
+        showPickScreen(listOf("Upper"))
+        compose.onNodeWithText("Pick at least 2 workouts").assertIsNotEnabled()
+    }
+
+    @Test fun historyPick_tappingTwoCards_showsBadges1And2_andEnablesBuild_andUntappingRenumbers() {
+        showPickScreen()
+        compose.onNodeWithText("Upper").performClick()
+        compose.onNodeWithText("Lower").performClick()
+        compose.onNodeWithText("Build routine (2 days)").assertIsEnabled()
+        compose.onNode(hasContentDescription("Upper, 6 times, last", substring = true)).assert(stateDescriptionIs("selected, day 1"))
+        compose.onNode(hasContentDescription("Lower, 5 times, last", substring = true)).assert(stateDescriptionIs("selected, day 2"))
+        compose.onNodeWithText("1").assertIsDisplayed()
+        compose.onNodeWithText("2").assertIsDisplayed()
+
+        compose.onNodeWithText("Upper").performClick() // untap: Lower becomes day 1
+        compose.onNode(hasContentDescription("Lower, 5 times, last", substring = true)).assert(stateDescriptionIs("selected, day 1"))
+        compose.onNode(hasContentDescription("Upper, 6 times, last", substring = true)).assert(stateDescriptionIs("not selected"))
+        compose.onAllNodesWithText("2").assertCountEquals(0)
+        compose.onNodeWithText("Pick at least 2 workouts").assertIsNotEnabled()
     }
 
     @Test fun historyPick_withTwoTicks_buildIsEnabled_andTheBadgesShowTheOrder() {
-        showPick(listOf("Lower", "Upper"))
+        showPickScreen(listOf("Lower", "Upper"))
         compose.onNodeWithText("Build routine (2 days)").assertIsEnabled()
         compose.onNodeWithText("1").assertIsDisplayed() // Lower was ticked first
         compose.onNodeWithText("2").assertIsDisplayed()
