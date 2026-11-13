@@ -286,6 +286,8 @@ object AutoFitConstants {
     const val NFR_MATHS_BUDGET_MS = 50
     /** NFR-02: the pruned `recentWorkouts` part of the routine payload (chars / 4 approximation), in tokens. */
     const val NFR_HISTORY_TOKEN_BUDGET = 350
+    /** final-audit 2.2: each main read path (History, progress, history pick, AI recent-two, routines + folders) with 500 workouts, median ms. */
+    const val NFR_QUERY_BUDGET_MS = 100
 
     /** The AI gets this many attempts: the first answer, and ONE automatic repair after a structure failure. */
     const val MAX_GENERATION_ATTEMPTS = 2

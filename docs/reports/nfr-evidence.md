@@ -77,3 +77,60 @@ Also changed for this NFR: the Room database and SharedPreferences are now exclu
 
 ## NFR-05: Android 8.0+
 `minSdk = 26` in `app/build.gradle.kts:28`. Android 8.0 is API 26.
+
+## Final audit (13 Nov 2026): database, import and maths timings
+
+All runs: debug build, Pixel 8 emulator `emulator-5554` (API 37), installed with `adb install -r` and run with
+`adb shell am instrument -w ... com.autofit.test/androidx.test.runner.AndroidJUnitRunner` (never a Gradle `connected*` task).
+
+### Database read paths with a large history (`QueryTimingTest`, instrumented)
+In-memory Room database, synthetic data only: 500 completed workouts x 6 exercises x 4 sets = 12,000 set rows, plus 12 routines
+(4 days x 6 exercises each) and 3 folders. Each path is timed through the same repository call the app uses, so Room's relation fetch and
+our mapping are included. Median of 20 runs after 3 warm-ups. Budget: `NFR_QUERY_BUDGET_MS = 100` (`AutoFitConstants.kt`), asserted on the median.
+
+| Read path (app call) | Run 1 median / max | Run 2 (full suite) median / max | Budget | Result |
+|---|---|---|---|---|
+| History list (`HistoryRepositoryImpl.observeCompletedWorkouts().first()`) | 54.80 / 116.54 ms | 44.17 / 72.25 ms | 100 ms | Pass |
+| One exercise's progress (`observeExerciseHistory(id).first()`, what the chart uses) | 42.62 / 48.46 ms | 43.98 / 53.65 ms | 100 ms | Pass |
+| `getCompletedSessionsSince(56 days)` (29 workouts in the window) | 7.78 / 13.40 ms | 6.37 / 12.63 ms | 100 ms | Pass |
+| `getRecentCompletedWorkouts(2)` (the AI payload read) | 2.75 / 5.59 ms | 2.05 / 3.17 ms | 100 ms | Pass |
+| Routines + folders (`observeRoutines().first()` + `observeFolders().first()`) | 10.62 / 16.82 ms | 10.10 / 12.52 ms | 100 ms | Pass |
+
+Observations: one History run reached 116 ms (max, not median), so it is the path with the least headroom. Progress costs about the same
+as the whole History list because `observeExerciseHistory` maps every completed workout and then keeps one exercise
+(`HistoryRepositoryImpl.kt:30-36`); its cost grows with total history, not with that exercise's history.
+
+### Indices and query plans (printed by the same test with `PRAGMA index_list` and `EXPLAIN QUERY PLAN`)
+| Table | Indices |
+|---|---|
+| `workout_logs` | `index_workout_logs_importBatchId` only |
+| `exercise_performances` | `index_..._workoutLogId`, `index_..._exerciseId`, `index_..._exerciseId_timestampMillis` |
+| `saved_routines` | none (primary key only) |
+| `routine_folders` | none (primary key only) |
+
+| Timed query (SQL) | Plan | Uses an index? |
+|---|---|---|
+| History list / progress: `workout_logs WHERE completedAtMillis IS NOT NULL ORDER BY completedAtMillis DESC` | `SCAN workout_logs` + `USE TEMP B-TREE FOR ORDER BY` | **No** |
+| `getCompletedSince`: same + `AND completedAtMillis >= ?` | `SCAN workout_logs` + `USE TEMP B-TREE FOR ORDER BY` | **No** |
+| `getRecentCompleted`: same + `LIMIT 2` | `SCAN workout_logs` + `USE TEMP B-TREE FOR ORDER BY` | **No** |
+| Room `@Relation` sets fetch: `exercise_performances WHERE workoutLogId IN (...)` | `SEARCH ... USING INDEX index_exercise_performances_workoutLogId` | Yes |
+| Names: `master_exercises ORDER BY name` / `WHERE id = ?` | `SCAN ... USING INDEX index_master_exercises_name` / `SEARCH ... USING INTEGER PRIMARY KEY` | Yes |
+| Routines: `saved_routines ORDER BY isActive DESC, createdAtMillis DESC, id DESC` | `SCAN saved_routines` + temp B-tree | No (tiny table) |
+| Folders: `routine_folders ORDER BY position, id` | `SCAN routine_folders` + temp B-tree | No (tiny table) |
+
+Missing index (finding, not fixed; it would need a schema change): `workout_logs.completedAtMillis`. With 500 workouts the scan + sort is
+still well inside budget, because the set rows (the large table) are fetched by index.
+
+### Import speed (`ImportSpeedTest`, JVM, record only)
+Synthetic 6,200-row Strong CSV (6 exercises x 4 sets per workout, 259 workouts). Pure `parseStrongCsv` + `buildImportPlan`, median of 10
+runs after 3 warm-ups, desktop JVM (not the phone):
+
+`IMPORT-SPEED rows=6200 workouts=259 parse median=63.6 ms, plan median=24.6 ms, total median=88.3 ms (max 172.8 ms, 10 runs, JVM)`
+
+### NFR-01 re-run (`MathsTimingTest`)
+| Run | GREEN p95 | YELLOW p95 | RED p95 | OVERALL median / p95 / max | Budget |
+|---|---|---|---|---|---|
+| Final audit, run 1 | 3.639 ms | 3.033 ms | 3.198 ms | 0.835 / 3.262 / 9.305 ms | 50 ms (p95) |
+| Final audit, run 2 (full suite) | 3.255 ms | 2.787 ms | 2.828 ms | 0.756 / 2.968 / 7.119 ms | 50 ms (p95) |
+
+Still about 15x under the budget.

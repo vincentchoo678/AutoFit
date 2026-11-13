@@ -220,6 +220,7 @@ class AutoFitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) enableStrictModeLogging()
         com.autofit.presentation.workout.rest.RestNotifications.createChannels(this)
         registerActivityLifecycleCallbacks(appForeground)
         // Coming back to the app clears a "Rest over" alert.
@@ -231,5 +232,28 @@ class AutoFitApplication : Application() {
         applicationScope.launch {
             MasterExerciseSeeder.sync(database.masterExerciseDao())
         }
+    }
+
+    /**
+     * DEBUG ONLY (final-audit 2.1): surfaces main-thread disk/network work and leaked closeables/SQLite objects/
+     * activities in logcat (tag "StrictMode"). penaltyLog only, never penaltyDeath: it is evidence, not a crash switch.
+     */
+    private fun enableStrictModeLogging() {
+        android.os.StrictMode.setThreadPolicy(
+            android.os.StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectNetwork()
+                .penaltyLog()
+                .build()
+        )
+        android.os.StrictMode.setVmPolicy(
+            android.os.StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectLeakedSqlLiteObjects()
+                .detectActivityLeaks()
+                .penaltyLog()
+                .build()
+        )
     }
 }
