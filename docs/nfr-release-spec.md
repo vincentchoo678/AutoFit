@@ -1,12 +1,12 @@
-# Spec: nfr-release (NFR evidence, release build, deployment documentation)
+# Spec: nfr-release (NFR evidence, security audit, performance script)
 
 Save as `docs/nfr-release-spec.md`. Run with `/implement-spec docs/nfr-release-spec.md`.
-Report to `docs/reports/nfr-release-report.md`. Run order: after the feature specs (last before the report). Rubric targets: A3 Reliability & performance (measured metrics), A6 Integration & deployment readiness.
+Report to `docs/reports/nfr-release-report.md`. Run order: NOW (before the supervisor meeting). The release build and README moved to `docs/release-docs-spec.md`. Rubric targets: A3 Reliability & performance (measured metrics), A6 Integration & deployment readiness.
 NFRs from the Project I portfolio: NFR-01 maths < 50 ms; NFR-02 AI payload tokens; NFR-03 offline; NFR-04 biometric data stays local; NFR-05 Android 8.0+ (API 26).
 
 ## 0. Ground rules (repeat of CLAUDE.md, all apply)
 - Follow `CLAUDE.md`. Do NOT change model strings in `ClaudeAiClient.kt`. Do NOT read `local.properties`. No test calls the real network.
-- No behaviour changes to features. No schema change. Test-only dependencies allowed only if needed (state them); no runtime dependencies.
+- No behaviour changes to features (the only exception is the backup-rules fix in section 4.5). No schema change. Test-only dependencies allowed only if needed (state them); no runtime dependencies.
 - Never commit a keystore, password or API key.
 - Plan first: build types in `app/build.gradle.kts`, where AI responses are parsed (for `usage`), and which domain functions make up "readiness + overload".
 
@@ -27,21 +27,48 @@ NFRs from the Project I portfolio: NFR-01 maths < 50 ms; NFR-02 AI payload token
 - NFR-04: list the existing tests that prove no RHR, readiness rows, measurements or custom names enter any AI payload (from the test inventory).
 - NFR-05: confirm `minSdk = 26` (Android 8.0 is API 26) and state it in the evidence file.
 
-## 4. Release build (A6)
-- `release` build type: R8/minify and resource shrinking ON, with keep rules for kotlinx.serialization DTOs, Room entities and anything reflective (verify the release APK runs: generate a routine with a fake key? No: the owner runs a real release build in section 6).
-- Signing: read `storeFile`, `storePassword`, `keyAlias`, `keyPassword` from `local.properties` or environment variables if present; otherwise the release build is unsigned and the README explains how to sign. Add `*.jks` and `*.keystore` to `.gitignore`.
-- `versionCode` / `versionName` = `1.0.0` for the submission build.
-- `assembleRelease` must succeed (unsigned if no signing config).
+## 4. Security audit (report first; fix only what is listed as a fix)
+Write the findings to `docs/reports/security-audit.md` as a table: area, check, result, evidence (file:line or command output), action.
+1. **Secrets:** `git ls-files` contains no `local.properties`, `*.jks`, `*.keystore` or anything under `docs/private/`; no `sk-ant` string in tracked files
+   (search the working tree with `git grep`; do NOT print any match, only the file name). State plainly that the API key is extractable from the
+   APK (BuildConfig) and list the mitigations: Console spend limit, key rotation, future backend proxy.
+2. **Logging:** list every `Log.*` call and the injectable `log` lambdas; confirm none can print the key, headers, request bodies, the user's
+   free text or health values, and that the AI diagnostics are `BuildConfig.DEBUG`-only.
+3. **Network:** HTTPS only (no cleartext: `usesCleartextTraffic` absent or false, no network-security-config allowing cleartext); the only host is
+   `api.anthropic.com`; timeouts set.
+4. **Manifest:** every activity / alias / service / receiver with its `exported` value and why; every permission with its justification
+   (debug-only Health Connect write permission stays in `src/debug`).
+5. **Backup (FIX):** today `allowBackup="true"` with the template rules, so the Room database (readiness rows, body measurements) can go to
+   Google cloud backup, which contradicts NFR-04 ("biometric data stays on the device"). Change `data_extraction_rules.xml` (API 31+) and
+   `backup_rules.xml` (API 26-30) to EXCLUDE the `database` domain and the SharedPreferences files from `<cloud-backup>` / full backup, and keep
+   `<device-transfer>` allowed (direct phone-to-phone move, no cloud). Keep `allowBackup="true"`.
+6. **Data at rest:** Room is not encrypted (relies on Android file-based encryption and the app sandbox). Document; SQLCipher is future work.
+7. **Android Lint:** run `.\gradlew.bat lintDebug`; list every Security-category and Correctness error (not warnings) with file:line. Fix nothing
+   except what this section names; the owner decides the rest.
+8. **AI-specific:** list the controls already in place with the test names that prove them (fail-closed name guardrail, structure checks,
+   schema-enforced output, no free text in payloads, custom names excluded, pruned history). This is the "prompt-injection / hallucination"
+   evidence for the report.
 
-## 5. Documentation (A6)
-- `README.md` at the project root: what AutoFit is (3 lines), features, architecture overview (layers, hybrid boundary), requirements (Android Studio version, JDK 17, Android 8.0+/API 26, Health Connect), setup (`CLAUDE_API_KEY` in `local.properties`, never committed; spending limit advice), build and test commands (unit, instrumented), how to install the APK, how to use the debug test-data card for demos, known limitations (link PROJECT_STATE section 7), and a "Use of generative AI" section describing the workflow honestly (design specs and reviews in Claude chat, implementation by Claude Code, owner review and testing, the Claude API inside the app).
-- `docs/user-guide.md`: a short end-user guide (first launch, readiness, starting a workout, swaps, history, routines, settings) with placeholders for screenshots.
+## 5. App performance script (owner runs it; no app code change)
+Create `scripts/perf-check.ps1` (PowerShell, uses `adb` from PATH or `$env:LOCALAPPDATA\Android\Sdk\platform-tools`). It must not uninstall,
+clear data or change settings. It writes `docs/reports/perf-results.md` with the device model, API level, date and:
+1. **Cold start:** 10 runs of `adb shell am force-stop com.autofit` then `adb shell am start -W -n <launcher activity>`; parse `TotalTime`;
+   report min / median / max. (Look up the launcher activity or alias in the manifest.)
+2. **Memory:** after the last start and a 5 s wait, `adb shell dumpsys meminfo com.autofit`; report TOTAL PSS and Java / Native heap.
+3. **Scrolling smoothness (History with the imported data):** `adb shell dumpsys gfxinfo com.autofit reset`, then the script prints "Open
+   History and press Enter", performs 10 `adb shell input swipe` flings, then `dumpsys gfxinfo com.autofit` and reports total frames, janky
+   frames and %, and the 50th / 90th / 99th percentile frame times.
+4. **APK size** of the debug APK (and the release APK if it exists).
+Document in the script header that debug builds are slower than release (so these are upper bounds).
 
 ## 6. Owner steps
 1. Run the instrumented tests; copy the NFR-01 numbers into the evidence file if the test did not.
 2. On the emulator (debug build): generate 3 routines and do 3 AI swaps; export AI usage; paste the numbers into `nfr-evidence.md`.
-3. Build `assembleRelease`, sign it (README steps), install it on a SECOND emulator (a new AVD; never on the main Pixel 8 AVD, whose debug install and data must stay), and run a smoke test (profile, readiness, workout, swap, history). Note any crash (R8 keep rules) and bring it to the design chat.
-4. Run the offline script and tick each step.
+3. Run the offline script and tick each step.
+4. Run `powershell -ExecutionPolicy Bypass -File scripts\perf-check.ps1` with the emulator running and the imported history present.
+5. Read `docs/reports/security-audit.md` and bring any Lint security error or open decision to the design chat.
 
 ## 7. Verification and report
-Build (debug and release), unit and instrumented tests, real counts, do not commit. Report: files, measured NFR-01 numbers, keep rules added, release build result, test counts.
+`assembleDebug`, `testDebugUnitTest`, `assembleDebugAndroidTest`, `lintDebug`; instrumented tests via `adb install -r` + `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`
+(NEVER a Gradle `connected*` task). Real counts, do not commit. Report: files, measured NFR-01 numbers, the token-logging design, the security
+audit summary (link `security-audit.md`), the backup-rules change, and how to run the perf script.
