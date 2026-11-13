@@ -432,7 +432,10 @@ fun AutoFitNavHost(
                     application.settingsRepository,
                     // Debug builds only: both are null in release, so the Demo mode section never shows.
                     demoController = application.demoScenarioStore,
-                    loadPreview = application.demoScenarioStore?.let { application.loadScenarioPreview }
+                    loadPreview = application.demoScenarioStore?.let { application.loadScenarioPreview },
+                    // Debug builds only (null in release): Settings > Debug > Run AI evaluation.
+                    evaluation = application.aiEvaluation,
+                    evaluationWriter = application.aiEvaluationWriter
                 )
             )
             SettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })

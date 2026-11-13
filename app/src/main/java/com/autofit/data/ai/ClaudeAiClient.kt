@@ -70,8 +70,11 @@ class ClaudeAiClient(
         .build(),
     private val apiKey: String = BuildConfig.CLAUDE_API_KEY,
     private val json: Json = Json { ignoreUnknownKeys = true },
-    /** Raw text for the log only (never headers or the key). Tests pass a no-op; Android's Log is not available there. */
-    private val log: (String) -> Unit = { Log.w(TAG, it) }
+    /**
+     * Raw text for the log only (never headers or the key). Tests pass a no-op; Android's Log is not available there.
+     * Release builds log nothing from the AI client (final-audit finding, security-audit re-audit row 4).
+     */
+    private val log: (String) -> Unit = { if (BuildConfig.DEBUG) Log.w(TAG, it) }
 ) : AiClient {
 
     private val fallbackCount = AtomicInteger(0)
@@ -125,6 +128,10 @@ class ClaudeAiClient(
         outputConfig: JsonObject? = null,
         maxTokens: Int = MAX_TOKENS
     ): AiOutcome<T> = withContext(Dispatchers.IO) {
+        // Response time (evaluation evidence): request sent -> body read. Stays null when no HTTP response came back.
+        var httpDurationMs: Long? = null
+        fun timedUsage(usage: AiUsage?): AiUsage? =
+            httpDurationMs?.let { d -> usage?.copy(durationMs = d) ?: AiUsage(durationMs = d) } ?: usage
         try {
             val requestBodyJson = buildJsonObject {
                 put("model", model)
@@ -150,24 +157,29 @@ class ClaudeAiClient(
                 .post(requestBodyJson.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
+            val startNanos = System.nanoTime()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     // The API error text (e.g. "Schema is too complex") is useful and safe: no headers, no key.
                     val errorBody = response.body?.string()
+                    httpDurationMs = (System.nanoTime() - startNanos) / 1_000_000
                     debugLogError(response.code, errorBody)
                     val detail = errorDetail(errorBody)
                     log("HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "")
                     return@withContext AiOutcome.Failure(
-                        mapHttpStatus(response.code), "HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else ""
+                        mapHttpStatus(response.code), "HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "",
+                        usage = timedUsage(null)
                     )
                 }
 
-                val rawBody = response.body?.string()
-                    ?: return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Empty response body")
+                val body = response.body?.string()
+                httpDurationMs = (System.nanoTime() - startNanos) / 1_000_000
+                val rawBody = body
+                    ?: return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Empty response body", usage = timedUsage(null))
 
                 val envelope = json.parseToJsonElement(rawBody).jsonObject
                 val stopReason = envelope["stop_reason"]?.jsonPrimitive?.content
-                val usage = parseUsage(envelope)
+                val usage = timedUsage(parseUsage(envelope))
                 debugLogSuccess(response.code, stopReason, rawBody)
                 if (stopReason == "max_tokens") {
                     return@withContext AiOutcome.Failure(
@@ -210,7 +222,7 @@ class ClaudeAiClient(
             // INVALID_RESPONSE distinct from HALLUCINATED_EXERCISE, which is
             // reserved for "well-formed JSON, unknown exercise name" (that
             // check happens one layer up, after this returns Success).
-            AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}")
+            AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}", usage = timedUsage(null))
         } catch (e: Exception) {
             log("AI request failed: ${e.javaClass.simpleName}: ${e.message}")
             AiOutcome.Failure(AiFailureReason.UNKNOWN, e.javaClass.simpleName)

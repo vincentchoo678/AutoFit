@@ -9,6 +9,10 @@ import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.data.mapper.toDomainOrNull
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.evaluation.AttemptTrace
+import com.autofit.domain.evaluation.GenerationTrace
+import com.autofit.domain.evaluation.NameRejection
+import com.autofit.domain.evaluation.RoutineEvaluationSource
 import com.autofit.domain.routine.ValidateRoutineStructureUseCase
 import com.autofit.domain.routine.repairNote
 import com.autofit.domain.model.AiFailureReason
@@ -27,7 +31,7 @@ class CloudAiRepositoryImpl(
     private val log: (String) -> Unit = { if (BuildConfig.DEBUG) Log.w("ClaudeAiClient", it) },
     /** Debug builds only (null in release): token counts per attempt, never content. */
     private val usageLog: AiUsageLog? = null
-) : CloudAiRepository {
+) : CloudAiRepository, RoutineEvaluationSource {
 
     /**
      * Order: parse, structure checks, name guardrails (master list, allowed lists), success.
@@ -40,35 +44,59 @@ class CloudAiRepositoryImpl(
     override suspend fun generateRoutine(profile: UserProfile): AiOutcome<GeneratedRoutine> {
         // Token-pruned payload - see RoutinePayloadBuilder for the enforcement details.
         val payload = payloadBuilder.buildRoutineGenerationPayload(profile)
+        return runPipeline(payload, profile, CALL_TYPE_ROUTINE).outcome
+    }
+
+    /**
+     * Debug evaluation only: the SAME pipeline as [generateRoutine] with the caller's fixed profile and an EMPTY
+     * recentWorkouts (reproducible; the owner's history is never read). Nothing is saved here or anywhere downstream.
+     * Usage lines are logged as [CALL_TYPE_EVAL] so evaluation calls never mix into the normal usage numbers.
+     */
+    override suspend fun generateForEvaluation(profile: UserProfile): GenerationTrace {
+        val payload = payloadBuilder.buildRoutineGenerationPayload(profile, includeRecentWorkouts = false)
+        return runPipeline(payload, profile, CALL_TYPE_EVAL)
+    }
+
+    private suspend fun runPipeline(payload: RoutineGenerationRequestPayload, profile: UserProfile, callType: String): GenerationTrace {
+        val attempts = mutableListOf<AttemptTrace>()
+        var firstIssueTypes: List<String> = emptyList()
+        fun trace(outcome: AiOutcome<GeneratedRoutine>) = GenerationTrace(outcome, attempts.toList(), firstIssueTypes, "v$ROUTINE_PROMPT_VERSION")
 
         var repairNote: String? = null
         var structureFailure: AiOutcome.Failure? = null
         for (attempt in 1..AutoFitConstants.MAX_GENERATION_ATTEMPTS) {
-            val outcome = generateOnce(payload, profile, repairNote, attempt)
-            if (outcome is Attempt.Done) return outcome.result
+            val outcome = generateOnce(payload, profile, repairNote, attempt, callType, attempts)
+            if (outcome is Attempt.Done) return trace(outcome.result)
             outcome as Attempt.StructureProblem
+            if (attempt == 1) firstIssueTypes = outcome.issueTypes
             structureFailure = outcome.failure
             repairNote = outcome.note
             // Only when a repair call will actually follow.
             if (attempt < AutoFitConstants.MAX_GENERATION_ATTEMPTS) log("DEBUG repair: ${outcome.note}")
         }
-        return structureFailure ?: AiOutcome.Failure(AiFailureReason.UNKNOWN, "No attempt was made")
+        return trace(structureFailure ?: AiOutcome.Failure(AiFailureReason.UNKNOWN, "No attempt was made"))
     }
 
     private sealed interface Attempt {
         data class Done(val result: AiOutcome<GeneratedRoutine>) : Attempt
-        data class StructureProblem(val failure: AiOutcome.Failure, val note: String) : Attempt
+        data class StructureProblem(val failure: AiOutcome.Failure, val note: String, val issueTypes: List<String>) : Attempt
     }
 
     private suspend fun generateOnce(
         payload: RoutineGenerationRequestPayload,
         profile: UserProfile,
         repairNote: String?,
-        attempt: Int
+        attempt: Int,
+        callType: String,
+        attempts: MutableList<AttemptTrace>
     ): Attempt {
         val networkOutcome = aiClient.generateRoutine(payload, repairNote)
         val usage = networkOutcome.usage
-        fun logUsage(outcome: String) = usageLog?.record("routine", "v$ROUTINE_PROMPT_VERSION", attempt, usage, outcome)
+        // Every path below calls this exactly once: one usage line and one trace entry per AI call.
+        fun logUsage(outcome: String, nameRejection: NameRejection? = null) {
+            usageLog?.record(callType, "v$ROUTINE_PROMPT_VERSION", attempt, usage, outcome)
+            attempts += AttemptTrace(usage?.inputTokens, usage?.outputTokens, usage?.durationMs, outcome, nameRejection)
+        }
         if (networkOutcome is AiOutcome.Failure) {
             logUsage(networkOutcome.reason.name)
             return Attempt.Done(networkOutcome)
@@ -83,13 +111,16 @@ class CloudAiRepositoryImpl(
         if (issues.isNotEmpty()) {
             val note = repairNote(issues)
             logUsage(AiFailureReason.INVALID_ROUTINE_STRUCTURE.name)
-            return Attempt.StructureProblem(AiOutcome.Failure(AiFailureReason.INVALID_ROUTINE_STRUCTURE, note), note)
+            return Attempt.StructureProblem(
+                AiOutcome.Failure(AiFailureReason.INVALID_ROUTINE_STRUCTURE, note), note,
+                issueTypes = issues.map { it::class.simpleName ?: "Unknown" }.distinct()
+            )
         }
 
         // Hallucination guardrail — fail-closed on the whole routine.
         val validation = validateGeneratedRoutine(routine)
         if (!validation.isFullyValid) {
-            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name)
+            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name, NameRejection.NOT_IN_MASTER_LIST)
             return Attempt.Done(
                 AiOutcome.Failure(
                     AiFailureReason.HALLUCINATED_EXERCISE,
@@ -111,7 +142,7 @@ class CloudAiRepositoryImpl(
             .map { it.exerciseName }
             .distinct()
         if (outsideEquipment.isNotEmpty()) {
-            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name)
+            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name, NameRejection.OUTSIDE_ALLOWED_LIST)
             return Attempt.Done(
                 AiOutcome.Failure(
                     AiFailureReason.HALLUCINATED_EXERCISE,
@@ -124,5 +155,13 @@ class CloudAiRepositoryImpl(
 
         logUsage("OK")
         return Attempt.Done(AiOutcome.Success(routine, usage))
+    }
+
+    companion object {
+        /** `call_type` in ai_usage.csv for normal generation. */
+        const val CALL_TYPE_ROUTINE = "routine"
+
+        /** `call_type` for the debug evaluation runner, kept apart so nfr-evidence.md usage numbers stay clean. */
+        const val CALL_TYPE_EVAL = "routine_eval"
     }
 }

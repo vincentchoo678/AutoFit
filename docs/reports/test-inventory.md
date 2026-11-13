@@ -1,6 +1,8 @@
 # Test inventory
 
-Generated from the test result XML (`app/build/test-results/testDebugUnitTest` and `app/build/outputs/androidTest-results/connected`), not by hand. The one-line descriptions are written by hand; the numbers are not.
+Generated from the test results, not by hand: JVM counts from the result XML in `app/build/test-results/testDebugUnitTest`,
+instrumented counts from `adb shell am instrument -w -r com.autofit.test/androidx.test.runner.AndroidJUnitRunner` (unique test names per class;
+never a Gradle `connected*` task). The one-line descriptions are written by hand; the numbers are not. Regenerated 13 Nov 2026 (ai-evaluation spec).
 
 ## Overload
 
@@ -19,7 +21,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
 | `DebugRhrSeederPlanTest` | JVM | 5 | 0 | the debug RHR seeding plan |
-| `AssessReadinessUseCaseTest` | JVM | 18 | 0 | automatic assessment, no-data = Yellow, streaks, one readiness row per finished workout |
+| `AssessReadinessUseCaseTest` | JVM | 21 | 0 | automatic assessment, no-data = Yellow, streaks, one readiness row per finished workout |
 | `EvaluateReadinessUseCaseTest` | JVM | 10 | 0 | worst-signal-wins fusion of RHR deviation and RIR delta |
 | `ClassifyRhrDeviationTest` | JVM | 5 | 0 | RHR deviation thresholds |
 | `ReadinessPresentationTest` | JVM | 7 | 0 | readiness wording and headlines |
@@ -34,21 +36,53 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | `SwapCustomExerciseTest` | JVM | 5 | 0 | custom exercises never reach the AI |
 | `AiErrorMessagesTest` | JVM | 2 | 0 | friendly messages per failure reason |
 
+## Routine generation pipeline / prompt
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `ClaudeAiClientTest` | JVM | 20 | 0 | the request sent (schema as structured output, prompt, headers) and how answers are read: usage, response time on every HTTP response, none on a network exception, schema-too-complex fallback |
+| `CloudAiRepositoryRepairTest` | JVM | 14 | 0 | parse, structure checks, name guardrails; exactly one automatic repair for a structure failure, names never retried |
+| `RoutineStructureTest` | JVM | 22 | 0 | one test per hard rule [H] at the boundary and just beyond it |
+| `RoutineRemindersTest` | JVM | 15 | 0 | soft-target gentle reminders trigger only past their thresholds |
+| `SoftTargetsConsistencyTest` | JVM | 1 | 0 | every soft rep range the prompt suggests passes the hard rep rules |
+| `RoutinePromptTest` | JVM | 14 | 0 | prompt version, section order, structure-only role, rep-range text |
+| `RoutineSchemaTest` | JVM | 8 | 0 | the response schema: name enum from the allowed lists, plain-string fallback, no empty enum |
+| `RoutinePromptReportTest` | JVM | 1 | 0 | writes the real prompt, payload, schema and sizes for the prompt report (not a behaviour test) |
+| `GenerationProgressTest` | JVM | 7 | 0 | the generation progress bar curve |
+
+## AI evaluation and usage log (debug only)
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `RunAiEvaluationTest` | JVM | 8 | 0 | the evaluation runner over the real pipeline with a fake client: 2 x 2 = 4 rows, a repair is 2 attempts in 1 row, AUTH stops, nothing saved, no history read or sent, calls logged as `routine_eval`, CSV + summary files |
+| `SummarizeEvaluationTest` | JVM | 6 | 0 | pass / repair / name-rejection rates, nearest-rank latency percentiles, token and reminder stats, empty and all-failed input |
+| `AiUsageLogTest` | JVM | 5 | 0 | counts and labels only, `duration_ms` as the last column, an old file without it still parses |
+
 ## Token pruning
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
 | `RoutinePayloadCustomExerciseTest` | JVM | 2 | 0 | only profile metadata + last two workouts (and no custom exercises) go to the cloud |
+| `RoutinePayloadAllowedListsTest` | JVM | 7 | 0 | separate strength / cardio allowed lists; custom exercises in neither |
+| `RoutinePayloadHistoryTest` | JVM | 4 | 0 | workouts without RIR (imported, untapped) reach the payload with no avgRir; two-workout limit unchanged |
+| `RoutinePayloadProfileTest` | JVM | 3 | 0 | age, gender, daily activity and experience only; no heart rate, measurements or birth date |
+| `NfrTokenBudgetTest` | JVM | 1 | 0 | NFR-02: the pruned recentWorkouts section for two full workouts stays under the token budget |
 
 ## History / PRs / dashboard
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
 | `DashboardTest` | JVM | 12 | 0 | week progress, streaks, up-next day, insights |
-| `HistoryMathTest` | JVM | 15 | 0 | volume, best set, PR detection, weekly counts |
+| `HistoryMathTest` | JVM | 17 | 0 | volume, best set, PR detection, weekly counts |
 | `MeasurementsTest` | JVM | 9 | 0 | measurement parsing and trend |
 | `SessionSummaryTest` | JVM | 12 | 0 | per-workout summary, effort (RIR delta) and volume |
 | `ProgressMathTest` | JVM | 6 | 0 | exercise progress series and PR flags |
+| `ProgressRangeTest` | JVM | 14 | 0 | progress date ranges: presets, All, custom bounds |
+| `ChartAxisTest` | JVM | 25 | 0 | chart axis ticks per range |
+| `ExerciseProgressViewModelTest` | JVM | 11 | 0 | exercise progress screen: est. 1RM, range scoping of chart and stats |
+| `HistoryRoutineTest` | JVM | 25 | 0 | build a routine from history: order, merges, set and rep clamps |
+| `EditWorkoutViewModelTest` | JVM | 26 | 0 | editing a finished workout: state from logged sets, save replaces once, nothing else written |
+| `EditedWorkoutMappersTest` | JVM | 7 | 0 | edited sets renumbered, timestamps in screen order, values and sources kept |
 
 ## Routines and exercise library
 
@@ -64,6 +98,24 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 | `RoutineReorderTest` | JVM | 6 | 0 | reordering days and exercises |
 | `LibraryFilterTest` | JVM | 5 | 0 | exercise library filtering |
 | `RoutineHomePresentationTest` | JVM | 5 | 0 | routine home text |
+| `RoutineFoldersTest` | JVM | 23 | 0 | folder name rules, move, collapse and delete behaviour |
+| `RoutineDropViewModelTest` | JVM | 8 | 0 | dropping a routine on a folder / My routines: move, no-ops, Undo |
+
+## Beginner mode and profile
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `BeginnerProgressionTest` | JVM | 28 | 0 | rep-completion progression for NEW / SOME, the Show RIR override |
+| `BeginnerEffortSummaryTest` | JVM | 7 | 0 | untapped sets are no signal (never RIR 0); estimated RIR uses the same thresholds |
+| `BeginnerEffortMappersTest` | JVM | 3 | 0 | null RIR stays null through the mappers and the AI payload path |
+| `WorkoutEffortViewModelTest` | JVM | 16 | 0 | simplified mode in the workout: Easy / Good / Hard tap, no RIR typed |
+| `EffortWordingTest` | JVM | 5 | 0 | simplified-mode text never mentions RIR |
+| `RirSourceMappersTest` | JVM | 2 | 0 | exhaustive RIR source mappers |
+| `ProfileV2Test` | JVM | 12 | 0 | four experience levels onto two progression tiers, old numbers kept |
+| `ProfileV2MappersTest` | JVM | 6 | 0 | experience, gender, daily activity mappers both ways, legacy text |
+| `ProfileViewModelTest` | JVM | 8 | 0 | profile save blocked without age / daily activity, age validation |
+| `TodayProfileQuestionTest` | JVM | 6 | 0 | the one-time new-question card for pre-v2 profiles |
+| `DemoModeTest` | JVM | 13 | 0 | demo scenarios run through the real maths, never reach history, absent in release |
 
 ## Resume / finish
 
@@ -88,7 +140,7 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 |---|---|---:|---:|---|
 | `RestNotificationLogicTest` | JVM | 10 | 0 | notification text, +15s/Skip on the shared timer, alert decision |
 | `WorkoutGesturesTest` | JVM | 28 | 0 | drag, swipe and rest-stepper helpers |
-| `WorkoutHelpersTest` | JVM | 17 | 0 | set input parsing, rest helpers, clock text |
+| `WorkoutHelpersTest` | JVM | 19 | 0 | set input parsing, rest helpers, clock text |
 
 ## Completion animation / theme
 
@@ -96,13 +148,13 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 |---|---|---:|---:|---|
 | `CompletionAnimationTest` | JVM | 8 | 0 | animation timeline, count-up, reduced-motion decision, PR chip text |
 | `CompletionTimelineTest` | JVM | 2 | 0 | final state of the completion animation |
-| `ThemeTest` | JVM | 6 | 0 | theme choice resolution, palette differences, dark contrast |
+| `ThemeTest` | JVM | 7 | 0 | theme choice resolution, palette differences, dark contrast |
 
 ## Settings
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `SettingsRepositoryTest` | JVM | 9 | 0 | settings defaults, round trips, clamping, corrupt values |
+| `SettingsRepositoryTest` | JVM | 10 | 0 | settings defaults, round trips, clamping, corrupt values |
 
 ## Formatters / presentation text
 
@@ -125,13 +177,13 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `MigrationTest` | Instrumented | 12 | 0 | every Room migration 1->10 (8->9 rebuilds exercise_performances with nullable RIR; 9->10 adds the import columns) on the real exported schemas with rows, plus the full chain on the real database class |
+| `MigrationTest` | Instrumented | 18 | 0 | every Room migration 1->13 (8->9 rebuilds exercise_performances with nullable RIR; 9->10 import columns; 10->11 profile v2; 11->12 RIR source; 12->13 folders) on the real exported schemas with rows, registration is contiguous, plus the full chain on the real database class |
 
 ## DAO / SQL rules (instrumented)
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `DaoRulesTest` | Instrumented | 16 | 0 | the SQL rules: completed-only reads, previous sets, setActive, seed sync, cascades, readiness rows, history order, unfinished detection |
+| `DaoRulesTest` | Instrumented | 27 | 0 | the SQL rules: completed-only reads, previous sets, setActive, seed sync, cascades, readiness rows, history order, unfinished detection |
 
 ## ViewModels
 
@@ -144,7 +196,14 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 
 | Class | Kind | Tests | Ignored | What it proves |
 |---|---|---:|---:|---|
-| `SmokeTest` | Instrumented | 10 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion |
+| `SmokeTest` | Instrumented | 57 | 0 | Readiness headline, Finish button and sheet, warm-up collapse, summary in reduced motion, and the later screens' smoke checks |
+
+## Performance (instrumented)
+
+| Class | Kind | Tests | Ignored | What it proves |
+|---|---|---:|---:|---|
+| `MathsTimingTest` | Instrumented | 1 | 0 | readiness + overload + warm-ups for one session: p95 under the budget, per readiness flag |
+| `QueryTimingTest` | Instrumented | 1 | 0 | database read paths on 12,000 synthetic set rows (in-memory) stay under the query budget |
 
 ## Other
 
@@ -182,18 +241,45 @@ Generated from the test result XML (`app/build/test-results/testDebugUnitTest` a
 |---|---|---:|---:|---|
 | `StrongCsvParserTest` | JVM | 13 | 0 | RFC 4180 parsing: BOM, quoted names with commas / apostrophes / emoji, durations, decimal reps, empty RPE, invalid rows counted |
 | `StrongImportPlanTest` | JVM | 18 | 0 | grouping by date, renumbering, warm-ups and drop sets, F and RPE to RIR, lb conversion, cardio rows, duplicates, all-or-nothing workouts |
-| `StrongNamesTest` | JVM | 15 | 0 | name matching: exact, bracket rule, alias table (every target exists), Assisted never merged, inference for custom exercises |
-| `ImportViewModelTest` | JVM | 17 | 0 | preview counts, review gating, import in batches, re-import adds nothing, remove one batch only, custom exercises created first and cleaned up |
+| `StrongNamesTest` | JVM | 16 | 0 | name matching: exact, bracket rule, alias table (every target exists), Assisted never merged, inference for custom exercises |
+| `ImportViewModelTest` | JVM | 21 | 0 | preview counts, review gating, import in batches, re-import adds nothing, remove one batch only, custom exercises created first and cleaned up |
 | `ImportFormatTest` | JVM | 8 | 0 | preview, skipped and result wording |
 | `ImportedWorkoutMappersTest` | JVM | 6 | 0 | imported rows: flagged, PRs, no effort evidence, progression treats unknown RIR as on target, AI summary leaves them out |
-| `ImportRulesTest` | Instrumented | 10 | 0 | imported workouts on real Room: completed and tagged, no readiness rows, feed last performance, duplicates, remove one batch (cascade), one transaction per batch |
+| `ImportSpeedTest` | JVM | 1 | 0 | parse + plan of a 6,200-row synthetic Strong export is recorded (correctness asserted, no time budget) |
+| `ImportRulesTest` | Instrumented | 11 | 0 | imported workouts on real Room: completed and tagged, no readiness rows, feed last performance, duplicates, remove one batch (cascade), one transaction per batch |
 
 ## Totals
 
 | | Tests | Ignored | Failed |
 |---|---:|---:|---:|
-| JVM (`testDebugUnitTest`) | 743 | 0 | 0 |
-| Instrumented (`am instrument` on a clean Medium_Phone AVD) | 49 | 0 | 0 |
-| **All** | **792** | **0** | **0** |
+| JVM (`testDebugUnitTest`) | 1,139 | 0 | 0 |
+| Instrumented (`adb install -r` + `am instrument` on emulator-5554) | 116 | 0 | 0 |
+| **All** | **1,255** | **0** | **0** |
 
 No test is currently ignored. (The two bugs found by the quality-tests run were fixed; see the note in the quality-tests report.)
+JVM: 107 classes. Instrumented: 7 classes (`am instrument` printed `OK (116 tests)`).
+
+## Unit-test code coverage (JaCoCo)
+
+JaCoCo is built into the Android Gradle Plugin: `debug { enableUnitTestCoverage = true }` in `app/build.gradle.kts` (no plugin), then
+`.\gradlew.bat createDebugUnitTestCoverageReport` (report: `app/build/reports/coverage/test/debug/`). JVM unit tests only; the
+instrumented tests are not included in these figures.
+
+| Layer | Lines covered | Line coverage | Branches covered | Branch coverage |
+|---|---:|---:|---:|---:|
+| `domain` | 2,433 / 2,501 | 97.3 % | 1,729 / 1,928 | 89.7 % |
+| `data` | 1,189 / 1,867 | 63.7 % | 426 / 718 | 59.3 % |
+| `presentation` | 2,170 / 9,713 | 22.3 % | 1,109 / 4,673 | 23.7 % |
+| app root (`AutoFitApplication`, `MainActivity`) | 0 / 161 | 0.0 % | 0 / 22 | 0.0 % |
+| **Overall** | **5,792 / 14,242** | **40.7 %** | **3,264 / 7,341** | **44.5 %** |
+
+How generated code is excluded (13 Nov 2026 run; raw report before exclusions: 5,809 / 17,101 lines, 3,273 / 7,825 branches):
+- Room `_Impl`: the 11 generated `*_Impl.kt` source files (the database and the DAOs) are left out entirely.
+- Compose previews: the 62 `*Preview` functions (212 lines) are subtracted from their files' totals.
+- `BuildConfig`, `R` and kotlinx `*$$serializer` classes: not present in the report at all (0 matches in `report.xml`), so nothing to subtract.
+- Lines are taken from JaCoCo's per-source-file counters (each source line counted once; per-class line counters count a line shared by a
+  class and its lambdas twice). Branches are taken from per-class counters, whose sums equal the per-file sums.
+
+The figures match the architecture: the domain layer (all the maths, guardrails and validators) is pure Kotlin and tested on the JVM; most
+`presentation` lines are Compose UI, which the JVM tests do not render (ViewModels are covered; screens are checked by the instrumented
+`SmokeTest`); in `data`, the Room DAOs and Health Connect need a device and are covered by the instrumented tests instead.

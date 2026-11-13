@@ -41,10 +41,14 @@ sealed class AiOutcome<out T> {
     ) : AiOutcome<Nothing>()
 }
 
-/** Token counts from the API's `usage` object. Counts only: no payload content. */
+/**
+ * Token counts from the API's `usage` object. Counts only: no payload content.
+ * [durationMs]: wall-clock time of the HTTP call (request sent to body read). Null when no HTTP response came back.
+ */
 data class AiUsage(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
     val cacheReadTokens: Int = 0,
-    val cacheCreationTokens: Int = 0
+    val cacheCreationTokens: Int = 0,
+    val durationMs: Long? = null
 )

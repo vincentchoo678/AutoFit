@@ -209,13 +209,31 @@ class AutoFitApplication : Application() {
         )
     }
 
-    val cloudAiRepository: CloudAiRepository by lazy {
+    private val cloudAiRepositoryImpl: CloudAiRepositoryImpl by lazy {
         CloudAiRepositoryImpl(
             aiClient = aiClient,
             payloadBuilder = routinePayloadBuilder,
             validateGeneratedRoutine = validateGeneratedRoutine,
             usageLog = aiUsageLog
         )
+    }
+
+    val cloudAiRepository: CloudAiRepository get() = cloudAiRepositoryImpl
+
+    /**
+     * Debug-only AI evaluation (Settings > Debug). Null in release, so the button never exists there. It uses the same
+     * pipeline instance as normal generation but never saves anything; it only reads the exercise library.
+     */
+    val aiEvaluation: com.autofit.domain.evaluation.RunAiEvaluationUseCase? by lazy {
+        if (BuildConfig.DEBUG) {
+            com.autofit.domain.evaluation.RunAiEvaluationUseCase(cloudAiRepositoryImpl, masterExerciseRepository)
+        } else {
+            null
+        }
+    }
+
+    val aiEvaluationWriter: com.autofit.domain.evaluation.EvaluationReportWriter? by lazy {
+        if (BuildConfig.DEBUG) com.autofit.data.evaluation.AiEvaluationWriter(filesDir) else null
     }
 
     override fun onCreate() {

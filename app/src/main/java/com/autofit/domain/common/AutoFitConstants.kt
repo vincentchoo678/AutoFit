@@ -291,6 +291,12 @@ object AutoFitConstants {
 
     /** The AI gets this many attempts: the first answer, and ONE automatic repair after a structure failure. */
     const val MAX_GENERATION_ATTEMPTS = 2
+
+    /** Debug-only AI evaluation: generations per fixed profile (12 profiles x 3 = 36 paid calls, more with repairs). */
+    const val EVAL_RUNS_PER_PROFILE = 3
+
+    /** Debug-only AI evaluation: pause between generations, to stay clear of the API rate limit. */
+    const val EVAL_PAUSE_MS = 2_000L
     /** A beginner routine's items per day when the user is NEW, and their sets. */
     const val NEW_EXERCISES_PER_DAY_MIN = 3
     const val NEW_EXERCISES_PER_DAY_MAX = 5

@@ -52,12 +52,69 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Debug-only AI evaluation row. [message] is the last result ("Saved ai_eval_... (n OK of 36)"). */
+data class AiEvalUi(val planned: Int, val running: Boolean = false, val generation: Int = 0, val message: String? = null)
+
 class SettingsViewModel(
     private val repository: SettingsRepository,
     /** Debug builds only; null in release (no Demo mode section). */
     private val demoController: com.autofit.domain.readiness.DemoScenarioController? = null,
-    private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null
+    private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null,
+    /** Debug builds only; both null in release (no "Run AI evaluation" row). */
+    private val evaluation: com.autofit.domain.evaluation.RunAiEvaluationUseCase? = null,
+    private val evaluationWriter: com.autofit.domain.evaluation.EvaluationReportWriter? = null
 ) : ViewModel() {
+    private val _aiEval = MutableStateFlow(
+        if (evaluation != null && evaluationWriter != null) AiEvalUi(planned = evaluation.plannedGenerations) else null
+    )
+    val aiEval: StateFlow<AiEvalUi?> = _aiEval.asStateFlow()
+    private var evalJob: kotlinx.coroutines.Job? = null
+
+    /** Runs the debug evaluation. It never saves a routine or changes user data; only the two report files are written. */
+    fun startEvaluation() {
+        val run = evaluation ?: return
+        val writer = evaluationWriter ?: return
+        if (evalJob?.isActive == true) return
+        val rows = mutableListOf<com.autofit.domain.evaluation.EvalRow>()
+        _aiEval.value = AiEvalUi(planned = run.plannedGenerations, running = true)
+        evalJob = viewModelScope.launch {
+            val result = try {
+                run(
+                    onProgress = { g, t -> _aiEval.value = AiEvalUi(planned = t, running = true, generation = g) },
+                    onRow = { rows += it }
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Cancel (or leaving Settings): keep what was measured so far, then let the cancellation through.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    finishEvaluation(writer, com.autofit.domain.evaluation.EvalResult(rows.toList(), run.plannedGenerations, "CANCELLED"))
+                }
+                throw e
+            }
+            finishEvaluation(writer, result)
+        }
+    }
+
+    fun cancelEvaluation() {
+        evalJob?.cancel()
+    }
+
+    private suspend fun finishEvaluation(
+        writer: com.autofit.domain.evaluation.EvaluationReportWriter,
+        result: com.autofit.domain.evaluation.EvalResult
+    ) {
+        val message = if (result.rows.isEmpty()) {
+            "Cancelled before the first generation; nothing saved."
+        } else {
+            try {
+                val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writer.write(result) }
+                "Saved $name (${result.rows.count { it.ok }} OK of ${result.plannedGenerations})" +
+                    (result.stoppedReason?.let { ", stopped early: $it" } ?: "")
+            } catch (e: Exception) {
+                "Could not save the evaluation files (${e.javaClass.simpleName})."
+            }
+        }
+        _aiEval.value = AiEvalUi(planned = result.plannedGenerations, message = message)
+    }
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
@@ -113,10 +170,13 @@ class SettingsViewModel(
     class Factory(
         private val repository: SettingsRepository,
         private val demoController: com.autofit.domain.readiness.DemoScenarioController? = null,
-        private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null
+        private val loadPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase? = null,
+        private val evaluation: com.autofit.domain.evaluation.RunAiEvaluationUseCase? = null,
+        private val evaluationWriter: com.autofit.domain.evaluation.EvaluationReportWriter? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(repository, demoController, loadPreview) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            SettingsViewModel(repository, demoController, loadPreview, evaluation, evaluationWriter) as T
     }
 }
 
@@ -124,6 +184,7 @@ class SettingsViewModel(
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val demo by viewModel.demo.collectAsStateWithLifecycle()
+    val aiEval by viewModel.aiEval.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Re-checked every time the screen comes back (the user may change it in system settings).
     var notificationsBlocked by remember { mutableStateOf(false) }
@@ -145,6 +206,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onExportAiUsage = (context.applicationContext as? com.autofit.AutoFitApplication)?.aiUsageLog
                 ?.takeIf { com.autofit.BuildConfig.DEBUG }
                 ?.let { log -> { shareAiUsage(context, log.file) } },
+            aiEval = aiEval,
+            onRunAiEval = viewModel::startEvaluation,
+            onCancelAiEval = viewModel::cancelEvaluation,
             onOpenNotificationSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -174,7 +238,11 @@ fun SettingsContent(
     /** Non-null only in debug builds: shares the AI token log. */
     onExportAiUsage: (() -> Unit)? = null,
     /** Non-null only in debug builds: the Demo mode section. */
-    demo: DemoModeUi? = null
+    demo: DemoModeUi? = null,
+    /** Non-null only in debug builds: the "Run AI evaluation" row. */
+    aiEval: AiEvalUi? = null,
+    onRunAiEval: () -> Unit = {},
+    onCancelAiEval: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -296,15 +364,45 @@ fun SettingsContent(
                 }
             }
         }
-        if (onExportAiUsage != null) {
+        if (onExportAiUsage != null || aiEval != null) {
             SectionDivider()
             Text("Debug", style = MaterialTheme.typography.labelMedium)
-            TextAction("Export AI usage", onClick = onExportAiUsage)
+            if (onExportAiUsage != null) TextAction("Export AI usage", onClick = onExportAiUsage)
+            if (aiEval != null) AiEvaluationRow(aiEval, onRunAiEval, onCancelAiEval)
         }
         if (demo != null) {
             SectionDivider()
             DemoModeSection(demo)
         }
+    }
+}
+
+/** Debug only: confirm first (the run is billed), then a progress row with Cancel, then the saved file name. */
+@Composable
+private fun AiEvaluationRow(state: AiEvalUi, onRun: () -> Unit, onCancel: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
+    if (state.running) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (state.generation == 0) "Starting AI evaluation" else "Generation ${state.generation} of ${state.planned}",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextAction("Cancel", onClick = onCancel)
+        }
+    } else {
+        TextAction("Run AI evaluation", onClick = { confirming = true })
+        state.message?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+    }
+    if (confirming) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirming = false },
+            containerColor = AutoFitTheme.colors.Surface,
+            title = { Text("Run AI evaluation?") },
+            text = { Text("This makes about ${state.planned} paid API calls (a few minutes). Your routines and data are not changed.") },
+            confirmButton = { TextAction("Run", onClick = { confirming = false; onRun() }) },
+            dismissButton = { TextAction("Cancel", onClick = { confirming = false }) }
+        )
     }
 }
 

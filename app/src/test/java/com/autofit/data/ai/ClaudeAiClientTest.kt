@@ -88,12 +88,29 @@ class ClaudeAiClientTest {
         .jsonObject["properties"]!!.jsonObject["exerciseName"]!!.jsonObject["enum"]?.jsonArray
 
     @Test fun usage_isParsedIntoTheOutcome_missingFieldsAreZero() = runBlocking {
-        val outcome = client(ScriptedHttp(listOf(successWithUsage()))).generateRoutine(payload)
-        assertEquals(com.autofit.domain.model.AiUsage(7750, 1300, 5, 0), outcome.usage)
+        val usage = client(ScriptedHttp(listOf(successWithUsage()))).generateRoutine(payload).usage!!
+        assertEquals(com.autofit.domain.model.AiUsage(7750, 1300, 5, 0), usage.copy(durationMs = null))
+        assertTrue((usage.durationMs ?: -1) >= 0) // response time is measured on every HTTP response
     }
 
-    @Test fun usage_isNull_whenTheResponseHasNone() = runBlocking {
-        assertNull(client(ScriptedHttp(listOf(success()))).generateRoutine(payload).usage)
+    @Test fun noUsageInTheResponse_stillCarriesTheDuration_withZeroTokens() = runBlocking {
+        val usage = client(ScriptedHttp(listOf(success()))).generateRoutine(payload).usage!!
+        assertEquals(0, usage.inputTokens)
+        assertEquals(0, usage.outputTokens)
+        assertTrue((usage.durationMs ?: -1) >= 0)
+    }
+
+    @Test fun anHttpError_carriesTheDuration() = runBlocking {
+        val outcome = client(ScriptedHttp(listOf(apiError(401, "invalid x-api-key")))).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.AUTH, outcome.reason)
+        assertTrue((outcome.usage?.durationMs ?: -1) >= 0)
+    }
+
+    @Test fun aNetworkException_hasNoUsage_andNoDuration() = runBlocking {
+        val failing = Interceptor { throw java.io.IOException("offline") }
+        val c = ClaudeAiClient(httpClient = OkHttpClient.Builder().addInterceptor(failing).build(), apiKey = "test-key", log = {})
+        val outcome = c.generateRoutine(payload) as AiOutcome.Failure
+        assertNull(outcome.usage)
     }
 
     @Test fun request_carriesTheSchemaAsStructuredOutput_theNewPrompt_andNoBetaHeader() = runBlocking {

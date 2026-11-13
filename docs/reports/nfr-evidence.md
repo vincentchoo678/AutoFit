@@ -35,7 +35,7 @@ In short: a swap request is about 300 input tokens, under 3 % of a routine reque
 
 **Prompt caching: not implemented** (no `cache_control`). The static system prompt (about 2,500 tokens) is above the 1,024-token minimum, but the cache lives 5 minutes and a user generates a routine rarely, so a cache write (1.25x price) would usually never be read. It would pay off only at scale, since every install shares one API key. Future work.
 
-How tokens are logged: `usage` is parsed in `ClaudeAiClient` into `AiOutcome.usage`. Debug builds append one CSV line per call to `files/ai_usage.csv` (timestamp, call type, prompt version, attempt 1 or 2, input, output, cache read, cache write, outcome; no payload, no key). Release builds write nothing. Never shown to users.
+How tokens are logged: `usage` is parsed in `ClaudeAiClient` into `AiOutcome.usage`. Debug builds append one CSV line per call to `files/ai_usage.csv` (timestamp, call type, prompt version, attempt 1 or 2, input, output, cache read, cache write, outcome, and since 13 Nov `duration_ms` as the last column; no payload, no key). The debug AI evaluation runner logs its calls with call type `routine_eval`, so they never mix into the `routine` figures here. Release builds write nothing. Never shown to users.
 
 ## App performance (script `scripts/perf-check.ps1`, results in `perf-results.md`)
 Debug build, Pixel 8 emulator (API 37), 13 Nov, with 462 imported workouts. Debug builds run without R8 and with Compose debug checks,

@@ -37,9 +37,12 @@ class RoutinePayloadBuilder(
 
     suspend fun buildRoutineGenerationPayload(
         profile: UserProfile,
-        recentWorkoutLimit: Int = 2
+        recentWorkoutLimit: Int = 2,
+        /** False only for the debug evaluation runner: a fixed profile and no history, so the owner's workouts are never read. */
+        includeRecentWorkouts: Boolean = true
     ): RoutineGenerationRequestPayload {
-        val recentWorkouts = workoutRepository.getRecentCompletedWorkouts(limit = recentWorkoutLimit)
+        val recentWorkouts =
+            if (includeRecentWorkouts) workoutRepository.getRecentCompletedWorkouts(limit = recentWorkoutLimit) else emptyList()
         // Only offer exercises whose requirements the user FULLY has. CloudAiRepositoryImpl
         // re-checks the response against this same list (fail-closed), after the master-list guardrail.
         val owned = profile.availableEquipment

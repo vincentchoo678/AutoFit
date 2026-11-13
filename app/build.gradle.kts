@@ -57,6 +57,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // JaCoCo is built into AGP (no plugin): `createDebugUnitTestCoverageReport` writes the unit-test coverage report.
+            enableUnitTestCoverage = true
+        }
         release {
             // R8 + resource shrinking ON. Keep rules for the reflective parts are in proguard-rules.pro.
             optimization {

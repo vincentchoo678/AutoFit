@@ -21,15 +21,31 @@ class AiUsageLog(val file: File, private val nowMillis: () -> Long = System::cur
     }
 
     companion object {
-        const val HEADER = "timestamp,call_type,prompt_version,attempt,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,outcome"
+        // duration_ms is LAST so files written before it stay readable column-by-column; the header is only written
+        // for a new (or empty) file, so an old file keeps its 9-column header and simply gains 10-column lines.
+        const val HEADER = "timestamp,call_type,prompt_version,attempt,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,outcome,duration_ms"
 
-        /** `usage == null` (e.g. a network failure) logs empty token columns. */
+        /** `usage == null` (e.g. a network failure) logs empty token and duration columns. */
         fun line(ts: Long, callType: String, promptVersion: String, attempt: Int, usage: AiUsage?, outcome: String): String =
             listOf(
                 ts.toString(), callType, promptVersion, attempt.toString(),
                 usage?.inputTokens?.toString().orEmpty(), usage?.outputTokens?.toString().orEmpty(),
                 usage?.cacheReadTokens?.toString().orEmpty(), usage?.cacheCreationTokens?.toString().orEmpty(),
-                outcome
+                outcome,
+                usage?.durationMs?.toString().orEmpty()
             ).joinToString(",")
+
+        /**
+         * Rows keyed by the file's OWN header, so a file written before `duration_ms` existed still reads (its rows
+         * simply have no `duration_ms` key). Extra trailing cells beyond an old header are ignored.
+         */
+        fun readRows(file: File): List<Map<String, String>> {
+            val lines = file.readLines().filter { it.isNotBlank() }
+            val header = lines.firstOrNull()?.split(",") ?: return emptyList()
+            return lines.drop(1).map { line ->
+                val cells = line.split(",")
+                header.indices.associate { i -> header[i] to cells.getOrElse(i) { "" } }
+            }
+        }
     }
 }
