@@ -51,18 +51,19 @@ so these are upper bounds; the release build is measured again in `release-docs`
 History scrolling is the weak point in the debug build. The list is already lazy (`LazyColumn`); release-docs adds item keys and content
 types and re-measures the release build before drawing a conclusion.
 
-## NFR-03: offline script (owner runs it in airplane mode; tick each step)
-| Done | Step | Expected result |
-|---|---|---|
-| [ ] | Turn on airplane mode, open the app | Opens normally, no error dialog |
-| [ ] | Start a workout from the routine | Workout screen opens with targets from local history |
-| [ ] | Log sets, finish the workout | Sets save, summary shows, workout appears in History |
-| [ ] | Open Readiness | Shows a flag (Yellow with a "not enough data" reason if there is no data); Health Connect being off does not block |
-| [ ] | Swap an exercise that was swapped before (cached) | Substitute appears from the cache, no network call |
-| [ ] | Swap an exercise never swapped before | Local candidate list is shown; the AI suggestion fails with a friendly message, nothing breaks |
-| [ ] | Open History | All past workouts load and open |
-| [ ] | Edit the routine (add, remove, reorder an exercise) | Changes save |
-| [ ] | Tap Generate routine | Friendly network error; the current routine is untouched |
+## NFR-03: offline script (airplane mode)
+**Result: all 9 steps passed** (owner, 13 Nov 2026, debug build, Pixel 8 emulator, airplane mode on).
+| Done   | Step | Expected result |
+|--------|---|---|
+| [Done] | Turn on airplane mode, open the app | Opens normally, no error dialog |
+| [Done] | Start a workout from the routine | Workout screen opens with targets from local history |
+| [Done] | Log sets, finish the workout | Sets save, summary shows, workout appears in History |
+| [Done] | Open Readiness | Shows a flag (Yellow with a "not enough data" reason if there is no data); Health Connect being off does not block |
+| [Done] | Swap an exercise that was swapped before (cached) | Substitute appears from the cache, no network call |
+| [Done] | Swap an exercise never swapped before | Local candidate list is shown; the AI suggestion fails with a friendly message, nothing breaks |
+| [Done] | Open History | All past workouts load and open |
+| [Done] | Edit the routine (add, remove, reorder an exercise) | Changes save |
+| [Done] | Tap Generate routine | Friendly network error; the current routine is untouched |
 
 ## NFR-04: biometric data stays local
 Existing JVM tests that prove no RHR, readiness rows, measurements or custom names enter an AI payload:
