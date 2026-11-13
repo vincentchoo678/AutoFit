@@ -113,7 +113,7 @@ private fun DayCell(day: LocalDate?, workoutDays: Set<LocalDate>, today: LocalDa
         val isFuture = day.isAfter(today)
         val base = Modifier.size(36.dp).clip(CircleShape)
         val styled = when {
-            isWorkout -> base.background(AutoFitTheme.colors.Ink)
+            isWorkout -> base.background(AutoFitTheme.colors.Done)
             day == today -> base.border(1.4.dp, AutoFitTheme.colors.Ink, CircleShape)
             else -> base
         }
@@ -125,7 +125,7 @@ private fun DayCell(day: LocalDate?, workoutDays: Set<LocalDate>, today: LocalDa
                 day.dayOfMonth.toString(),
                 style = TextStyle(fontSize = 14.sp),
                 color = when {
-                    isWorkout -> AutoFitTheme.colors.OnInk
+                    isWorkout -> AutoFitTheme.colors.OnDone
                     isFuture -> AutoFitTheme.colors.TextDisabled
                     else -> AutoFitTheme.colors.Ink
                 }

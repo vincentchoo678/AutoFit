@@ -151,10 +151,9 @@ fun RoutineSelectionScreen(
         onOpenDay = { previewIndex = it }
     )
 
+    // A tab root has no back arrow (like Today, History, Profile); system Back is handled by the BackHandler above and
+    // the nav host. Inside another routine's day grid, "Back to routines" in the content returns to the overview.
     Column(modifier.fillMaxSize()) {
-        BackTopAppBar(title = "Routines", onBack = {
-            if (uiState.viewingRoutineId != null) viewModel.viewRoutine(null) else onBack()
-        })
         RoutineHomeContent(
             state = uiState,
             profile = userProfile,
@@ -309,7 +308,8 @@ fun RoutineHomeContent(
     val zone = remember { ZoneId.systemDefault() }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        // Top padding: this screen has no app bar any more, so the header would sit right under the status bar.
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         when {
@@ -335,20 +335,19 @@ fun RoutineHomeContent(
             }
 
             else -> {
-                RoutineHeader(
-                    shown, profileSubtitle(profile), actions,
-                    // The main view only: another routine's day grid keeps its own "Back to routines" link.
-                    showNewRoutine = state.viewingRoutineId == null
-                )
+                RoutineHeader(shown, profileSubtitle(profile), actions)
                 if (state.viewingRoutineId != null) {
                     TextAction("Back to routines", onClick = { actions.onOpenRoutine(null) })
                 }
                 DayGrid(shown.routine.days, state, zone, actions.onOpenDay)
-                // Soft targets only: collapsed by default, never blocks anything.
-                GentleRemindersCard(remember(shown.routine, profile, state.exerciseInfo) { routineReminders(shown.routine, profile, state.exerciseInfo) })
+                // The gentle reminders card is not shown on this screen any more; it stays in the routine editor.
 
                 if (state.viewingRoutineId == null) {
-                    TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
+                    // One block, so the two rows sit together instead of 20 dp apart like the page sections.
+                    Column {
+                        TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
+                        TextAction("+ New routine", onClick = actions.onNewRoutine)
+                    }
                     if (state.otherRoutines.isNotEmpty()) OtherRoutines(state.otherRoutines, zone, actions)
                     Spacer(Modifier.height(8.dp))
                 }
@@ -412,7 +411,7 @@ private fun OtherRoutines(routines: List<SavedRoutine>, zone: ZoneId, actions: R
 }
 
 @Composable
-private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: RoutineTabActions, showNewRoutine: Boolean) {
+private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: RoutineTabActions) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.weight(1f)) {
             ScreenHeader(
@@ -422,9 +421,6 @@ private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: Rout
                 subtitle = subtitle
             )
             if (routine.isActive) InfoChip("Active", Modifier.padding(top = 8.dp))
-        }
-        if (showNewRoutine) {
-            PrimaryButton("+ New routine", onClick = actions.onNewRoutine, compact = true, modifier = Modifier.padding(top = 6.dp, start = 8.dp))
         }
         RoutineMenu(routine, routine.isActive, actions)
     }

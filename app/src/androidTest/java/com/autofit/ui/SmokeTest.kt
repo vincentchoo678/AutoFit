@@ -688,9 +688,15 @@ class SmokeTest {
         compose.onNodeWithText("Routine number 3").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun routines_newRoutineButton_isDisplayedWithoutScrolling() {
+    @Test fun routines_newRoutine_isUnderStartAnEmptyWorkout() {
         showRoutines(others = 5)
-        compose.onNodeWithText("+ New routine").assertIsDisplayed() // no performScrollTo: it lives in the header
+        compose.onNodeWithText("Start an empty workout").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("+ New routine").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun routines_screenShowsNoGentleRemindersCard() {
+        showRoutines(others = 0)
+        compose.onAllNodesWithText("A few gentle reminders").assertCountEquals(0)
     }
 
     @Test fun dayPreviewSheet_withEightExercises_showsStartWorkoutWithoutScrolling() {
