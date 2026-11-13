@@ -353,12 +353,12 @@ private fun DayCircle(letter: String, day: DayFlag) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val base = Modifier.size(32.dp).clip(CircleShape)
         val styled = when {
-            day.done -> base.background(AutoFitTheme.colors.Ink)
+            day.done -> base.background(AutoFitTheme.colors.Done)
             day.isToday -> base.border(BorderStroke(1.4.dp, AutoFitTheme.colors.Ink), CircleShape)
             else -> base.background(AutoFitTheme.colors.Fill)
         }
         Box(styled, contentAlignment = Alignment.Center) {
-            if (day.done) Icon(Icons.Filled.Check, contentDescription = "Workout done", tint = AutoFitTheme.colors.OnInk, modifier = Modifier.size(16.dp))
+            if (day.done) Icon(Icons.Filled.Check, contentDescription = "Workout done", tint = AutoFitTheme.colors.OnDone, modifier = Modifier.size(16.dp))
         }
         Text(letter, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
@@ -394,6 +394,7 @@ private fun WeeklyBarsSection(state: TodayUiState) {
             labels = state.weeklyBars.map { weekLabel(it.weekStart) },
             goal = state.goalPerWeek,
             contentDescription = barChartDescription(counts, state.goalPerWeek),
+            barColor = AutoFitTheme.colors.Done,
             modifier = Modifier.padding(top = 12.dp)
         )
     }

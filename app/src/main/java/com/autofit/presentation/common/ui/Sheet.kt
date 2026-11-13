@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,9 +22,15 @@ import com.autofit.presentation.theme.AutoFitTheme
 /** White bottom sheet: 24 dp top corners, 32x4 dp #D8D8D8 handle, Ink 40% scrim. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AutoFitSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun AutoFitSheet(
+    onDismiss: () -> Unit,
+    /** true = always open fully expanded (for tall content with a pinned footer). Default keeps every other sheet as before. */
+    skipPartiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = AutoFitTheme.colors.Surface,
         scrimColor = AutoFitTheme.colors.Scrim,

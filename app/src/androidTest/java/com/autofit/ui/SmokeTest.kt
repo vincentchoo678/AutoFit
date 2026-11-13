@@ -647,4 +647,61 @@ class SmokeTest {
         compose.onNodeWithText("Choose file").assertIsDisplayed()
         compose.onNodeWithText("Supports CSV exports from the Strong app.").assertIsDisplayed()
     }
+
+    // ---------------------------------------------------------------- ui-polish-2
+
+    private val polishProfile = com.autofit.domain.model.UserProfile(
+        com.autofit.domain.model.ExperienceLevel.CONSISTENT, com.autofit.domain.model.TrainingGoal.HYPERTROPHY, 4,
+        com.autofit.domain.model.TrainingLocation.GYM, emptySet()
+    )
+
+    private fun savedRoutine(id: Long, active: Boolean) = com.autofit.domain.routine.SavedRoutine(
+        id, GeneratedRoutine("Routine number $id", listOf(com.autofit.domain.model.RoutineDay("Day A", listOf(
+            com.autofit.domain.model.RoutineExercise("Back Squat", 3, 6, 10, 2f)
+        )))),
+        com.autofit.domain.routine.RoutineSource.CUSTOM, 1_730_000_000_000L, active
+    )
+
+    private fun showRoutines(others: Int) {
+        val routines = listOf(savedRoutine(1, true)) + (2L..(others + 1L)).map { savedRoutine(it, false) }
+        compose.setContent {
+            AutoFitTheme {
+                com.autofit.presentation.routine.RoutineHomeContent(
+                    com.autofit.presentation.routine.RoutineUiState(hasLoadedSavedRoutine = true, routines = routines),
+                    polishProfile, com.autofit.presentation.routine.RoutineTabActions()
+                )
+            }
+        }
+    }
+
+    @Test fun routines_withFiveOthers_startCollapsed_andExpandOnTap() {
+        showRoutines(others = 5)
+        compose.onNodeWithText("Other routines (5)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Routine number 3").assertDoesNotExist() // collapsed: no rows
+        compose.onNodeWithText("Other routines (5)").performClick()
+        compose.onNodeWithText("Routine number 3").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun routines_withThreeOthers_startExpanded() {
+        showRoutines(others = 3)
+        compose.onNodeWithText("Other routines (3)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Routine number 3").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun routines_newRoutineButton_isDisplayedWithoutScrolling() {
+        showRoutines(others = 5)
+        compose.onNodeWithText("+ New routine").assertIsDisplayed() // no performScrollTo: it lives in the header
+    }
+
+    @Test fun dayPreviewSheet_withEightExercises_showsStartWorkoutWithoutScrolling() {
+        val day = com.autofit.domain.model.RoutineDay(
+            "Legs A", (1..8).map { com.autofit.domain.model.RoutineExercise("Exercise $it", 3, 6, 10, 2f) }
+        )
+        compose.setContent {
+            AutoFitTheme {
+                com.autofit.presentation.routine.DayPreviewSheet(day, "Last done: Yesterday", emptyMap(), onDismiss = {}, onStart = {})
+            }
+        }
+        compose.onNodeWithText("Start workout").assertIsDisplayed() // no performScrollTo: it must be pinned in view
+    }
 }

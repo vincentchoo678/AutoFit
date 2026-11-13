@@ -210,6 +210,16 @@ fun AutoFitNavHost(
         }
     }
 
+    // Tapping the tab you are already on returns to that tab's root (detail screens belong to their tab, so a plain
+    // navigateToTab would keep them). If the root is not on the stack (e.g. exercise progress opened from Today's PBs),
+    // fall back to the normal tab switch.
+    // [selected] is a parameter on purpose: a `::onTabTapped` reference to a local function that read `selectedTab` was
+    // memoized by Compose and kept seeing the first value (found on the emulator), so the caller passes it in a lambda.
+    fun onTabTapped(tab: MainTab, selected: MainTab) {
+        if (tab == selected && navController.popBackStack(tabPopRoute(tab), inclusive = false)) return
+        navigateToTab(tab)
+    }
+
     // Same tab switch as navigateToTab, but carrying autoRegenerate. restoreState is false on purpose: a restored
     // Routine stack could bring back an old entry without the argument, so generation would never start.
     fun navigateToRoutineTabAndRegenerate() {
@@ -773,7 +783,7 @@ fun AutoFitNavHost(
     }
 
     if (showsBottomBar(currentRoute)) {
-        AutoFitBottomBar(selected = selectedTab, onSelect = ::navigateToTab)
+        AutoFitBottomBar(selected = selectedTab, onSelect = { tab -> onTabTapped(tab, selectedTab) })
     }
     }
 }
@@ -791,6 +801,10 @@ private fun tabRoute(tab: MainTab): String = when (tab) {
     MainTab.HISTORY -> AutoFitRoutes.HISTORY
     MainTab.PROFILE -> AutoFitRoutes.PROFILE_HUB
 }
+
+/** The destination route as registered in the NavHost (the Routine tab root has an optional argument). */
+private fun tabPopRoute(tab: MainTab): String =
+    if (tab == MainTab.ROUTINE) AutoFitRoutes.ROUTINE_SELECTION_PATTERN else tabRoute(tab)
 
 /** Which tab a destination belongs to (detail screens belong to the tab they were opened from). */
 private fun tabForRoute(route: String?): MainTab = when (route?.substringBefore('?')?.substringBefore('/')) {

@@ -247,6 +247,15 @@ object AutoFitConstants {
     // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
     // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
 
+    // --- Routine generation progress bar (an ESTIMATE of time, not real progress; see GenerationProgress.kt) ---
+    /** Typical time for one routine generation; the bar reaches [GENERATION_PROGRESS_TARGET] here. */
+    const val GENERATION_EXPECTED_MS = 20_000L
+    const val GENERATION_PROGRESS_TARGET = 0.90f
+    /** After the expected time the bar creeps toward this and never reaches it; only success completes the bar. */
+    const val GENERATION_PROGRESS_CEILING = 0.95f
+    /** On success the bar animates to 100 % within this time, then the screen moves on. */
+    const val GENERATION_FINISH_MS = 400
+
     // --- Demo mode (debug builds only): sample signals fed to the REAL readiness maths ---
     const val DEMO_BASELINE_RHR = 60
     const val DEMO_BASELINE_DAYS = 7

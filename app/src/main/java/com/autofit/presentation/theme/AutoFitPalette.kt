@@ -26,6 +26,9 @@ data class AutoFitPalette(
     val Recovered: Color,
     val Moderate: Color,
     val Fatigued: Color,
+    /** "Done" ticks and bars on Today: the Recovered green as a fill, with the colour of the icon drawn on it. */
+    val Done: Color,
+    val OnDone: Color,
     /** Text colours used on top of a flag-tinted pill or card. */
     val RecoveredDark: Color,
     val ModerateDark: Color,
@@ -67,6 +70,8 @@ val LightPalette = AutoFitPalette(
     Recovered = Color(0xFF12714A),
     Moderate = Color(0xFFA8741A),
     Fatigued = Color(0xFFA8342A),
+    Done = Color(0xFF12714A),
+    OnDone = Color(0xFFFFFFFF),
     RecoveredDark = Color(0xFF0E5C3C),
     ModerateDark = Color(0xFF8A5E12),
     FatiguedDark = Color(0xFF8A2A22),
@@ -100,6 +105,8 @@ val DarkPalette = AutoFitPalette(
     Recovered = Color(0xFF4CC38A),
     Moderate = Color(0xFFE0A940),
     Fatigued = Color(0xFFF0705F),
+    Done = Color(0xFF4CC38A),
+    OnDone = Color(0xFF000000),
     RecoveredDark = Color(0xFF7FE0B0),
     ModerateDark = Color(0xFFF2C875),
     FatiguedDark = Color(0xFFF7A397),

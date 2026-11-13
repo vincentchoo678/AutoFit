@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -161,19 +166,18 @@ fun RoutineSelectionScreen(
     val shown = uiState.shown
     val previewDay = shown?.routine?.days?.getOrNull(previewIndex ?: -1)
     if (previewDay != null) {
-        AutoFitSheet(onDismiss = { previewIndex = null }) {
-            DayPreviewContent(
-                day = previewDay,
-                lastDone = lastDoneText(uiState.lastDoneByDay[previewDay.dayName], System.currentTimeMillis(), ZoneId.systemDefault()),
-                exerciseInfo = uiState.exerciseInfo,
-                onStart = {
-                    // Same start path as before: select the day, then prepareWorkout().
-                    viewModel.selectDay(previewIndex ?: 0)
-                    previewIndex = null
-                    viewModel.prepareWorkout()
-                }
-            )
-        }
+        DayPreviewSheet(
+            day = previewDay,
+            lastDone = lastDoneText(uiState.lastDoneByDay[previewDay.dayName], System.currentTimeMillis(), ZoneId.systemDefault()),
+            exerciseInfo = uiState.exerciseInfo,
+            onDismiss = { previewIndex = null },
+            onStart = {
+                // Same start path as before: select the day, then prepareWorkout().
+                viewModel.selectDay(previewIndex ?: 0)
+                previewIndex = null
+                viewModel.prepareWorkout()
+            }
+        )
     }
 
     when (pending) {
@@ -331,7 +335,11 @@ fun RoutineHomeContent(
             }
 
             else -> {
-                RoutineHeader(shown, profileSubtitle(profile), actions)
+                RoutineHeader(
+                    shown, profileSubtitle(profile), actions,
+                    // The main view only: another routine's day grid keeps its own "Back to routines" link.
+                    showNewRoutine = state.viewingRoutineId == null
+                )
                 if (state.viewingRoutineId != null) {
                     TextAction("Back to routines", onClick = { actions.onOpenRoutine(null) })
                 }
@@ -342,7 +350,7 @@ fun RoutineHomeContent(
                 if (state.viewingRoutineId == null) {
                     TextAction("Start an empty workout", onClick = actions.onStartEmptyWorkout)
                     if (state.otherRoutines.isNotEmpty()) OtherRoutines(state.otherRoutines, zone, actions)
-                    PrimaryButton("New routine", onClick = actions.onNewRoutine, modifier = Modifier.padding(bottom = 16.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -370,11 +378,26 @@ private fun DayGrid(days: List<RoutineDay>, state: RoutineUiState, zone: ZoneId,
     }
 }
 
+/** Up to this many other routines the list starts expanded; more start collapsed. */
+private const val OTHER_ROUTINES_EXPANDED_MAX = 3
+
 @Composable
 private fun OtherRoutines(routines: List<SavedRoutine>, zone: ZoneId, actions: RoutineTabActions) {
+    // Many routines start collapsed so the screen stays short. The default is picked once; after that the user's
+    // choice wins and survives rotation.
+    var expanded by rememberSaveable { mutableStateOf(routines.size <= OTHER_ROUTINES_EXPANDED_MAX) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Other routines", style = MaterialTheme.typography.titleMedium)
-        routines.forEach { routine ->
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Other routines (${routines.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(
+                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (expanded) "Collapse other routines" else "Expand other routines"
+            )
+        }
+        if (expanded) routines.forEach { routine ->
             AppCard(onClick = { actions.onOpenRoutine(routine.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -389,7 +412,7 @@ private fun OtherRoutines(routines: List<SavedRoutine>, zone: ZoneId, actions: R
 }
 
 @Composable
-private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: RoutineTabActions) {
+private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: RoutineTabActions, showNewRoutine: Boolean) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.weight(1f)) {
             ScreenHeader(
@@ -399,6 +422,9 @@ private fun RoutineHeader(routine: SavedRoutine, subtitle: String, actions: Rout
                 subtitle = subtitle
             )
             if (routine.isActive) InfoChip("Active", Modifier.padding(top = 8.dp))
+        }
+        if (showNewRoutine) {
+            PrimaryButton("+ New routine", onClick = actions.onNewRoutine, compact = true, modifier = Modifier.padding(top = 6.dp, start = 8.dp))
         }
         RoutineMenu(routine, routine.isActive, actions)
     }
@@ -446,6 +472,22 @@ private fun DayCard(day: RoutineDay, lastDone: String, onClick: () -> Unit) {
     }
 }
 
+/** The sheet that opens when a day card is tapped (extracted so the instrumented test uses the production sheet). */
+@Composable
+fun DayPreviewSheet(
+    day: RoutineDay,
+    lastDone: String,
+    exerciseInfo: Map<String, MasterExercise>,
+    onDismiss: () -> Unit,
+    onStart: () -> Unit
+) {
+    // Fully expanded from the start: with the default (partially expanded) state a tall day was laid out at full height
+    // but shifted down, so "Start workout" sat below the screen until the sheet was dragged up.
+    AutoFitSheet(onDismiss = onDismiss, skipPartiallyExpanded = true) {
+        DayPreviewContent(day, lastDone, exerciseInfo, onStart)
+    }
+}
+
 /** Stateless sheet body: list-style rows, "all verified" footer, Start workout. */
 @Composable
 fun DayPreviewContent(
@@ -459,14 +501,17 @@ fun DayPreviewContent(
             Text(day.dayName, style = MaterialTheme.typography.titleLarge)
             Text(lastDone, style = MaterialTheme.typography.labelMedium)
         }
+        // The list scrolls; the footer below is pinned (a weighted child is measured last, after the footer).
         LazyColumn(Modifier.weight(1f, fill = false)) {
             items(day.exercises) { exercise ->
                 RoutineExerciseRow(exercise, exerciseInfo[exercise.exerciseName.lowercase()])
                 SectionDivider()
             }
         }
-        StatusDotLine(previewFooter(day), AutoFitTheme.colors.Recovered)
-        PrimaryButton("Start workout", onClick = onStart)
+        Column(Modifier.navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatusDotLine(previewFooter(day), AutoFitTheme.colors.Recovered)
+            PrimaryButton("Start workout", onClick = onStart)
+        }
     }
 }
 

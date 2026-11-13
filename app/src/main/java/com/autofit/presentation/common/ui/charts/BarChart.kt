@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,7 +30,9 @@ fun BarChart(
     labels: List<String>,
     goal: Int,
     contentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Bar fill; Unspecified keeps the original Ink bars, so existing callers look the same. */
+    barColor: Color = Color.Unspecified
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = AutoFitTheme.colors.TextSecondary)
@@ -67,7 +70,7 @@ fun BarChart(
             val x = leftPad + slot * i + (slot - barW) / 2f
             if (barH > 0f) {
                 drawRoundRect(
-                    color = colors.Ink.copy(alpha = if (i == values.lastIndex) 0.35f else 1f),
+                    color = (if (barColor == Color.Unspecified) colors.Ink else barColor).copy(alpha = if (i == values.lastIndex) 0.35f else 1f),
                     topLeft = Offset(x, yFor(v)),
                     size = Size(barW, barH),
                     cornerRadius = CornerRadius(4.dp.toPx())

@@ -32,7 +32,7 @@ class ThemeTest {
         "Ink" to p.Ink, "OnInk" to p.OnInk, "Surface" to p.Surface, "Fill" to p.Fill, "Divider" to p.Divider,
         "Outline" to p.Outline, "TextSecondary" to p.TextSecondary, "TextBody" to p.TextBody,
         "TextDisabled" to p.TextDisabled, "Recovered" to p.Recovered, "Moderate" to p.Moderate,
-        "Fatigued" to p.Fatigued, "RecoveredDark" to p.RecoveredDark, "ModerateDark" to p.ModerateDark,
+        "Fatigued" to p.Fatigued, "Done" to p.Done, "OnDone" to p.OnDone, "RecoveredDark" to p.RecoveredDark, "ModerateDark" to p.ModerateDark,
         "FatiguedDark" to p.FatiguedDark, "FatiguedOutline" to p.FatiguedOutline, "SheetHandle" to p.SheetHandle,
         "FillPressed" to p.FillPressed, "LaterTickOutline" to p.LaterTickOutline, "Scrim" to p.Scrim,
         "InkCard" to p.InkCard, "InkCardBorder" to p.InkCardBorder, "OnInkCardSecondary" to p.OnInkCardSecondary,
@@ -87,6 +87,14 @@ class ThemeTest {
         assertTrue(ratio(p.OnInkCard, p.InkCard) >= 4.5)
         assertTrue(ratio(p.OnInkCardSecondary, p.InkCard) >= 4.5)
         assertTrue(ratio(p.InkCardCaption, p.InkCard) >= 4.5)
+    }
+
+    // Non-text UI (a filled circle / bar and the check on it) needs 3:1.
+    @Test fun doneToken_hasAtLeast3to1_againstTheSurface_andTheCheckOnIt_inBothThemes() {
+        listOf(LightPalette, DarkPalette).forEach { p ->
+            assertTrue("Done vs Surface (dark=${p.isDark})", ratio(p.Done, p.Surface) >= 3.0)
+            assertTrue("OnDone vs Done (dark=${p.isDark})", ratio(p.OnDone, p.Done) >= 3.0)
+        }
     }
 
     @Test fun lightTheme_unchangedValues_bodyTextAndPillTextPass() {

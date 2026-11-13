@@ -17,7 +17,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
+import com.autofit.domain.common.AutoFitConstants
+import kotlin.math.PI
+import kotlin.math.sin
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,9 +96,27 @@ fun GenerateScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // One-shot: success pops back to Routine home, which observes the saved routine itself.
+    // The bar is driven by elapsed time (an estimate, see estimatedProgress). generationSucceeded stays true until we
+    // call onGenerationHandled, so it also covers the short "finishing" animation below.
+    val progress = remember { Animatable(0f) }
+    var startedAtMs by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(uiState.isLoading) {
+        if (!uiState.isLoading) {
+            if (!uiState.generationSucceeded) startedAtMs = 0L // a retry starts again from 0
+            return@LaunchedEffect
+        }
+        if (startedAtMs == 0L) startedAtMs = SystemClock.elapsedRealtime()
+        while (true) {
+            withFrameMillis { }
+            progress.snapTo(estimatedProgress(SystemClock.elapsedRealtime() - startedAtMs))
+        }
+    }
+
+    // One-shot: success first fills the bar (within GENERATION_FINISH_MS), then pops back to Routine home,
+    // which observes the saved routine itself.
     LaunchedEffect(uiState.generationSucceeded) {
         if (uiState.generationSucceeded) {
+            progress.animateTo(1f, tween(AutoFitConstants.GENERATION_FINISH_MS, easing = LinearEasing))
             viewModel.onGenerationHandled()
             onGenerated()
         }
@@ -84,6 +125,8 @@ fun GenerateScreen(
     val leave = {
         // Back while loading cancels the request job; otherwise just drop any old failure.
         if (uiState.isLoading) viewModel.cancelGeneration() else viewModel.clearGenerationFailure()
+        // Leaving during the finishing animation: the routine is saved already, just drop the pending hand-off.
+        if (uiState.generationSucceeded) viewModel.onGenerationHandled()
         onBack()
     }
     BackHandler(onBack = leave)
@@ -91,7 +134,8 @@ fun GenerateScreen(
     Column(modifier.fillMaxSize()) {
         BackTopAppBar(title = "Routine", onBack = leave)
         GenerateContent(
-            state = generateStateOf(uiState.isLoading, uiState.generationFailure),
+            state = generateStateOf(uiState.isLoading || uiState.generationSucceeded, uiState.generationFailure),
+            progress = progress.value,
             profile = profile,
             lastGeneratedName = uiState.routine?.routineName,
             onGenerate = { viewModel.generateRoutine(profile, activate) },
@@ -112,7 +156,9 @@ fun GenerateContent(
     onGenerate: () -> Unit,
     onEditProfile: () -> Unit,
     onOpenRoutine: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 0..1, only used while loading (an estimate, see [estimatedProgress]). */
+    progress: Float = 0f
 ) {
     val loading = state is GenerateState.Loading
     Column(
@@ -152,14 +198,18 @@ fun GenerateContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                CircularProgressIndicator(
+                GenerationBars(Modifier.padding(bottom = 10.dp))
+                Text("Writing your routine", style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(4.dp),
                     color = AutoFitTheme.colors.Ink,
                     trackColor = AutoFitTheme.colors.Divider,
-                    modifier = Modifier.padding(bottom = 10.dp).size(40.dp)
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
                 )
-                Text("Writing your routine", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Checking every exercise against the library",
+                    generationStage(progress),
                     style = MaterialTheme.typography.bodyMedium,
                     color = AutoFitTheme.colors.TextSecondary
                 )
@@ -195,6 +245,50 @@ fun GenerateContent(
         }
     }
 }
+
+/**
+ * Three bars rising and falling like a small bar chart; the tallest one is drawn in Done green, the others in Ink.
+ * With reduced motion (system animator scale 0) nothing loops: the bars are static.
+ */
+@Composable
+private fun GenerationBars(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val reducedMotion = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val phase = if (reducedMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "generation-bars")
+        transition.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+            label = "phase"
+        ).value
+    }
+    val ink = AutoFitTheme.colors.Ink
+    val done = AutoFitTheme.colors.Done
+    Canvas(modifier.size(width = 56.dp, height = 40.dp)) {
+        val barW = 12.dp.toPx()
+        val gap = 10.dp.toPx()
+        val heights = List(3) { i ->
+            if (reducedMotion) STATIC_BAR_HEIGHTS[i]
+            else 0.3f + 0.7f * (0.5f + 0.5f * sin(2f * PI.toFloat() * (phase + i / 3f)))
+        }
+        val tallest = heights.indices.maxBy { heights[it] }
+        heights.forEachIndexed { i, h ->
+            val barH = size.height * h
+            drawRoundRect(
+                color = if (i == tallest) done else ink,
+                topLeft = Offset(i * (barW + gap), size.height - barH),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(3.dp.toPx())
+            )
+        }
+    }
+}
+
+private val STATIC_BAR_HEIGHTS = listOf(0.45f, 0.85f, 0.6f)
 
 @Composable
 private fun FailureCard(failure: GenerateState.Failed) {
