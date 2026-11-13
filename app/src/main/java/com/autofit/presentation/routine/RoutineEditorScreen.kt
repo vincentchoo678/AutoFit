@@ -185,7 +185,7 @@ fun RoutineEditorScreen(
 
     Column(modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Edit routine") },
+            title = { Text(if (state.isFromHistory) "Review your routine" else "Edit routine") },
             navigationIcon = {
                 IconButton(onClick = requestClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             },

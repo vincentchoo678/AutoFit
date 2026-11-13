@@ -30,7 +30,8 @@ data class CompressedExerciseDto(
     val name: String,
     val topWeightKg: Float,
     val repsRange: String,
-    val avgRir: Float,
+    /** Mean of the sets that have a RIR; null (and then omitted from the JSON) when none does, e.g. imported workouts. */
+    val avgRir: Float? = null,
     val setCount: Int
 )
 

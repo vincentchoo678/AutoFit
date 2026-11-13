@@ -67,10 +67,12 @@ class ImportedWorkoutMappersTest {
         assertTrue(unknown.recommendedReps > hard.recommendedReps) // RIR 0 would have held, unknown must not
     }
 
-    @Test fun aiPayloadSummary_leavesOutSetsWithoutRir() {
-        // The AI path compresses avgRir, which an imported set does not have: those sets are not sent at all.
+    @Test fun aiPayloadSummary_keepsSetsWithoutRir_withTheRirLeftNull() {
+        // history-routine part B: an imported set has no RIR, but the exercise still tells the AI what the user does.
+        // The payload builder then leaves avgRir out for an exercise with no RIR at all (see RoutinePayloadHistoryTest).
         val summary = workout(1, 1_000_000, true, Triple(60f, 8, null), Triple(60f, 7, 2f)).toSummary(mapOf(1L to "Barbell Bench Press"))
-        assertEquals(1, summary.sets.size)
-        assertEquals(2f, summary.sets.single().rirAchieved, 0f)
+        assertEquals(2, summary.sets.size)
+        assertEquals(null, summary.sets[0].rirAchieved)
+        assertEquals(2f, summary.sets[1].rirAchieved!!, 0f)
     }
 }

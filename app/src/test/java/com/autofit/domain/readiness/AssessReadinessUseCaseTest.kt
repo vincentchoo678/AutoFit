@@ -64,6 +64,7 @@ private class FakeWorkouts(var last: WorkoutSessionSummary? = null) : WorkoutRep
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) = Unit
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> = emptyList()
     override suspend fun buildPerformanceLogForExercise(exerciseId: Long, exerciseName: String, targetRir: Float, experienceLevel: ExperienceLevel): PerformanceLog? = null
+    override suspend fun getCompletedSessionsSince(sinceMillis: Long): List<com.autofit.domain.model.HistorySession> = emptyList()
     override suspend fun getRecentCompletedWorkouts(limit: Int): List<CompletedWorkoutSummary> = emptyList()
     override suspend fun getWorkoutSessionSummary(workoutId: Long): WorkoutSessionSummary? = null
     override suspend fun getLastCompletedSessionSummary(): WorkoutSessionSummary? = last

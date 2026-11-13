@@ -15,12 +15,14 @@ import com.autofit.data.mapper.toDbText
 import com.autofit.data.mapper.toPerformanceLog
 import com.autofit.data.mapper.toSessionSummary
 import com.autofit.data.mapper.toSummary
+import com.autofit.data.mapper.toHistorySession
 import com.autofit.data.local.entity.WorkoutWithPerformances
 import com.autofit.domain.workout.LoggedSetRecord
 import com.autofit.domain.workout.UnfinishedWorkout
 import com.autofit.domain.workout.WorkoutSessionSummary
 import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.HistorySession
 import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
@@ -221,6 +223,15 @@ class WorkoutRepositoryImpl(
         }
 
         return workouts.map { it.toSummary(namesById) }
+    }
+
+    // LOCAL UI ONLY: never used for AI payloads. The window chosen by the caller bounds the result.
+    override suspend fun getCompletedSessionsSince(sinceMillis: Long): List<HistorySession> {
+        val workouts = workoutLogDao.getCompletedSince(sinceMillis)
+        val namesById = workouts.flatMap { it.performances.map { p -> p.exerciseId } }.distinct().associateWith { id ->
+            masterExerciseDao.getById(id)?.name ?: "Unknown Exercise"
+        }
+        return workouts.map { it.toHistorySession(namesById) }
     }
 
     override suspend fun getWorkoutSessionSummary(workoutId: Long): WorkoutSessionSummary? =

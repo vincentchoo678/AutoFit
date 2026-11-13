@@ -12,7 +12,8 @@ data class LoggedSetSummary(
     val setNumber: Int,
     val weightKg: Float,
     val reps: Int,
-    val rirAchieved: Float
+    /** Null for an imported set without RPE, or a set the user gave no effort for. */
+    val rirAchieved: Float?
 )
 
 /**

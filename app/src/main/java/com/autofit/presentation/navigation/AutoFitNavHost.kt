@@ -123,6 +123,10 @@ private object AutoFitRoutes {
     const val ARG_EDITOR_MODE = "mode"
     const val EDITOR_MODE_NEW = "new"
     const val EDITOR_MODE_EDIT = "edit"
+    /** A NEW routine that starts from the unsaved draft built by "From my history". */
+    const val EDITOR_MODE_HISTORY = "history"
+    /** "Build from your history": pick workout names (local, no AI). */
+    const val HISTORY_ROUTINE_PICK = "history_routine_pick"
     const val ARG_EDITOR_ROUTINE_ID = "editorRoutineId"
     const val ROUTINE_EDITOR_PATTERN = "routine_editor/{$ARG_EDITOR_MODE}/{$ARG_EDITOR_ROUTINE_ID}"
     /** [routineId] is -1 for a new routine. */
@@ -189,6 +193,9 @@ fun AutoFitNavHost(
 ) {
     val application = LocalContext.current.applicationContext as AutoFitApplication
     var pendingWorkout by remember { mutableStateOf<PendingWorkout?>(null) }
+    // The unsaved routine built by "From my history", handed from the pick screen to the editor. If it is gone (process
+    // death) the editor simply opens blank.
+    var historyDraft by remember { mutableStateOf<com.autofit.domain.model.GeneratedRoutine?>(null) }
 
     val profileFlow = remember {
         application.profileRepository.observeProfile().map { profile ->
@@ -591,6 +598,7 @@ fun AutoFitNavHost(
                 userProfile = profile,
                 onBack = { navController.popBackStack() },
                 onBuildOwn = { navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_NEW)) },
+                onFromHistory = { navController.navigate(AutoFitRoutes.HISTORY_ROUTINE_PICK) },
                 onEditRoutine = { id -> navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_EDIT, id)) },
                 onGenerate = { activate -> navController.navigate(AutoFitRoutes.generate(autoStart = false, activate = activate)) },
                 onStartEmptyWorkout = {
@@ -666,6 +674,22 @@ fun AutoFitNavHost(
             )
         }
 
+        composable(AutoFitRoutes.HISTORY_ROUTINE_PICK) {
+            val viewModel: com.autofit.presentation.routine.HistoryRoutineViewModel = viewModel(
+                factory = com.autofit.presentation.routine.HistoryRoutineViewModel.Factory(
+                    application.workoutRepository, application.masterExerciseRepository
+                )
+            )
+            com.autofit.presentation.routine.HistoryRoutinePickScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onDraft = { draft ->
+                    historyDraft = draft
+                    navController.navigate(AutoFitRoutes.routineEditor(AutoFitRoutes.EDITOR_MODE_HISTORY))
+                }
+            )
+        }
+
         composable(
             route = AutoFitRoutes.ROUTINE_EDITOR_PATTERN,
             arguments = listOf(
@@ -675,19 +699,29 @@ fun AutoFitNavHost(
         ) { backStackEntry ->
             val editExisting = backStackEntry.arguments?.getString(AutoFitRoutes.ARG_EDITOR_MODE) == AutoFitRoutes.EDITOR_MODE_EDIT
             val editorRoutineId = backStackEntry.arguments?.getLong(AutoFitRoutes.ARG_EDITOR_ROUTINE_ID)?.takeIf { editExisting && it >= 0 }
+            val fromHistory = backStackEntry.arguments?.getString(AutoFitRoutes.ARG_EDITOR_MODE) == AutoFitRoutes.EDITOR_MODE_HISTORY
             val viewModel: RoutineEditorViewModel = viewModel(
                 factory = RoutineEditorViewModel.Factory(
                     routineId = editorRoutineId,
                     routineRepository = application.routineRepository,
                     masterExerciseRepository = application.masterExerciseRepository,
                     profileRepository = application.profileRepository,
-                    customExercises = application.customExerciseManager
+                    customExercises = application.customExerciseManager,
+                    initialDraft = if (fromHistory) historyDraft else null
                 )
             )
-            // Back to Routine selection, which observes the saved routine and updates by itself.
+            // Back to Routine selection, which observes the saved routine and updates by itself. A history draft was
+            // opened through the pick screen, so closing (saved or discarded) goes straight back to the Routine tab.
             RoutineEditorScreen(
                 viewModel = viewModel,
-                onClose = { navController.popBackStack() },
+                onClose = {
+                    if (fromHistory) {
+                        historyDraft = null
+                        navController.popBackStack(AutoFitRoutes.ROUTINE_SELECTION_PATTERN, inclusive = false)
+                    } else {
+                        navController.popBackStack()
+                    }
+                },
                 onCreated = { id, name, madeActive ->
                     // Tell the Routine tab (previous entry's ViewModel) to ask "Make <name> your active routine?".
                     val selection = runCatching { navController.getBackStackEntry(AutoFitRoutes.ROUTINE_SELECTION_PATTERN) }.getOrNull()

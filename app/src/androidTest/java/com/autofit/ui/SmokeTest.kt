@@ -710,4 +710,61 @@ class SmokeTest {
         }
         compose.onNodeWithText("Start workout").assertIsDisplayed() // no performScrollTo: it must be pinned in view
     }
+
+    // ---------------------------------------------------------------- history-routine
+
+    private val historyPicks = listOf(
+        com.autofit.domain.routine.HistoryPick("Upper", 6, 1_731_000_000_000L),
+        com.autofit.domain.routine.HistoryPick("Lower", 5, 1_730_900_000_000L),
+        com.autofit.domain.routine.HistoryPick("Afternoon Workout", 1, 1_730_000_000_000L)
+    )
+
+    private fun showPick(ticked: List<String>) {
+        compose.setContent {
+            AutoFitTheme {
+                com.autofit.presentation.routine.HistoryRoutinePickContent(
+                    com.autofit.presentation.routine.HistoryPickUiState(isLoading = false, picks = historyPicks, ticked = ticked),
+                    onToggle = {}, onBuild = {}, zone = java.time.ZoneId.of("UTC")
+                )
+            }
+        }
+    }
+
+    @Test fun historyPick_showsTheNamesWithTheirCounts() {
+        showPick(emptyList())
+        compose.onNodeWithText("Upper").assertIsDisplayed()
+        compose.onNodeWithText("Lower").assertIsDisplayed()
+        compose.onNodeWithText("Afternoon Workout").assertIsDisplayed() // a generic name is listed like any other
+        compose.onNodeWithText("6 times", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("1 time,", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun historyPick_withNothingTicked_buildIsDisabled() {
+        showPick(emptyList())
+        compose.onNodeWithText("Build routine (0 days)").assertIsNotEnabled()
+    }
+
+    @Test fun historyPick_withOneTick_buildIsStillDisabled() {
+        showPick(listOf("Upper"))
+        compose.onNodeWithText("Build routine (1 day)").assertIsNotEnabled()
+    }
+
+    @Test fun historyPick_withTwoTicks_buildIsEnabled_andTheBadgesShowTheOrder() {
+        showPick(listOf("Lower", "Upper"))
+        compose.onNodeWithText("Build routine (2 days)").assertIsEnabled()
+        compose.onNodeWithText("1").assertIsDisplayed() // Lower was ticked first
+        compose.onNodeWithText("2").assertIsDisplayed()
+    }
+
+    @Test fun newRoutineSheet_showsFromMyHistory_onlyWhenAvailable() {
+        compose.setContent {
+            AutoFitTheme { com.autofit.presentation.routine.NewRoutineOptions("My routine", {}, {}, {}, onFromHistory = {}) }
+        }
+        compose.onNodeWithText("From my history").assertIsDisplayed()
+    }
+
+    @Test fun newRoutineSheet_hidesFromMyHistory_whenThereIsNoRecentWorkout() {
+        compose.setContent { AutoFitTheme { com.autofit.presentation.routine.NewRoutineOptions("My routine", {}, {}, {}) } }
+        compose.onAllNodesWithText("From my history").assertCountEquals(0)
+    }
 }

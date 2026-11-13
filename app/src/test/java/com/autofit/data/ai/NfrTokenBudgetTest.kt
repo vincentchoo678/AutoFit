@@ -46,6 +46,7 @@ class NfrTokenBudgetTest {
     @Test fun prunedHistoryForTwoFullWorkouts_isUnderTheTokenBudget() {
         val repo = object : WorkoutRepository by FakeWorkoutRepo() {
             override suspend fun getRecentCompletedWorkouts(limit: Int) = recent.take(limit)
+            override suspend fun getCompletedSessionsSince(sinceMillis: Long): List<com.autofit.domain.model.HistorySession> = emptyList()
         }
         val profile = UserProfile(ExperienceLevel.CONSISTENT, TrainingGoal.STRENGTH, 4, TrainingLocation.GYM, emptySet())
         val library = FakeLibrary(listOf(MasterExercise(1, "Push-Up", "Chest", "Bodyweight", true, emptySet<Equipment>())))

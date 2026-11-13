@@ -2,6 +2,7 @@ package com.autofit.domain.repository
 
 import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
+import com.autofit.domain.model.HistorySession
 import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.PerformanceLog
@@ -110,6 +111,13 @@ interface WorkoutRepository {
      * "only last two" constraint via the underlying DAO query.
      */
     suspend fun getRecentCompletedWorkouts(limit: Int = 2): List<CompletedWorkoutSummary>
+
+    /**
+     * LOCAL UI ONLY: never used for AI payloads (CLAUDE.md rule 1: the only AI history read stays
+     * [getRecentCompletedWorkouts] with limit = 2). Completed workouts (AutoFit and imported) finished at or after
+     * [sinceMillis], with their sets and cardio rows in logged order. The caller's window bounds the result.
+     */
+    suspend fun getCompletedSessionsSince(sinceMillis: Long): List<HistorySession>
 
     /** Summary of one workout; null if it does not exist, is not completed, or has no sets. */
     suspend fun getWorkoutSessionSummary(workoutId: Long): WorkoutSessionSummary?

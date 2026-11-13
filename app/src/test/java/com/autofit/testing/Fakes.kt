@@ -145,6 +145,7 @@ class FakeWorkoutRepo : WorkoutRepository {
     override suspend fun buildPerformanceLogForExercise(exerciseId: Long, exerciseName: String, targetRir: Float, experienceLevel: ExperienceLevel) =
         performanceLogs[exerciseId]
     override suspend fun getRecentCompletedWorkouts(limit: Int): List<CompletedWorkoutSummary> = emptyList()
+    override suspend fun getCompletedSessionsSince(sinceMillis: Long): List<com.autofit.domain.model.HistorySession> = emptyList()
     override suspend fun getWorkoutSessionSummary(workoutId: Long) = sessionSummaries[workoutId]
     override suspend fun getLastCompletedSessionSummary() = lastSession
     override fun observeLastDoneByDay(): Flow<Map<String, Long>> = flowOf(emptyMap())

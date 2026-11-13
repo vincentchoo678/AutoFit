@@ -5,6 +5,8 @@ import com.autofit.data.local.entity.WorkoutWithPerformances
 import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.ExperienceLevel
+import com.autofit.domain.model.HistorySession
+import com.autofit.domain.model.HistorySet
 import com.autofit.domain.model.LoggedSetSummary
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.workout.SessionSet
@@ -65,6 +67,25 @@ fun WorkoutWithPerformances.toSessionSummary(exerciseNamesById: Map<Long, String
 }
 
 /**
+ * LOCAL UI ONLY ("From my history"): every row of a completed workout in logged order, cardio rows included.
+ * Never used for AI payloads (that path is [toSummary]).
+ */
+fun WorkoutWithPerformances.toHistorySession(exerciseNamesById: Map<Long, String>): HistorySession = HistorySession(
+    dayName = workoutLog.routineDayName,
+    completedAtMillis = requireNotNull(workoutLog.completedAtMillis) { "toHistorySession() needs a completed workout" },
+    sets = performances.sortedWith(compareBy({ it.timestampMillis }, { it.setNumber })).map { p ->
+        HistorySet(
+            exerciseName = exerciseNamesById[p.exerciseId] ?: "Unknown Exercise",
+            reps = p.reps,
+            rirAchieved = p.rirAchieved,
+            durationSec = p.durationSec,
+            distanceMeters = p.distanceMeters,
+            effort = cardioEffortFromDb(p.effort)
+        )
+    }
+)
+
+/**
  * Maps a workout + its sets into a domain-safe summary, resolving exercise
  * names via the pre-fetched [exerciseNamesById] map rather than doing a DB
  * lookup per row (repository batches the name lookups once, see
@@ -80,13 +101,15 @@ fun WorkoutWithPerformances.toSummary(exerciseNamesById: Map<Long, String>): Com
         routineDayName = workoutLog.routineDayName,
         completedAt = Instant.ofEpochMilli(completedMillis).atZone(ZoneId.systemDefault()).toLocalDate(),
         // AI payload path: cardio rows are dropped here so they can never reach the token-pruned history.
-        sets = performances.filter { it.durationSec == null && it.rirAchieved != null }.map { performance ->
+        // Strength sets WITHOUT a RIR (imported, or a beginner who did not tap) are kept: their RIR stays null and the
+        // payload builder leaves avgRir out, so those workouts still tell the AI which exercises the user does.
+        sets = performances.filter { it.durationSec == null }.map { performance ->
             LoggedSetSummary(
                 exerciseName = exerciseNamesById[performance.exerciseId] ?: "Unknown Exercise",
                 setNumber = performance.setNumber,
                 weightKg = performance.weightKg,
                 reps = performance.reps,
-                rirAchieved = performance.rirAchieved ?: 0f
+                rirAchieved = performance.rirAchieved
             )
         }
     )

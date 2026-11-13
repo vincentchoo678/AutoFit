@@ -40,6 +40,7 @@ private class FakeLibrary(private val all: List<MasterExercise>) : MasterExercis
 
 private class FakeRecentWorkouts(private val recent: List<CompletedWorkoutSummary>) : WorkoutRepository {
     override suspend fun getRecentCompletedWorkouts(limit: Int) = recent.take(limit)
+    override suspend fun getCompletedSessionsSince(sinceMillis: Long): List<com.autofit.domain.model.HistorySession> = emptyList()
     override suspend fun startWorkout(routineDayName: String, routineId: Long?) = throw NotImplementedError()
     override suspend fun getUnfinishedWorkout(): UnfinishedWorkout? = throw NotImplementedError()
     override suspend fun getLoggedSets(workoutId: Long): List<LoggedSetRecord> = throw NotImplementedError()

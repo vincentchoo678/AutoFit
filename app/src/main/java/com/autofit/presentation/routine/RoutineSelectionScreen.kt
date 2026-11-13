@@ -90,7 +90,9 @@ class RoutineTabActions(
     val onRegenerate: () -> Unit = {},
     val onDelete: (id: Long) -> Unit = {},
     val onNewRoutine: () -> Unit = {},
-    val onOpenDay: (Int) -> Unit = {}
+    val onOpenDay: (Int) -> Unit = {},
+    /** "From my history": opens the pick screen (local, no AI). */
+    val onFromHistory: () -> Unit = {}
 )
 
 private enum class PendingAction { NEW_SHEET, REGENERATE, RENAME, DELETE }
@@ -106,6 +108,8 @@ fun RoutineSelectionScreen(
     onGenerate: (activate: Boolean) -> Unit,
     onStartEmptyWorkout: () -> Unit,
     onBack: () -> Unit,
+    /** Opens "Build from your history" (local, no AI). */
+    onFromHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -185,6 +189,7 @@ fun RoutineSelectionScreen(
                 activeName = uiState.active?.name,
                 onGenerate = { pending = null; onGenerate(false) },
                 onBuild = { pending = null; onBuildOwn() },
+                onFromHistory = if (uiState.hasRecentHistory) ({ pending = null; onFromHistory() }) else null,
                 onDuplicate = {
                     pending = null
                     uiState.active?.let { viewModel.duplicate(it.id) }
@@ -443,11 +448,19 @@ private fun RoutineMenu(routine: SavedRoutine, isActive: Boolean, actions: Routi
 }
 
 @Composable
-private fun NewRoutineOptions(activeName: String?, onGenerate: () -> Unit, onBuild: () -> Unit, onDuplicate: () -> Unit) {
+fun NewRoutineOptions(
+    activeName: String?,
+    onGenerate: () -> Unit,
+    onBuild: () -> Unit,
+    onDuplicate: () -> Unit,
+    /** Null hides "From my history" (no workout finished in the window). */
+    onFromHistory: (() -> Unit)? = null
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("New routine", style = MaterialTheme.typography.titleLarge)
         PrimaryButton("Generate with AI", onClick = onGenerate)
         SecondaryButton("Build my own", onClick = onBuild)
+        if (onFromHistory != null) SecondaryButton("From my history", onClick = onFromHistory)
         if (activeName != null) SecondaryButton("Duplicate $activeName", onClick = onDuplicate)
     }
 }

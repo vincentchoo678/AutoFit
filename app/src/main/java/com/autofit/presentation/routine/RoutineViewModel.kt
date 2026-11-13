@@ -15,6 +15,7 @@ import com.autofit.domain.repository.RoutineRepository
 import com.autofit.domain.routine.RoutineLibrary
 import com.autofit.domain.routine.RoutineSource
 import com.autofit.domain.routine.SavedRoutine
+import com.autofit.domain.routine.historyWindowStartMillis
 import com.autofit.domain.routine.lastDoneByDay
 import com.autofit.presentation.common.routineGenerationMessage
 import com.autofit.presentation.workout.PlannedExercise
@@ -53,7 +54,9 @@ data class RoutineUiState(
     /** After deleting the active routine while others exist: ask which one becomes active. */
     val choosingActive: Boolean = false,
     /** Lower-cased exercise name -> library entry, so the preview sheet can show muscle group and equipment. */
-    val exerciseInfo: Map<String, MasterExercise> = emptyMap()
+    val exerciseInfo: Map<String, MasterExercise> = emptyMap(),
+    /** At least one completed workout finished inside the "From my history" window; shows that option. */
+    val hasRecentHistory: Boolean = false
 ) {
     val active: SavedRoutine? get() = routines.firstOrNull { it.isActive }
 
@@ -90,7 +93,9 @@ class RoutineViewModel(
             // Flow, so cards refresh after a workout finishes and we navigate back.
             historyRepository.observeCompletedWorkouts().collect { list ->
                 workouts = list
-                _uiState.update(::withLastDone)
+                val windowStart = historyWindowStartMillis(System.currentTimeMillis())
+                val recent = list.any { it.finishedAt.toEpochMilli() >= windowStart }
+                _uiState.update { withLastDone(it.copy(hasRecentHistory = recent)) }
             }
         }
         // The saved routines in Room are the single source of truth for what the screen shows.

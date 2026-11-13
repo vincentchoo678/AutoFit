@@ -60,7 +60,9 @@ data class RoutineEditorUiState(
     val lastRemoved: RemovedExercise? = null,
     /** Set after saving a NEW routine, so the Routine tab can ask "Make it active?". */
     val created: SaveResult? = null,
-    val createdName: String = ""
+    val createdName: String = "",
+    /** The draft was built from the user's history and is not saved yet: the editor says "Review your routine". */
+    val isFromHistory: Boolean = false
 )
 
 private fun blankRoutine() = GeneratedRoutine(
@@ -78,7 +80,9 @@ class RoutineEditorViewModel(
     private val routineRepository: RoutineRepository,
     private val masterExerciseRepository: MasterExerciseRepository,
     private val profileRepository: ProfileRepository,
-    private val customExercises: CustomExerciseManager
+    private val customExercises: CustomExerciseManager,
+    /** An unsaved draft to review (from "From my history"); only used for a NEW routine. */
+    private val initialDraft: GeneratedRoutine? = null
 ) : ViewModel() {
 
     private val library = RoutineLibrary(routineRepository)
@@ -92,12 +96,18 @@ class RoutineEditorViewModel(
             // Edit mode: read that routine ONCE; a blank draft for a new one.
             val loaded = routineId?.let { routineRepository.getRoutine(it) }?.routine
             original = loaded ?: blankRoutine()
+            // A history draft is shown as the starting point but compared with a BLANK routine, so it counts as unsaved
+            // work: Back asks "Discard changes?" and nothing is saved until the user taps Save.
+            val fromHistory = loaded == null && initialDraft != null
+            val start = if (fromHistory) requireNotNull(initialDraft) else original
 
             val profile = profileRepository.observeProfile().first()
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    draft = original,
+                    draft = start,
+                    isDirty = start != original,
+                    isFromHistory = fromHistory,
                     allExercises = masterExerciseRepository.getAll().sortedBy { m -> m.name.lowercase() },
                     // No profile -> treat as GYM (everything available).
                     availableEquipment = profile?.availableEquipment ?: Equipment.GYM_ALL,
@@ -273,10 +283,11 @@ class RoutineEditorViewModel(
         private val routineRepository: RoutineRepository,
         private val masterExerciseRepository: MasterExerciseRepository,
         private val profileRepository: ProfileRepository,
-        private val customExercises: CustomExerciseManager
+        private val customExercises: CustomExerciseManager,
+        private val initialDraft: GeneratedRoutine? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            RoutineEditorViewModel(routineId, routineRepository, masterExerciseRepository, profileRepository, customExercises) as T
+            RoutineEditorViewModel(routineId, routineRepository, masterExerciseRepository, profileRepository, customExercises, initialDraft) as T
     }
 }

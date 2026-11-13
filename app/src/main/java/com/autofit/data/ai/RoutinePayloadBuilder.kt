@@ -86,7 +86,8 @@ private fun CompletedWorkoutSummary.toCompressedDto(customNames: Set<String>): C
                 name = name,
                 topWeightKg = setList.maxOf { it.weightKg },
                 repsRange = "${setList.minOf { it.reps }}-${setList.maxOf { it.reps }}",
-                avgRir = setList.map { it.rirAchieved }.average().toFloat(),
+                // Only sets that have a RIR count; none at all (imported / untapped) -> null, left out of the JSON.
+                avgRir = setList.mapNotNull { it.rirAchieved }.takeIf { it.isNotEmpty() }?.average()?.toFloat(),
                 setCount = setList.size
             )
         }

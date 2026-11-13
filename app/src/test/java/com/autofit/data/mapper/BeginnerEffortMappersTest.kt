@@ -37,8 +37,11 @@ class BeginnerEffortMappersTest {
         assertEquals(0f, s.effort!!.delta, 1e-6f)
     }
 
-    @Test fun aiPayloadPath_dropsSetsWithoutRir_soNoTapMeansNothingIsSent() {
+    @Test fun aiPayloadPath_keepsSetsWithoutRir_withTheRirNull_soNoTapIsNeverCountedAsZero() {
+        // history-routine part B: the unrated set now reaches the payload (so the exercise is known to the AI), but its
+        // RIR stays null and is left out of avgRir; it is never turned into 0 ("very hard").
         val summary = workout(perf(1, 1, null, null), perf(2, 2, 2f, "EFFORT_TAP")).toSummary(names)
-        assertEquals(listOf(2), summary.sets.map { it.setNumber }) // the unrated set never reaches the payload
+        assertEquals(listOf(1, 2), summary.sets.map { it.setNumber })
+        assertEquals(listOf(null, 2f), summary.sets.map { it.rirAchieved })
     }
 }

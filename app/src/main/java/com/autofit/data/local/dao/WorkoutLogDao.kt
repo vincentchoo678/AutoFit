@@ -51,6 +51,17 @@ interface WorkoutLogDao {
     )
     suspend fun getRecentCompletedWorkoutsWithPerformances(limit: Int = 2): List<WorkoutWithPerformances>
 
+    /** LOCAL UI ONLY ("From my history"): completed workouts since [sinceMillis], newest first. Never use for AI payloads. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM workout_logs
+        WHERE completedAtMillis IS NOT NULL AND completedAtMillis >= :sinceMillis
+        ORDER BY completedAtMillis DESC
+        """
+    )
+    suspend fun getCompletedSince(sinceMillis: Long): List<WorkoutWithPerformances>
+
     @Transaction
     @Query("SELECT * FROM workout_logs WHERE id = :id")
     suspend fun getWithPerformances(id: Long): WorkoutWithPerformances?

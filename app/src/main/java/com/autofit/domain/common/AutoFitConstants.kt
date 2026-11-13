@@ -247,6 +247,13 @@ object AutoFitConstants {
     // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
     // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
 
+    // --- "From my history" routine (local, no AI) ---
+    /** Only workouts finished within this many days are offered, and the option is hidden when there are none. */
+    const val HISTORY_ROUTINE_WINDOW_DAYS = 56
+    /** How many workout names the user may combine into a routine. */
+    const val HISTORY_ROUTINE_MIN_DAYS = 2
+    const val HISTORY_ROUTINE_MAX_DAYS = 6
+
     // --- Routine generation progress bar (an ESTIMATE of time, not real progress; see GenerationProgress.kt) ---
     /** Typical time for one routine generation; the bar reaches [GENERATION_PROGRESS_TARGET] here. */
     const val GENERATION_EXPECTED_MS = 20_000L
