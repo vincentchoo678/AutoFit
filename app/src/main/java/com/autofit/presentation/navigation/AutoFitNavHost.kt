@@ -210,6 +210,16 @@ fun AutoFitNavHost(
         }
     }
 
+    // Same tab switch as navigateToTab, but carrying autoRegenerate. restoreState is false on purpose: a restored
+    // Routine stack could bring back an old entry without the argument, so generation would never start.
+    fun navigateToRoutineTabAndRegenerate() {
+        navController.navigate(AutoFitRoutes.routineSelection(autoRegenerate = true)) {
+            popUpTo(AutoFitRoutes.TODAY) { saveState = true }
+            launchSingleTop = true
+            restoreState = false
+        }
+    }
+
     // Only one unfinished workout can exist: starting another one first asks what to do with it.
     val scope = rememberCoroutineScope()
     var startConflict by remember { mutableStateOf<Pair<UnfinishedWorkout, PendingWorkout>?>(null) }
@@ -499,7 +509,7 @@ fun AutoFitNavHost(
                         }
                     }
                     if (regenerateRoutine) {
-                        navController.navigate(AutoFitRoutes.routineSelection(autoRegenerate = true))
+                        navigateToRoutineTabAndRegenerate()
                     }
                 }
             )
