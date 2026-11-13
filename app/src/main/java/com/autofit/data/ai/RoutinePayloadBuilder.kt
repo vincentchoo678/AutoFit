@@ -5,6 +5,7 @@ import com.autofit.data.ai.dto.CompressedWorkoutDto
 import com.autofit.data.ai.dto.ProfileMetadataDto
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.data.mapper.toDbToken
+import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.UserProfile
@@ -15,9 +16,9 @@ import com.autofit.domain.repository.MasterExerciseRepository
 /**
  * TOKEN PRUNING RULE, fully enforced here in two layers:
  *
- *  1. WHICH workouts: delegates to [WorkoutRepository.getRecentCompletedWorkouts],
- *     which is hard-capped to `limit` at the DAO query level — there is no
- *     "get everything" path available to reach for by mistake.
+ *  1. WHICH workouts: delegates to [WorkoutRepository.getRecentCompletedWorkouts] with the fixed
+ *     [AutoFitConstants.AI_HISTORY_WORKOUTS] (a constant, not a parameter a caller could widen), hard-capped
+ *     at the DAO query level. There is no "get everything" path to reach for by mistake.
  *
  *  2. HOW MUCH per workout: each exercise's sets are compressed to a single
  *     summary object (top weight, rep range, average RIR, set count)
@@ -37,12 +38,11 @@ class RoutinePayloadBuilder(
 
     suspend fun buildRoutineGenerationPayload(
         profile: UserProfile,
-        recentWorkoutLimit: Int = 2,
         /** False only for the debug evaluation runner: a fixed profile and no history, so the owner's workouts are never read. */
         includeRecentWorkouts: Boolean = true
     ): RoutineGenerationRequestPayload {
         val recentWorkouts =
-            if (includeRecentWorkouts) workoutRepository.getRecentCompletedWorkouts(limit = recentWorkoutLimit) else emptyList()
+            if (includeRecentWorkouts) workoutRepository.getRecentCompletedWorkouts(limit = AutoFitConstants.AI_HISTORY_WORKOUTS) else emptyList()
         // Only offer exercises whose requirements the user FULLY has. CloudAiRepositoryImpl
         // re-checks the response against this same list (fail-closed), after the master-list guardrail.
         val owned = profile.availableEquipment
@@ -95,9 +95,6 @@ private fun CompletedWorkoutSummary.toCompressedDto(customNames: Set<String>): C
             )
         }
 
-    return CompressedWorkoutDto(
-        day = routineDayName,
-        date = completedAt.toString(),
-        exercises = exercises
-    )
+    // routineDayName and completedAt are deliberately NOT sent (free text / not needed): exercise summaries only.
+    return CompressedWorkoutDto(exercises = exercises)
 }

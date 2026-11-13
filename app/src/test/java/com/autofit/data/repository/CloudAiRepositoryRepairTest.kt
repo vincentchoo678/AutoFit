@@ -72,6 +72,15 @@ class CloudAiRepositoryRepairTest {
         assertNull(client.repairNotes.single())
     }
 
+    // Review L8: a validated name is stored under the library's own spelling, not the AI's casing.
+    @Test fun aValidatedName_isStoredWithTheLibraryCasing() = runBlocking {
+        val client = FakeAiClient(listOf(routine(4, listOf("push-up", "SQUAT", "Row"))))
+        val outcome = repo(client).generateRoutine(profile)
+        assertTrue(outcome is AiOutcome.Success)
+        val names = (outcome as AiOutcome.Success).data.days.flatMap { d -> d.exercises.map { it.exerciseName } }.distinct()
+        assertEquals(listOf("Push-Up", "Squat", "Row"), names)
+    }
+
     @Test fun sixDaysThenFour_isRepairedInTwoCalls() = runBlocking {
         val client = FakeAiClient(listOf(routine(6), routine(4)))
         val outcome = repo(client).generateRoutine(profile)

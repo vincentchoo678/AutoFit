@@ -7,6 +7,7 @@ import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ProgressionTier
 import com.autofit.domain.model.ReadinessLevel
 import kotlin.math.roundToInt
+import java.util.Locale
 
 /**
  * Pure Kotlin use case that turns a readiness flag + last performance into a
@@ -61,7 +62,7 @@ class CalculateProgressiveOverloadUseCase {
             recommendedWeightKg = newWeight,
             recommendedReps = log.lastReps,
             percentChange = percent,
-            rationale = "Fully recovered. Load increased ${"%.1f".format(percent)}% " +
+            rationale = "Fully recovered. Load increased ${"%.1f".format(Locale.US, percent)}% " +
                 "(${log.experienceLevel.progressionTier().name.lowercase()} baseline + RIR surplus bonus)."
         )
     }
@@ -110,10 +111,10 @@ class CalculateProgressiveOverloadUseCase {
             percentChange = percent,
             rationale = if (isDeload) {
                 "Fatigued for ${log.consecutiveRedFlags} consecutive sessions. Full deload " +
-                    "triggered: load ${"%.0f".format(percent)}%, volume reduced to " +
+                    "triggered: load ${"%.0f".format(Locale.US, percent)}%, volume reduced to " +
                     "${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}% of prior reps."
             } else {
-                "Fatigued this session. Load reduced ${"%.0f".format(percent)}% to aid recovery."
+                "Fatigued this session. Load reduced ${"%.0f".format(Locale.US, percent)}% to aid recovery."
             }
         )
     }

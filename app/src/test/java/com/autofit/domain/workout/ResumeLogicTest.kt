@@ -21,7 +21,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 private class FakeWorkoutStore(var unfinished: UnfinishedWorkout?) : WorkoutRepository {
     val discarded = mutableListOf<Long>()
@@ -112,11 +114,41 @@ class ResumeLogicTest {
         val readiness = CountingReadiness()
         val assess = AssessReadinessUseCase(NoRhr, store, readiness, nowMillis = { now })
 
-        SaveUnfinishedWorkoutUseCase(store, readiness, assess)(workout, LocalDate.of(2026, 11, 4))
+        // "today" is the day of the last set (review M4: only a same-day save files a readiness row).
+        SaveUnfinishedWorkoutUseCase(store, readiness, assess)(workout, dateOf(now - 19 * hour), ZoneOffset.UTC)
 
         assertEquals(now - 19 * hour, store.completedAt[5L]) // time of its last logged set, not "now"
         assertEquals(1, readiness.saves)
         assertNull(store.unfinished)
+    }
+
+    private fun dateOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+    // Review M4: a workout from two days ago is completed but files NO readiness row (today's assessment would land
+    // on the wrong session and could grow the red streak on a rest day).
+    @Test fun saveIt_workoutFromTwoDaysAgo_completesButSavesNoReadinessRow() = runBlocking {
+        val workout = unfinished(startedHoursAgo = 49, sets = 3, lastSetHoursAgo = 48)
+        val store = FakeWorkoutStore(workout)
+        val readiness = CountingReadiness()
+        val assess = AssessReadinessUseCase(NoRhr, store, readiness, nowMillis = { now })
+
+        SaveUnfinishedWorkoutUseCase(store, readiness, assess)(workout, dateOf(now), ZoneOffset.UTC)
+
+        assertEquals(now - 48 * hour, store.completedAt[5L])
+        assertEquals(0, readiness.saves)
+        assertNull(store.unfinished)
+    }
+
+    @Test fun saveIt_workoutWhoseLastSetIsToday_savesOneRowAsBefore() = runBlocking {
+        // Started 14 h ago (stale), last set 1 h ago: the last set decides, and it is today.
+        val workout = unfinished(startedHoursAgo = 14, sets = 3, lastSetHoursAgo = 1)
+        val store = FakeWorkoutStore(workout)
+        val readiness = CountingReadiness()
+        val assess = AssessReadinessUseCase(NoRhr, store, readiness, nowMillis = { now })
+
+        SaveUnfinishedWorkoutUseCase(store, readiness, assess)(workout, dateOf(now - 1 * hour), ZoneOffset.UTC)
+
+        assertEquals(1, readiness.saves)
     }
 
     @Test fun discard_savesNoReadiness() = runBlocking {

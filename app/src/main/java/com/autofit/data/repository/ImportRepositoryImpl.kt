@@ -13,7 +13,8 @@ import com.autofit.domain.model.RirSource
 
 /**
  * Imported workouts are completed workouts with routineId = null and importSource/importBatchId set. No readiness rows
- * are created and nothing here is ever read for an AI payload. The ids of custom exercises an import created are kept in
+ * are created. Imported workouts DO reach the routine-generation payload, but only as per-exercise summaries (library
+ * names, top weight, rep range, set count); the Strong workout name and the date are never sent. The ids of custom exercises an import created are kept in
  * SharedPreferences (no table), so "Remove imported data" can clean up the ones that end up unused.
  */
 class ImportRepositoryImpl(

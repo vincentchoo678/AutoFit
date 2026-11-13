@@ -66,8 +66,9 @@ class BodyweightOverloadTest {
         val r = rx(sets(20, 2f), ReadinessLevel.RED, reds = 2)
         assertEquals(16, r.recommendedReps)
         assertEquals(OverloadActionType.DELOAD, r.actionType)
-        // The weighted deload only scales reps (it never changes the set count), so neither does this one.
-        assertTrue(r.rationale.contains("70%"))
+        // Only reps change (the set count is unchanged), so the text states the rep cut and promises no volume cut (review L7).
+        assertTrue(r.rationale.contains("reps -20%"))
+        assertFalse(r.rationale.contains("volume"))
         assertEquals(1, rx(sets(1, 2f), ReadinessLevel.RED, reds = 3).recommendedReps)
     }
 

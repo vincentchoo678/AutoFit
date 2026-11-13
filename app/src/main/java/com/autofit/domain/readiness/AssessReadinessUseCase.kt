@@ -10,6 +10,7 @@ import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.RhrDataSource
 import com.autofit.domain.repository.WorkoutRepository
 import java.time.Instant
+import kotlin.coroutines.cancellation.CancellationException
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -76,6 +77,8 @@ class AssessReadinessUseCase(
         val snapshot = if (useRhr) {
             try {
                 rhrDataSource.getRhrSnapshot()
+            } catch (e: CancellationException) {
+                throw e // never swallow coroutine cancellation
             } catch (e: Exception) {
                 RhrReadinessSnapshot(null, emptyList())
             }
@@ -87,6 +90,8 @@ class AssessReadinessUseCase(
         // RIR: the last completed session, but only if it is recent enough to say something about today.
         val lastSession = try {
             workoutRepository.getLastCompletedSessionSummary()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -109,6 +114,8 @@ class AssessReadinessUseCase(
 
         val savedStreak = try {
             readinessRepository.getConsecutiveRedFlagsStreak()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             0
         }

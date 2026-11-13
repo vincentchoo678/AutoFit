@@ -8,7 +8,7 @@ import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
 import kotlin.math.floor
-import kotlin.math.roundToInt
+import java.util.Locale
 
 /**
  * Rep-based overload for bodyweight exercises with NO added load last session. Their kg is 0, so the
@@ -66,10 +66,10 @@ fun prescribeBodyweightReps(
                 recommendedReps = target,
                 percentChange = percent,
                 rationale = if (deload) {
-                    "Fatigued for $consecutiveRedFlags consecutive sessions. Deload: reps ${"%.0f".format(percent)}%, " +
-                        "volume at ${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}%."
+                    // Only reps change here (the set count is unchanged), so the text promises no volume cut.
+                    "Fatigued for $consecutiveRedFlags consecutive sessions. Deload: reps ${"%.0f".format(Locale.US, percent)}%."
                 } else {
-                    "Fatigued this session. Reps reduced ${"%.0f".format(percent)}% to aid recovery."
+                    "Fatigued this session. Reps reduced ${"%.0f".format(Locale.US, percent)}% to aid recovery."
                 },
                 basis = OverloadBasis.REPS
             )
@@ -149,19 +149,41 @@ class PrescribeOverloadUseCase(
         val beginner = if (simplified) {
             prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets))
         } else null
-        val result = beginner ?: weighted(log, readiness)
-        if (loadable == null || result.basis != OverloadBasis.WEIGHT || log.lastWeightKg <= 0f) return result
+        val result = beginner ?: capYellowAtRangeTop(weighted(log, readiness), log, readiness, repMax)
+        // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
+        // the weighted rule uses the last logged set. Snapping from a different base (e.g. a lighter back-off set)
+        // would prescribe a barbell lift differently from the same history on a dumbbell lift (review M3).
+        val baseKg = if (beginner != null) previousSets.maxOfOrNull { it.weightKg } ?: log.lastWeightKg else log.lastWeightKg
+        if (loadable == null || result.basis != OverloadBasis.WEIGHT || baseKg <= 0f) return result
         // Runs AFTER the unchanged overload maths; action type and rationale are kept.
-        // Snap from the UNROUNDED target (last x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
+        // Snap from the UNROUNDED target (base x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
         // 1.25 rounding cannot push a value onto the wrong side of a loadable midpoint (80 kg deload: raw 64, not 63.75).
-        val rawTarget = log.lastWeightKg * (1f + result.percentChange / 100f)
-        val kg = toLoadableBarbellWeight(result.actionType, rawTarget, log.lastWeightKg, loadable)
+        val rawTarget = baseKg * (1f + result.percentChange / 100f)
+        val kg = toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
         return result.copy(
             recommendedWeightKg = kg,
-            percentChange = actualPercentChange(kg, log.lastWeightKg),
+            percentChange = actualPercentChange(kg, baseKg),
             computedWeightKg = result.recommendedWeightKg
         )
     }
+
+    /**
+     * The weighted Yellow rule nudges +1 rep but has no rep range; the range is known here, so the cap lives here
+     * (review M2). At the top of the range Yellow holds weight and reps: more load is Green's job, not Yellow's.
+     */
+    private fun capYellowAtRangeTop(
+        result: OverloadRecommendation,
+        log: PerformanceLog,
+        readiness: ReadinessLevel,
+        repMax: Int
+    ): OverloadRecommendation =
+        if (readiness == ReadinessLevel.YELLOW && result.actionType == OverloadActionType.INCREASE_REPS && log.lastReps + 1 > repMax) {
+            result.copy(
+                actionType = OverloadActionType.MAINTAIN,
+                recommendedReps = log.lastReps,
+                rationale = "Moderate fatigue: weight and reps held at the top of the range."
+            )
+        } else result
 
     /** The best set = most reps (ties: more added kg). */
     private fun bestSetAddedKg(sets: List<PreviousSet>): Float =

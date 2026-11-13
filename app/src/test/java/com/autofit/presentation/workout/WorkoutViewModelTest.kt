@@ -1,11 +1,18 @@
 package com.autofit.presentation.workout
 
 import com.autofit.domain.exercise.CustomExerciseManager
+import com.autofit.domain.model.DailyReadinessRecord
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.ReadinessAssessment
+import com.autofit.domain.model.ReadinessInput
+import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.RhrReadinessSnapshot
+import com.autofit.domain.repository.ReadinessRepository
+import com.autofit.domain.repository.WorkoutRepository
 import com.autofit.domain.overload.CalculateProgressiveOverloadUseCase
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.settings.AppSettings
@@ -29,6 +36,7 @@ import com.autofit.testing.FakeSwapAi
 import com.autofit.testing.FakeSwapCache
 import com.autofit.testing.FakeWorkoutRepo
 import com.autofit.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -67,7 +75,13 @@ class WorkoutViewModelTest {
         val notifier: RestNotifier = NoRestNotifier
     )
 
-    private fun viewModel(rig: Rig, planned: List<PlannedExercise>, resumeId: Long? = null): WorkoutViewModel {
+    private fun viewModel(
+        rig: Rig,
+        planned: List<PlannedExercise>,
+        resumeId: Long? = null,
+        workoutRepo: WorkoutRepository = rig.workouts,
+        readinessRepo: ReadinessRepository = rig.readiness
+    ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
             routineDayName = "Push",
@@ -75,9 +89,9 @@ class WorkoutViewModelTest {
             resumeWorkoutId = resumeId,
             plannedExercises = planned,
             experienceLevel = ExperienceLevel.CONSISTENT,
-            workoutRepository = rig.workouts,
-            assessReadiness = AssessReadinessUseCase(rig.rhr, rig.workouts, rig.readiness),
-            finishWorkout = FinishWorkoutUseCase(rig.workouts, rig.readiness),
+            workoutRepository = workoutRepo,
+            assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo),
+            finishWorkout = FinishWorkoutUseCase(workoutRepo, readinessRepo),
             suggestSwap = SuggestExerciseSwapUseCase(rig.cache, rig.ai),
             masterExerciseRepository = rig.library,
             profileRepository = FakeProfile(null),
@@ -128,6 +142,42 @@ class WorkoutViewModelTest {
         assertEquals(listOf(1L), rig.workouts.completed)
         assertEquals(2, rig.workouts.logSetCalls.size) // working sets only
         assertEquals(setOf(1, 2), rig.workouts.logSetCalls.map { it.setNumber }.toSet())
+        assertTrue(vm.uiState.value.isCompleted)
+    }
+
+    // Missing test 5 (review M5): two Finish events before the first finish completes -> one finish, one row, streak 1.
+    @Test fun finish_calledTwice_finishesOnce_savesOneRow_andARedDayCountsAsStreakOne() = runTest(main.dispatcher) {
+        val rig = Rig(rhr = FakeRhr(RhrReadinessSnapshot(todayRhr = 66, sevenDayBaseline = List(7) { 60 }))) // Red
+        // The first finish is held inside completeWorkout, so the second tap arrives while it is still running.
+        val gate = CompletableDeferred<Unit>()
+        val slowRepo = object : WorkoutRepository by rig.workouts {
+            override suspend fun completeWorkout(workoutId: Long) {
+                gate.await()
+                rig.workouts.completeWorkout(workoutId)
+            }
+        }
+        // Streak like the real repository: each saved Red adds one to the previous streak.
+        val redRows = mutableListOf<Int>()
+        val streakRepo = object : ReadinessRepository by rig.readiness {
+            override suspend fun saveReadinessAssessment(date: LocalDate, input: ReadinessInput, assessment: ReadinessAssessment): DailyReadinessRecord {
+                val streak = if (assessment.level == ReadinessLevel.RED) (redRows.lastOrNull() ?: 0) + 1 else 0
+                redRows += streak
+                return DailyReadinessRecord(date, assessment, streak)
+            }
+            override suspend fun getConsecutiveRedFlagsStreak(): Int = redRows.lastOrNull() ?: 0
+        }
+        val vm = viewModel(rig, listOf(plan(bench)), workoutRepo = slowRepo, readinessRepo = streakRepo)
+        assertEquals(ReadinessLevel.RED, vm.uiState.value.readinessLevel)
+        vm.tick(0, 1)
+
+        vm.onConfirmFinish(null)
+        vm.onConfirmFinish(null) // double tap while the first is still in flight
+        gate.complete(Unit)
+        runCurrent()
+        vm.onConfirmFinish(null) // and once more after completion
+
+        assertEquals(listOf(1L), rig.workouts.completed)
+        assertEquals(listOf(1), redRows) // one readiness save, streak 1
         assertTrue(vm.uiState.value.isCompleted)
     }
 

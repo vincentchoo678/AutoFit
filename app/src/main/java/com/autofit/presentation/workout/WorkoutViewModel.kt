@@ -297,6 +297,13 @@ class WorkoutViewModel(
     /** Set when the session is discarded: every later input is ignored so nothing is written for a deleted workout. */
     private var discarded = false
 
+    /**
+     * Set BEFORE the finish coroutine starts, so a second Finish event (double tap before the sheet leaves
+     * composition) is ignored. Without it the assessment is saved twice and a Red day counts as a streak of 2,
+     * which would turn the next session into a false deload (review M5).
+     */
+    private var finishing = false
+
     /** The routine day as the session started with it (rebuilt from the planned items; empty for a quick workout). */
     private var flexSnapshot: List<RoutineExercise> = emptyList()
 
@@ -1232,6 +1239,7 @@ class WorkoutViewModel(
 
     /** [times] null = automatic (started when the session did, ended now). */
     fun onConfirmFinish(times: WorkoutTimes?) {
+        if (finishing || _uiState.value.isCompleted) return
         if (times != null && validateWorkoutTimes(times.startMillis, times.endMillis, System.currentTimeMillis()) != null) return
         _uiState.update { it.copy(finishSheetUnticked = null) }
         completeWorkout(times)
@@ -1257,8 +1265,9 @@ class WorkoutViewModel(
     }
 
     private fun completeWorkout(times: WorkoutTimes?) {
-        if (discarded) return
+        if (discarded || finishing || _uiState.value.isCompleted) return
         val workoutId = _uiState.value.workoutId ?: return
+        finishing = true
         viewModelScope.launch {
             // Wait for any in-flight tick/untick writes so they are not lost.
             // Completes the workout and saves the assessment used for it (one row per finished workout).

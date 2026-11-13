@@ -7,7 +7,9 @@ import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.readiness.ReadinessSignalOverride
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.WorkoutRepository
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 // Rules for an unfinished workout (started, never finished or discarded): detect it, rebuild it, or save it.
 
@@ -73,8 +75,10 @@ class ResolveUnfinishedWorkoutUseCase(private val workoutRepository: WorkoutRepo
 }
 
 /**
- * "Save it" for an old unfinished workout: completes it at the time of its LAST logged set, then saves a fresh
- * readiness assessment exactly like Finish does (one readiness row), so it counts as a session.
+ * "Save it" for an old unfinished workout: completes it at the time of its LAST logged set. A readiness row is saved
+ * (exactly like Finish) only when that time is TODAY: the assessment is made today, so filing it against an older
+ * session would put it on the wrong day and could grow the red streak on a day with no training (review M4, the same
+ * rule as [shouldSaveReadiness] for a backdated finish).
  */
 class SaveUnfinishedWorkoutUseCase(
     private val workoutRepository: WorkoutRepository,
@@ -83,9 +87,18 @@ class SaveUnfinishedWorkoutUseCase(
     /** Demo mode (debug only): demo values never enter readiness_history. */
     private val override: ReadinessSignalOverride = ReadinessSignalOverride.None
 ) {
-    suspend operator fun invoke(workout: UnfinishedWorkout, today: LocalDate = LocalDate.now()) {
+    suspend operator fun invoke(
+        workout: UnfinishedWorkout,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault()
+    ) {
+        val endMillis = workout.lastSetMillis ?: workout.startedAtMillis
+        if (Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate() != today) {
+            workoutRepository.completeWorkoutAt(workout.id, endMillis)
+            return
+        }
         val assessment = assessReadiness()
-        workoutRepository.completeWorkoutAt(workout.id, workout.lastSetMillis ?: workout.startedAtMillis)
+        workoutRepository.completeWorkoutAt(workout.id, endMillis)
         if (override.current() != null) return
         readinessRepository.saveReadinessAssessment(
             date = today,

@@ -12,11 +12,21 @@ import com.autofit.data.local.entity.TrackingTypeDb
  */
 class AutoFitTypeConverters {
 
+    // Exhaustive `when` (not valueOf): an unknown stored value degrades to YELLOW (rule 6: unknown is never Green)
+    // instead of crashing the row read.
     @TypeConverter
-    fun fromReadinessFlag(flag: ReadinessFlagDb): String = flag.name
+    fun fromReadinessFlag(flag: ReadinessFlagDb): String = when (flag) {
+        ReadinessFlagDb.GREEN -> "GREEN"
+        ReadinessFlagDb.YELLOW -> "YELLOW"
+        ReadinessFlagDb.RED -> "RED"
+    }
 
     @TypeConverter
-    fun toReadinessFlag(value: String): ReadinessFlagDb = ReadinessFlagDb.valueOf(value)
+    fun toReadinessFlag(value: String): ReadinessFlagDb = when (value) {
+        "GREEN" -> ReadinessFlagDb.GREEN
+        "RED" -> ReadinessFlagDb.RED
+        else -> ReadinessFlagDb.YELLOW
+    }
 
     // Exhaustive `when` (not valueOf): an unknown stored value degrades to STRENGTH instead of crashing.
     @TypeConverter
@@ -31,9 +41,18 @@ class AutoFitTypeConverters {
         else -> TrackingTypeDb.STRENGTH
     }
 
+    // Exhaustive `when` (not valueOf): an unknown stored value degrades to CLOUD_AI, the only source written today.
     @TypeConverter
-    fun fromSwapSource(source: SwapSource): String = source.name
+    fun fromSwapSource(source: SwapSource): String = when (source) {
+        SwapSource.CLOUD_AI -> "CLOUD_AI"
+        SwapSource.MANUAL -> "MANUAL"
+        SwapSource.SEED -> "SEED"
+    }
 
     @TypeConverter
-    fun toSwapSource(value: String): SwapSource = SwapSource.valueOf(value)
+    fun toSwapSource(value: String): SwapSource = when (value) {
+        "MANUAL" -> SwapSource.MANUAL
+        "SEED" -> SwapSource.SEED
+        else -> SwapSource.CLOUD_AI
+    }
 }

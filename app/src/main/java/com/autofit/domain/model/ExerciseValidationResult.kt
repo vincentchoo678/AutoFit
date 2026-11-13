@@ -14,5 +14,7 @@ sealed class ExerciseValidationResult {
  */
 data class RoutineValidationResult(
     val isFullyValid: Boolean,
-    val rejectedExerciseNames: List<String>
+    val rejectedExerciseNames: List<String>,
+    /** Lower-cased AI name -> the matched library row's own name, for every name that passed. */
+    val canonicalNames: Map<String, String> = emptyMap()
 )

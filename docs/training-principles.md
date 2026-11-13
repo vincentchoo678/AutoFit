@@ -7,7 +7,7 @@ Save as `docs/training-principles.md`. This is the source of truth for (a) the r
 Legend: **[H]** = hard rule (a routine breaking it is rejected locally), **[S]** = soft target (the prompt asks for it; local check only warns / is measured in the model evaluation).
 
 ## Philosophy: adherence first
-Start with the minimum effective routine the user can realistically follow, then let consistency earn more. A routine the user completes beats a "better" routine they skip. Every rule below leans to the lower end for less experienced users; the weekly adherence review (see `adherence-review` spec) only ever makes a routine easier, never harder (a "level up" is future work).
+Start with the minimum effective routine the user can realistically follow, then let consistency earn more. A routine the user completes beats a "better" routine they skip. Every rule below leans to the lower end for less experienced users; the weekly adherence review (see `adherence-review` spec; **planned, not built (pending supervisor approval)**) only ever makes a routine easier, never harder (a "level up" is future work).
 
 ## 0a. Experience level (replaces Beginner / Intermediate)
 Shown to the user with these descriptions; the same value + description is sent to the AI.
@@ -26,7 +26,7 @@ Shown to the user with these descriptions; the same value + description is sent 
 - The AI designs routine STRUCTURE only: split, day names, exercise selection and order, sets per exercise, rep range, target RIR.
 - It never prescribes weights. AutoFit computes all loads, progression, readiness and deloads on the phone, inside the rep range and target RIR the routine sets.
 - Recent workouts are context for **exercise selection and continuity only** (what the user has trained recently and can perform). They are not for setting loads or volume progression.
-- A second, weekly job (adherence revision) is defined in the `adherence-review` spec: the phone measures adherence and sets limits; the AI only proposes an easier version of the CURRENT routine within those limits.
+- A second, weekly job (adherence revision, **planned, not built (pending supervisor approval)**) is defined in the `adherence-review` spec: the phone measures adherence and sets limits; the AI only proposes an easier version of the CURRENT routine within those limits.
 
 ## 0b. Daily activity (new profile field: `dailyActivity`)
 Sent to the AI as one enum value; no free text, no job title.
@@ -110,4 +110,4 @@ Local check uses the library's 6 groups (Chest, Back, Shoulders, Arms, Legs, Cor
 6. PHYSICAL daily-activity adjustments: agreed.
 7. Cardio: the minimum effective amount (section 6b); no cardio-only days. Cardio added to the app on 11 Nov (scope change to report to the supervisor).
 9. Beginners (NEW / SOME): no RIR shown or asked; rep-completion progression and an optional effort tap (11 Nov).
-8. Weekly adherence review: AI proposes within locally set limits, with a phone-only fallback; easier only; user chooses "Use new" or "Keep current".
+8. Weekly adherence review (**planned, not built (pending supervisor approval)**): AI proposes within locally set limits, with a phone-only fallback; easier only; user chooses "Use new" or "Keep current".

@@ -12,12 +12,12 @@ Paths below are relative to `app/src/main/java/com/autofit/` unless they start w
 
 ## 1. Summary
 
-| Severity | Count | Findings |
-|---|---|---|
-| High | 1 | H1 |
-| Medium | 6 | M1 to M6 |
-| Low | 14 | L1 to L14 |
-| Info | 5 | I1 to I5 |
+| Severity | Count | Findings | Resolution |
+|---|---|---|---|
+| High | 1 | H1 | H1 Fixed |
+| Medium | 6 | M1 to M6 | M1 Documented; M2, M3, M4, M5 Fixed; M6 Fixed (missing tests 1, 3, 4, 5 added; test 2 Future work) |
+| Low | 14 | L1 to L14 | L1, L3, L6, L7, L8, L11, L14 (templates) Fixed; L10 Fixed in part (AI timeouts, max tokens, history limit), rest Future work; L2, L4, L5, L9, L12, L13 Future work |
+| Info | 5 | I1 to I5 | I1, I2 (date dropped), I4 Documented; I3 no change; I5 Future work |
 
 The one high finding is a privacy-contract break, not a safety one: the day name of the last two workouts is sent to the
 AI, and that name can be text the user typed. The fail-closed AI pipeline itself held up on every path I traced. The

@@ -6,6 +6,7 @@ import com.autofit.domain.model.DailyReadinessRecord
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessLevel
 import java.time.LocalDate
+import java.util.Locale
 
 // ---- Enum bridge: data-layer ReadinessFlagDb <-> domain-layer ReadinessLevel ----
 // Kept as an explicit exhaustive `when` (not .name-based valueOf mapping) so a
@@ -47,7 +48,7 @@ fun ReadinessHistoryEntity.toDomain(): DailyReadinessRecord {
         rirDelta = actualRir - targetRir,
         usedFallback = usedFallback,
         reasoning = "Restored from history: ${evaluatedFlag.name} " +
-            "(RIR ${"%.1f".format(actualRir)} vs target ${"%.1f".format(targetRir)})."
+            "(RIR ${"%.1f".format(Locale.US, actualRir)} vs target ${"%.1f".format(Locale.US, targetRir)})."
     )
 
     return DailyReadinessRecord(

@@ -243,10 +243,6 @@ object AutoFitConstants {
     const val CARDIO_MUSCLE_GROUP = "Cardio"
     const val CARDIO_EQUIPMENT_TYPE = "Cardio"
 
-    // ---- Training principles (docs/training-principles.md v0.4) ----
-    // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
-    // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
-
     // --- Routine folders ---
     /** A folder name is 1..this many characters after trimming. */
     const val FOLDER_NAME_MAX = 40
@@ -292,11 +288,29 @@ object AutoFitConstants {
     /** The AI gets this many attempts: the first answer, and ONE automatic repair after a structure failure. */
     const val MAX_GENERATION_ATTEMPTS = 2
 
+    // --- Cloud AI client limits ---
+    /** Token pruning (CLAUDE.md rule 1): routine generation sees exactly this many recent completed workouts. */
+    const val AI_HISTORY_WORKOUTS = 2
+    const val AI_CONNECT_TIMEOUT_SECONDS = 15L
+    const val AI_WRITE_TIMEOUT_SECONDS = 30L
+    /** A full routine is a long response; OkHttp's 10 s default read timeout would cut it off. */
+    const val AI_READ_TIMEOUT_SECONDS = 90L
+    const val AI_CALL_TIMEOUT_SECONDS = 120L
+    /** Swap answer: one name and a short reason. */
+    const val AI_MAX_TOKENS_SWAP = 4096
+    /** A full multi-day routine as JSON needs far more room than a swap answer. */
+    const val AI_MAX_TOKENS_ROUTINE = 8192
+
     /** Debug-only AI evaluation: generations per fixed profile (12 profiles x 3 = 36 paid calls, more with repairs). */
     const val EVAL_RUNS_PER_PROFILE = 3
 
     /** Debug-only AI evaluation: pause between generations, to stay clear of the API rate limit. */
     const val EVAL_PAUSE_MS = 2_000L
+
+    // ---- Training principles (docs/training-principles.md v0.5) ----
+    // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
+    // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
+
     /** A beginner routine's items per day when the user is NEW, and their sets. */
     const val NEW_EXERCISES_PER_DAY_MIN = 3
     const val NEW_EXERCISES_PER_DAY_MAX = 5
@@ -371,7 +385,7 @@ object AutoFitConstants {
     const val GENERAL_COMPOUND_REPS_HIGH = 12
     const val GENERAL_ISOLATION_REPS_LOW = 10
     const val GENERAL_ISOLATION_REPS_HIGH = 15
-    /** Bodyweight: easy variations 8-15 or 12-20, hard variations 5-10 or 6-12. */
+    /** Bodyweight: easy variations 8-14 or 12-18, hard variations 5-10 or 6-12 (v0.5: fitted inside the width rule). */
     const val BODYWEIGHT_EASY_REPS_A_LOW = 8
     const val BODYWEIGHT_EASY_REPS_A_HIGH = 14
     const val BODYWEIGHT_EASY_REPS_B_LOW = 12

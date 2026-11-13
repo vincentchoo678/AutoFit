@@ -31,10 +31,8 @@ enum class SwapSource {
  * at an unvalidated/hallucinated exercise name, because by the time a row
  * lands here it has already passed the master-list guardrail.
  *
- * The unique index on (originalExerciseId, substituteExerciseId) means the
- * same pair is never duplicated; repeated cloud suggestions for a pair
- * should instead increment [timesUsed] via
- * [com.autofit.data.local.dao.ExerciseSwapCacheDao.incrementTimesUsed].
+ * The unique index on (originalExerciseId, substituteExerciseId) keeps one row per pair; a reused pair increments
+ * [timesUsed] via [com.autofit.data.local.dao.ExerciseSwapCacheDao.incrementTimesUsedForPair].
  */
 @Entity(
     tableName = "exercise_swap_cache",

@@ -35,10 +35,10 @@ data class CompressedExerciseDto(
     val setCount: Int
 )
 
+// PRIVACY: no day name and no date. A day name can be user text (custom routine day, Strong workout name), and the
+// prompt uses recent workouts only for exercise continuity. The list order (newest first) is all the AI needs.
 @Serializable
 data class CompressedWorkoutDto(
-    val day: String,
-    val date: String,
     val exercises: List<CompressedExerciseDto>
 )
 

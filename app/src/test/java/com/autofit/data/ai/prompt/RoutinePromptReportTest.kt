@@ -31,8 +31,8 @@ Rules:
 
     private fun tokens(chars: Int) = (chars + 3) / 4 // the usual rough rule: about 4 characters per token
 
-    private fun workout(day: String, date: String) = CompressedWorkoutDto(
-        day, date, listOf(
+    private fun workout() = CompressedWorkoutDto(
+        listOf(
             CompressedExerciseDto("Barbell Back Squat", 100f, "5-8", 2f, 4),
             CompressedExerciseDto("Barbell Bench Press", 80f, "5-8", 2f, 4),
             CompressedExerciseDto("Barbell Row", 70f, "6-10", 2f, 3),
@@ -44,7 +44,7 @@ Rules:
 
     @Test fun writesThePromptSchemaPayloadAndSizes() {
         val prompt = buildRoutineSystemPrompt()
-        val recent = listOf(workout("Full Body A", "2026-11-03"), workout("Full Body B", "2026-11-06"))
+        val recent = listOf(workout(), workout())
         val strength = listOf("Barbell Back Squat", "Barbell Bench Press", "Barbell Row", "Overhead Press", "Dumbbell Curl", "Plank", "Push-Up", "Pull-Up", "Leg Press", "Dumbbell Lunge")
         val cardio = listOf("Brisk Walk", "Stationary Bike")
         val payload = RoutineGenerationRequestPayload(

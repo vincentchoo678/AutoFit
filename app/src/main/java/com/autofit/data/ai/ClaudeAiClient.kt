@@ -13,6 +13,7 @@ import android.util.Log
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.AiUsage
+import com.autofit.domain.common.AutoFitConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -35,38 +36,18 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.time.Duration
 
 /**
- * Direct client-side implementation calling the Anthropic Messages API.
+ * Calls the Anthropic Messages API directly from the phone (no backend proxy), for the two cloud jobs only:
+ * routine generation and exercise substitution. Every answer is parsed into the DTOs or failed whole.
  *
- * PREREQUISITES (per your FYP scope decision to call the API directly
- * from the Android client rather than through a backend proxy):
- *
- *   1. build.gradle (app module):
- *        buildFeatures { buildConfig = true }
- *        defaultConfig {
- *            buildConfigField("String", "CLAUDE_API_KEY", "\"${project.findProperty("CLAUDE_API_KEY") ?: ""}\"")
- *        }
- *
- *   2. local.properties (NOT committed to version control):
- *        CLAUDE_API_KEY=sk-ant-...
- *
- *   3. Dependencies:
- *        implementation("com.squareup.okhttp3:okhttp:<latest>")
- *        implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:<latest>")
- *        plugins { kotlin("plugin.serialization") }
- *
- * Known FYP-scope limitation worth stating explicitly in your report: the
- * API key ships inside the compiled APK. That's an accepted trade-off for
- * a student project (per your earlier direct-client-call decision) — a
- * production release would move this behind a backend proxy so the key
- * never leaves a server you control.
+ * The API key ships in the APK via BuildConfig: an accepted FYP trade-off, noted in the report. A production
+ * release would move the call behind a server so the key never leaves it.
  */
 class ClaudeAiClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(Duration.ofSeconds(15))
-        .writeTimeout(Duration.ofSeconds(30))
-        // Routine generation is a long LLM response; the 10s default cuts it off.
-        .readTimeout(Duration.ofSeconds(90))
-        .callTimeout(Duration.ofSeconds(120))
+        .connectTimeout(Duration.ofSeconds(AutoFitConstants.AI_CONNECT_TIMEOUT_SECONDS))
+        .writeTimeout(Duration.ofSeconds(AutoFitConstants.AI_WRITE_TIMEOUT_SECONDS))
+        .readTimeout(Duration.ofSeconds(AutoFitConstants.AI_READ_TIMEOUT_SECONDS))
+        .callTimeout(Duration.ofSeconds(AutoFitConstants.AI_CALL_TIMEOUT_SECONDS))
         .build(),
     private val apiKey: String = BuildConfig.CLAUDE_API_KEY,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -93,7 +74,7 @@ class ClaudeAiClient(
             systemPrompt = systemPrompt,
             userMessage = userMessage,
             outputConfig = buildOutputConfig(buildRoutineSchema(payload.allowedExercises, payload.allowedCardio, withNameEnum)),
-            maxTokens = MAX_TOKENS_ROUTINE,
+            maxTokens = AutoFitConstants.AI_MAX_TOKENS_ROUTINE,
             parse = { AiOutcome.Success(json.decodeFromString(AiRoutineResponseDto.serializer(), it)) }
         )
 
@@ -126,7 +107,7 @@ class ClaudeAiClient(
         parse: (String) -> AiOutcome<T>,
         /** Structured outputs: `output_config` of the request. Null for the swap call. */
         outputConfig: JsonObject? = null,
-        maxTokens: Int = MAX_TOKENS
+        maxTokens: Int = AutoFitConstants.AI_MAX_TOKENS_SWAP
     ): AiOutcome<T> = withContext(Dispatchers.IO) {
         // Response time (evaluation evidence): request sent -> body read. Stays null when no HTTP response came back.
         var httpDurationMs: Long? = null
@@ -306,16 +287,8 @@ class ClaudeAiClient(
         // header value can change independently of the client library.
         private const val ANTHROPIC_API_VERSION = "2023-06-01"
 
-        private const val MAX_TOKENS = 4096
-
-        // A full multi-day routine as JSON needs far more room than a swap answer.
-        private const val MAX_TOKENS_ROUTINE = 8192
-
-        // Model tiering: routine generation involves more complex multi-day
-        // reasoning, so it gets the stronger/more expensive model. Exercise
-        // swap is a simple bounded lookup, so it gets a cheaper/faster one.
-        // Check docs.claude.com for the current recommended model strings
-        // before shipping, since these identifiers can change over time.
+        // Model tiering: a multi-day routine needs the stronger model; a swap is one choice from a given list,
+        // so a cheaper, faster model is enough. The owner maintains these strings.
         private const val MODEL_ROUTINE_GENERATION = "claude-sonnet-5"
         private const val MODEL_EXERCISE_SWAP = "claude-haiku-4-5-20251001"
 

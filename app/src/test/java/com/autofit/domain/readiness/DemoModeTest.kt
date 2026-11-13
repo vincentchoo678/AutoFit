@@ -154,17 +154,19 @@ class DemoModeTest {
     }
 
     private val unfinished = UnfinishedWorkout(1, "Push A", null, now - day, 3, now - day)
+    // Review M4: a readiness row is only filed when the last set is on "today", so today = the workout's own day here.
+    private val unfinishedDay = java.time.Instant.ofEpochMilli(now - day).atZone(java.time.ZoneOffset.UTC).toLocalDate()
 
     @Test fun saveUnfinished_withActiveScenario_savesNoReadinessRow() {
         val saves = Saves()
         val assess = usecaseFor(rig(), { demoSignalsFor(DemoScenario.RED) })
-        runBlocking { SaveUnfinishedWorkoutUseCase(noopWorkouts, readinessRecorder(saves), assess) { demoSignalsFor(DemoScenario.RED) }(unfinished) }
+        runBlocking { SaveUnfinishedWorkoutUseCase(noopWorkouts, readinessRecorder(saves), assess) { demoSignalsFor(DemoScenario.RED) }(unfinished, unfinishedDay, java.time.ZoneOffset.UTC) }
         assertEquals(0, saves.count)
     }
 
     @Test fun saveUnfinished_withoutScenario_savesAsBefore() {
         val saves = Saves()
-        runBlocking { SaveUnfinishedWorkoutUseCase(noopWorkouts, readinessRecorder(saves), usecaseFor(rig(), null))(unfinished) }
+        runBlocking { SaveUnfinishedWorkoutUseCase(noopWorkouts, readinessRecorder(saves), usecaseFor(rig(), null))(unfinished, unfinishedDay, java.time.ZoneOffset.UTC) }
         assertEquals(1, saves.count)
     }
 

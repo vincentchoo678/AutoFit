@@ -154,7 +154,16 @@ class CloudAiRepositoryImpl(
         }
 
         logUsage("OK")
-        return Attempt.Done(AiOutcome.Success(routine, usage))
+        // Only AFTER every check passed: store each exercise under the library's own name (case only; the name was
+        // already matched to exactly one master row), so "barbell bench press" is saved as "Barbell Bench Press".
+        val canonical = routine.copy(
+            days = routine.days.map { day ->
+                day.copy(exercises = day.exercises.map { ex ->
+                    ex.copy(exerciseName = validation.canonicalNames[ex.exerciseName.lowercase()] ?: ex.exerciseName)
+                })
+            }
+        )
+        return Attempt.Done(AiOutcome.Success(canonical, usage))
     }
 
     companion object {

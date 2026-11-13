@@ -5,6 +5,7 @@ import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
+import java.util.Locale
 
 /**
  * Pure Kotlin use case that evaluates same-day training readiness from
@@ -37,7 +38,7 @@ class EvaluateReadinessUseCase {
                 usedFallback = true,
                 reasoning = "No Health Connect RHR data available. Readiness based on " +
                     "RIR only: logged ${input.actualRir} vs target ${input.targetRir} " +
-                    "(delta ${"%.1f".format(rirDelta)})."
+                    "(delta ${"%.1f".format(Locale.US, rirDelta)})."
             )
         }
 
@@ -49,8 +50,8 @@ class EvaluateReadinessUseCase {
         val level = levelFromScore(combinedScore)
 
         val drivingSignal = if (rhrScore >= rirScore) "RHR" else "RIR"
-        val reasoning = "RHR ${"%.1f".format(deviationPercent)}% vs 7-day baseline " +
-            "(${"%.0f".format(baselineAvg)} bpm); RIR delta ${"%.1f".format(rirDelta)}. " +
+        val reasoning = "RHR ${"%.1f".format(Locale.US, deviationPercent)}% vs 7-day baseline " +
+            "(${"%.0f".format(Locale.US, baselineAvg)} bpm); RIR delta ${"%.1f".format(Locale.US, rirDelta)}. " +
             "Driving signal: $drivingSignal."
 
         return ReadinessAssessment(

@@ -8,12 +8,14 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - LOCAL (Kotlin + Room, works offline): progressive overload math, readiness flags (Green/Yellow/Red),
   RIR evaluation, RHR baseline deviation, fatigue streaks.
 - CLOUD AI (Claude API): ONLY (a) routine generation, (b) exercise substitution suggestions, and
-  (c) adherence-based routine revision: proposing an EASIER version of the current routine's STRUCTURE
+  (c) adherence-based routine revision, **planned, not built (pending supervisor approval)**: proposing an EASIER version of the current routine's STRUCTURE
   (remove exercises, fewer sets, at most one day fewer) within limits computed locally. The phone measures
   adherence, decides whether a revision is needed, sets the limits, validates the proposal and the user
   must accept it. Training principles live in `docs/training-principles.md`.
 - The cloud AI must NEVER do arithmetic, load prescription, readiness decisions or session-level
   autoregulation (weights, reps per session, deloads). It never receives or returns weights for prescription.
+- The AI's routine STRUCTURE (rep range, target RIR, sets) bounds the local maths indirectly (rep targets stay in the
+  range, the RIR delta is measured against the target); every value is range-checked locally before it is saved.
 - If a change would move math into the cloud path, or route natural-language work through local math, stop and ask.
 
 ## 2. Layering (Clean Architecture + MVVM + Repository)
@@ -31,10 +33,10 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 ## 3. Non-negotiable behaviours
 
 1. TOKEN PRUNING: payloads are minimal and per job. Generation: profile metadata + the LAST TWO COMPLETED
-   workouts compressed per exercise (top weight, rep range, avg RIR, set count) + allowed names; the only
+   workouts compressed per exercise (name, top weight, rep range, average RIR, set count; no day name, no date) + allowed names; the only
    workout-history read path for it is `WorkoutRepository.getRecentCompletedWorkouts(limit = 2)`.
    Swap: profile metadata + current exercise + candidate names (no history).
-   Adherence revision: profile metadata + the CURRENT routine + a locally computed 7-day adherence summary
+   Adherence revision (**planned, not built (pending supervisor approval)**): profile metadata + the CURRENT routine + a locally computed 7-day adherence summary
    (per day planned/done, per exercise planned sets / done sets / times skipped) + the limits. No weights,
    no dates beyond the week, no per-set rows. Never send full history, heart rate, readiness rows,
    measurements, custom exercise names or free text. Do not add a "get all history" path for AI use.
@@ -48,10 +50,10 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
    `INVALID_RESPONSE`, never partially accepted.
 5. HEALTH CONNECT IS OPTIONAL: missing app, ungranted permission or query failure must degrade to
    RIR-only readiness (empty baseline, null today RHR). Never crash, never block the app.
-   Permission is requested LAZILY from the readiness screen on user tap, never on app start.
+   Permission is requested LAZILY from the readiness screen or the Today card, on user tap, never on app start.
 6. UNEVALUATED READINESS DEFAULTS TO YELLOW (maintain), never GREEN.
 7. A swapped exercise never inherits the old exercise's target weight; recompute from its own history.
-8. ADHERENCE REVISIONS ARE BOUNDED AND FAIL-CLOSED: a proposed revision must pass the local diff guardrail
+8. ADHERENCE REVISIONS ARE BOUNDED AND FAIL-CLOSED (**planned, not built (pending supervisor approval)**): a proposed revision must pass the local diff guardrail
    (only exercises from the current routine, each kept exercise's sets equal or one fewer, rep range unchanged,
    target RIR equal or +0.5, weekly sets within the local limits, days equal or one fewer, every muscle group kept)
    plus all routine structure checks; otherwise it is rejected whole and the phone-only fallback is used.

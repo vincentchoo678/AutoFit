@@ -5,10 +5,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Persistence-layer mirror of the domain [com.autofit.domain.model.ReadinessLevel].
- * Kept as a SEPARATE type from the domain enum on purpose — the data layer
- * should not depend on the domain layer's types directly. Map between them
- * in the repository implementation (not included in this file).
+ * Stored mirror of the domain [com.autofit.domain.model.ReadinessLevel], kept separate so a domain rename cannot
+ * silently change stored values. Mapped with exhaustive `when` in `data/mapper/ReadinessMappers.kt`.
  */
 enum class ReadinessFlagDb {
     GREEN,

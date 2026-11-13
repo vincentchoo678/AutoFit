@@ -71,4 +71,18 @@ class RoutinePayloadHistoryTest {
         val w = { d: Int -> CompletedWorkoutSummary("Upper", LocalDate.of(2026, 11, d), listOf(set("Bench Press", 1, null))) }
         assertEquals(2, payload(w(9), w(8), w(7)).recentWorkouts.size)
     }
+    // Missing test 1 (review H1): a day name can be user text (custom day, Strong workout name) and must never leave the phone.
+    @Test fun dayNamesAndDates_neverAppearInTheSerializedPayload() {
+        val customDay = CompletedWorkoutSummary("Zorblax Secret Pump Day", LocalDate.of(2026, 11, 9), listOf(set("Bench Press", 1, 2f)))
+        val strongImport = CompletedWorkoutSummary("Evening Workout at Kev's Garage", LocalDate.of(2026, 11, 7), listOf(set("Row", 1, null)))
+        val p = payload(customDay, strongImport)
+        val full = Json.encodeToString(com.autofit.data.ai.dto.RoutineGenerationRequestPayload.serializer(), p)
+        assertFalse(full.contains("Zorblax"))
+        assertFalse(full.contains("Kev's Garage"))
+        assertFalse(full.contains("2026-11"))
+        assertFalse("no day key", full.contains("\"day\""))
+        assertFalse("no date key", full.contains("\"date\""))
+        // The exercise summaries themselves still go, newest workout first.
+        assertEquals(listOf(listOf("Bench Press"), listOf("Row")), p.recentWorkouts.map { w -> w.exercises.map { it.name } })
+    }
 }

@@ -5,10 +5,9 @@ import com.autofit.domain.model.GeneratedRoutine
 import com.autofit.domain.model.UserProfile
 
 /**
- * The single entry point ViewModels use for anything Cloud-AI-related.
- * Per the architecture spec, Cloud AI is used ONLY for these two
- * operations — no autoregulation math, no readiness logic ever flows
- * through here.
+ * Routine generation, one of the two cloud AI operations that exist. The other, exercise substitution, goes through
+ * [com.autofit.domain.swap.SwapAiService] behind the cache-first [com.autofit.domain.swap.SuggestExerciseSwapUseCase].
+ * No load, readiness or autoregulation maths ever goes through either. (Adherence revision is planned, not built.)
  */
 interface CloudAiRepository {
 
