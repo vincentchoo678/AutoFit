@@ -15,6 +15,12 @@ The current `release` block has `optimization { enable = false }`; turn it on wi
 - `docs/user-guide.md`: a short end-user guide (first launch, readiness, starting a workout, swaps, history, routines, settings) with placeholders for screenshots.
 
 
+## 2b. History list (small, measured problem)
+Debug perf run (13 Nov): History scrolling had 23 % janky frames with 462 imported workouts. In `HistoryScreen.kt` the `LazyColumn` uses
+`itemsIndexed(items)` with no keys. Give every item a stable `key` (month header: `"m-<yyyy-MM>"`, workout: `"w-<id>"`) and a
+`contentType` ("month" / "workout"). Nothing else (no visual change, no ViewModel change). The release re-measure (owner checklist) shows
+whether more is needed.
+
 ## 3. Verification and report
 `assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `assembleDebugAndroidTest`; instrumented tests via `adb install -r` + `am instrument`
 (NEVER a Gradle `connected*` task). Do not install the release APK on the main emulator (same package, different signature). Report keep rules

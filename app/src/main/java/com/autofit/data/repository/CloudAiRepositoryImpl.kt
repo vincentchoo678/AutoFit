@@ -3,6 +3,8 @@ package com.autofit.data.repository
 import android.util.Log
 import com.autofit.BuildConfig
 import com.autofit.data.ai.AiClient
+import com.autofit.data.ai.AiUsageLog
+import com.autofit.data.ai.prompt.ROUTINE_PROMPT_VERSION
 import com.autofit.data.ai.RoutinePayloadBuilder
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.data.mapper.toDomainOrNull
@@ -22,7 +24,9 @@ class CloudAiRepositoryImpl(
     private val validateGeneratedRoutine: ValidateGeneratedRoutineUseCase,
     private val validateStructure: ValidateRoutineStructureUseCase = ValidateRoutineStructureUseCase(),
     /** Diagnostics only: the repair note text, never the payload or profile. Shows in the same logcat filter as the client. */
-    private val log: (String) -> Unit = { if (BuildConfig.DEBUG) Log.w("ClaudeAiClient", it) }
+    private val log: (String) -> Unit = { if (BuildConfig.DEBUG) Log.w("ClaudeAiClient", it) },
+    /** Debug builds only (null in release): token counts per attempt, never content. */
+    private val usageLog: AiUsageLog? = null
 ) : CloudAiRepository {
 
     /**
@@ -40,7 +44,7 @@ class CloudAiRepositoryImpl(
         var repairNote: String? = null
         var structureFailure: AiOutcome.Failure? = null
         for (attempt in 1..AutoFitConstants.MAX_GENERATION_ATTEMPTS) {
-            val outcome = generateOnce(payload, profile, repairNote)
+            val outcome = generateOnce(payload, profile, repairNote, attempt)
             if (outcome is Attempt.Done) return outcome.result
             outcome as Attempt.StructureProblem
             structureFailure = outcome.failure
@@ -59,24 +63,33 @@ class CloudAiRepositoryImpl(
     private suspend fun generateOnce(
         payload: RoutineGenerationRequestPayload,
         profile: UserProfile,
-        repairNote: String?
+        repairNote: String?,
+        attempt: Int
     ): Attempt {
         val networkOutcome = aiClient.generateRoutine(payload, repairNote)
-        if (networkOutcome is AiOutcome.Failure) return Attempt.Done(networkOutcome)
+        val usage = networkOutcome.usage
+        fun logUsage(outcome: String) = usageLog?.record("routine", "v$ROUTINE_PROMPT_VERSION", attempt, usage, outcome)
+        if (networkOutcome is AiOutcome.Failure) {
+            logUsage(networkOutcome.reason.name)
+            return Attempt.Done(networkOutcome)
+        }
 
         val routine = (networkOutcome as AiOutcome.Success).data.toDomainOrNull()
-            ?: return Attempt.Done(AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "The AI used an unknown item kind or effort."))
+            ?: return Attempt.Done(AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "The AI used an unknown item kind or effort.", usage = usage))
+                .also { logUsage(AiFailureReason.INVALID_RESPONSE.name) }
 
         // Hard structure rules, fail-closed on the whole routine (principles [H]).
         val issues = validateStructure(routine, profile.daysPerWeek)
         if (issues.isNotEmpty()) {
             val note = repairNote(issues)
+            logUsage(AiFailureReason.INVALID_ROUTINE_STRUCTURE.name)
             return Attempt.StructureProblem(AiOutcome.Failure(AiFailureReason.INVALID_ROUTINE_STRUCTURE, note), note)
         }
 
         // Hallucination guardrail — fail-closed on the whole routine.
         val validation = validateGeneratedRoutine(routine)
         if (!validation.isFullyValid) {
+            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name)
             return Attempt.Done(
                 AiOutcome.Failure(
                     AiFailureReason.HALLUCINATED_EXERCISE,
@@ -98,6 +111,7 @@ class CloudAiRepositoryImpl(
             .map { it.exerciseName }
             .distinct()
         if (outsideEquipment.isNotEmpty()) {
+            logUsage(AiFailureReason.HALLUCINATED_EXERCISE.name)
             return Attempt.Done(
                 AiOutcome.Failure(
                     AiFailureReason.HALLUCINATED_EXERCISE,
@@ -108,6 +122,7 @@ class CloudAiRepositoryImpl(
             )
         }
 
-        return Attempt.Done(AiOutcome.Success(routine))
+        logUsage("OK")
+        return Attempt.Done(AiOutcome.Success(routine, usage))
     }
 }

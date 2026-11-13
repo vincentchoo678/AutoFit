@@ -5,4 +5,17 @@
          Deliberately absent from the main manifest, so release builds never ask for write access. -->
     <uses-permission android:name="android.permission.health.WRITE_RESTING_HEART_RATE" />
 
+    <application>
+        <!-- DEBUG ONLY: shares files/ai_usage.csv. Not exported; access is granted per share. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.debugfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
 </manifest>

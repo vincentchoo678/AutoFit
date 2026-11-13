@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets the "Export AI usage" button share files/ai_usage.csv (counts only, no content). -->
+<paths>
+    <files-path name="ai_usage" path="." />
+</paths>

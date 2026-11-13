@@ -247,6 +247,12 @@ object AutoFitConstants {
     // ONE constant per number. The routine prompt is BUILT from these and the local checks read them, so the prompt and
     // the checks can never disagree. [H] = hard rule (the routine is rejected), [S] = soft target (a gentle reminder).
 
+    // --- Non-functional requirement budgets (NFR evidence tests) ---
+    /** NFR-01: the local readiness + overload maths for one session start must stay under this (p95, ms). */
+    const val NFR_MATHS_BUDGET_MS = 50
+    /** NFR-02: the pruned `recentWorkouts` part of the routine payload (chars / 4 approximation), in tokens. */
+    const val NFR_HISTORY_TOKEN_BUDGET = 350
+
     /** The AI gets this many attempts: the first answer, and ONE automatic repair after a structure failure. */
     const val MAX_GENERATION_ATTEMPTS = 2
     /** A beginner routine's items per day when the user is NEW, and their sets. */

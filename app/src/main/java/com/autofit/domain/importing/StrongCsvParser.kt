@@ -43,7 +43,7 @@ private val RequiredHeaders = listOf("date", "workout name", "exercise name", "s
  * throws and never stops the other rows.
  */
 fun parseStrongCsv(text: String): StrongParseResult {
-    val records = splitCsv(text.removePrefix("﻿"))
+    val records = splitCsv(text.removePrefix("\uFEFF"))
     if (records.isEmpty()) return StrongParseResult.NotStrong("The file is empty.")
 
     val header = records.first().map { it.trim().lowercase() }

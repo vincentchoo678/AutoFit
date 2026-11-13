@@ -156,6 +156,11 @@ class AutoFitApplication : Application() {
     // own doc comment for the required build.gradle / local.properties setup).
     private val aiClient by lazy { ClaudeAiClient() }
 
+    /** NFR-02 token log: debug builds only (null in release, so nothing is ever written there). */
+    val aiUsageLog: com.autofit.data.ai.AiUsageLog? by lazy {
+        if (BuildConfig.DEBUG) com.autofit.data.ai.AiUsageLog(java.io.File(filesDir, "ai_usage.csv")) else null
+    }
+
     private val routinePayloadBuilder by lazy {
         RoutinePayloadBuilder(
             workoutRepository = workoutRepository,
@@ -175,7 +180,7 @@ class AutoFitApplication : Application() {
     val suggestExerciseSwap: SuggestExerciseSwapUseCase by lazy {
         SuggestExerciseSwapUseCase(
             cache = SwapCacheRepositoryImpl(database.exerciseSwapCacheDao(), masterExerciseRepository),
-            ai = ClaudeSwapAiService(aiClient)
+            ai = ClaudeSwapAiService(aiClient, aiUsageLog)
         )
     }
 
@@ -183,7 +188,8 @@ class AutoFitApplication : Application() {
         CloudAiRepositoryImpl(
             aiClient = aiClient,
             payloadBuilder = routinePayloadBuilder,
-            validateGeneratedRoutine = validateGeneratedRoutine
+            validateGeneratedRoutine = validateGeneratedRoutine,
+            usageLog = aiUsageLog
         )
     }
 

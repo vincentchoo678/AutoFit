@@ -117,6 +117,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onTheme = viewModel::setTheme,
             onShowRirAdvanced = viewModel::setShowRirAdvanced,
             notificationsBlocked = notificationsBlocked,
+            // Debug builds only: the log exists only there.
+            onExportAiUsage = (context.applicationContext as? com.autofit.AutoFitApplication)?.aiUsageLog
+                ?.takeIf { com.autofit.BuildConfig.DEBUG }
+                ?.let { log -> { shareAiUsage(context, log.file) } },
             onOpenNotificationSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -142,7 +146,9 @@ fun SettingsContent(
     onTheme: (ThemeChoice) -> Unit = {},
     onShowRirAdvanced: (Boolean) -> Unit = {},
     notificationsBlocked: Boolean = false,
-    onOpenNotificationSettings: () -> Unit = {}
+    onOpenNotificationSettings: () -> Unit = {},
+    /** Non-null only in debug builds: shares the AI token log. */
+    onExportAiUsage: (() -> Unit)? = null
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -263,6 +269,11 @@ fun SettingsContent(
                     ChoiceChip("${formatPlate(plate)} kg", selected = plate in settings.availablePlatesKg, onClick = { onTogglePlate(plate) })
                 }
             }
+        }
+        if (onExportAiUsage != null) {
+            SectionDivider()
+            Text("Debug", style = MaterialTheme.typography.labelMedium)
+            TextAction("Export AI usage", onClick = onExportAiUsage)
         }
     }
 }

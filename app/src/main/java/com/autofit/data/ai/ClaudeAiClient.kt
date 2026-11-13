@@ -12,6 +12,7 @@ import com.autofit.data.ai.prompt.buildRoutineUserMessage
 import android.util.Log
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
+import com.autofit.domain.model.AiUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -164,28 +165,41 @@ class ClaudeAiClient(
                 val rawBody = response.body?.string()
                     ?: return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Empty response body")
 
-                val stopReason = json.parseToJsonElement(rawBody).jsonObject["stop_reason"]?.jsonPrimitive?.content
+                val envelope = json.parseToJsonElement(rawBody).jsonObject
+                val stopReason = envelope["stop_reason"]?.jsonPrimitive?.content
+                val usage = parseUsage(envelope)
                 debugLogSuccess(response.code, stopReason, rawBody)
                 if (stopReason == "max_tokens") {
                     return@withContext AiOutcome.Failure(
                         AiFailureReason.INVALID_RESPONSE,
-                        "The AI's reply was cut off because it was too long. Please try again."
+                        "The AI's reply was cut off because it was too long. Please try again.",
+                        usage = usage
                     )
                 }
 
                 if (stopReason == "refusal") {
                     // The output of a refusal may not match the schema: never parse it.
-                    return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "The AI declined to answer. Please try again.")
+                    return@withContext AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "The AI declined to answer. Please try again.", usage = usage)
                 }
 
                 val textBlock = extractTextBlock(rawBody)
                     ?: return@withContext AiOutcome.Failure(
                         AiFailureReason.INVALID_RESPONSE,
-                        "No text content block in Cloud AI response"
+                        "No text content block in Cloud AI response",
+                        usage = usage
                     )
 
                 val cleaned = stripMarkdownFences(textBlock)
-                parse(cleaned)
+                // A parse failure still cost tokens, so the usage is kept on the failure too.
+                val parsed = try {
+                    parse(cleaned)
+                } catch (e: SerializationException) {
+                    AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}")
+                }
+                when (parsed) {
+                    is AiOutcome.Success -> parsed.copy(usage = usage)
+                    is AiOutcome.Failure -> parsed.copy(usage = usage)
+                }
             }
         } catch (e: IOException) {
             // Raw text is for the log only (no headers, no key); the UI shows a friendly message per reason.
@@ -232,6 +246,13 @@ class ClaudeAiClient(
             ""
         }
         log("DEBUG http=$status stop_reason=$stopReason $usage text[0..500]=$text")
+    }
+
+    /** `usage` of a success response; missing fields count as 0. Counts only. */
+    private fun parseUsage(envelope: JsonObject): AiUsage? {
+        val u = envelope["usage"] as? JsonObject ?: return null
+        fun n(key: String) = u[key]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        return AiUsage(n("input_tokens"), n("output_tokens"), n("cache_read_input_tokens"), n("cache_creation_input_tokens"))
     }
 
     /** The `error.message` of an API error body (or its first 200 characters); empty when there is none. */

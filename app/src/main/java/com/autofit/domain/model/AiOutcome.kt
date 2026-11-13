@@ -28,11 +28,23 @@ enum class AiFailureReason {
  * reverse).
  */
 sealed class AiOutcome<out T> {
-    data class Success<T>(val data: T) : AiOutcome<T>()
+    /** Tokens the API reported for the call, if known. Diagnostics only: never shown to users (NFR-02). */
+    abstract val usage: AiUsage?
+
+    data class Success<T>(val data: T, override val usage: AiUsage? = null) : AiOutcome<T>()
     /** [rejectedName]: first exercise name that failed routine validation, for the UI to show. Null otherwise. */
     data class Failure(
         val reason: AiFailureReason,
         val message: String,
-        val rejectedName: String? = null
+        val rejectedName: String? = null,
+        override val usage: AiUsage? = null
     ) : AiOutcome<Nothing>()
 }
+
+/** Token counts from the API's `usage` object. Counts only: no payload content. */
+data class AiUsage(
+    val inputTokens: Int = 0,
+    val outputTokens: Int = 0,
+    val cacheReadTokens: Int = 0,
+    val cacheCreationTokens: Int = 0
+)

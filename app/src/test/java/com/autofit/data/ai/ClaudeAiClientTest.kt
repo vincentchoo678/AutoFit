@@ -58,6 +58,12 @@ class ClaudeAiClientTest {
         put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", text) }) })
     }.toString()
 
+    private fun successWithUsage() = 200 to buildJsonObject {
+        put("stop_reason", "end_turn")
+        put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", ROUTINE_PROMPT_EXAMPLE_JSON) }) })
+        put("usage", buildJsonObject { put("input_tokens", 7750); put("output_tokens", 1300); put("cache_read_input_tokens", 5) })
+    }.toString()
+
     private fun apiError(code: Int, message: String) = code to buildJsonObject {
         put("type", "error")
         put("error", buildJsonObject { put("type", "invalid_request_error"); put("message", message) })
@@ -80,6 +86,15 @@ class ClaudeAiClientTest {
     private fun nameEnum(body: JsonObject): JsonArray? = body["output_config"]!!.jsonObject["format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!
         .jsonObject["days"]!!.jsonObject["items"]!!.jsonObject["properties"]!!.jsonObject["exercises"]!!.jsonObject["items"]!!
         .jsonObject["properties"]!!.jsonObject["exerciseName"]!!.jsonObject["enum"]?.jsonArray
+
+    @Test fun usage_isParsedIntoTheOutcome_missingFieldsAreZero() = runBlocking {
+        val outcome = client(ScriptedHttp(listOf(successWithUsage()))).generateRoutine(payload)
+        assertEquals(com.autofit.domain.model.AiUsage(7750, 1300, 5, 0), outcome.usage)
+    }
+
+    @Test fun usage_isNull_whenTheResponseHasNone() = runBlocking {
+        assertNull(client(ScriptedHttp(listOf(success()))).generateRoutine(payload).usage)
+    }
 
     @Test fun request_carriesTheSchemaAsStructuredOutput_theNewPrompt_andNoBetaHeader() = runBlocking {
         val http = ScriptedHttp(listOf(success()))

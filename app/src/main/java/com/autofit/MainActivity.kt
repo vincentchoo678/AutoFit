@@ -35,7 +35,9 @@ class MainActivity : ComponentActivity() {
         // Read once up front (it is an in-memory value) so a saved Dark choice never flashes light on start.
         val initialTheme = runBlocking { settings.current() }.theme
         setContent {
-            val theme by settings.observe().map { it.theme }.collectAsStateWithLifecycle(initialValue = initialTheme)
+            // remember: a new map{} flow on every recomposition would restart the collection each time.
+            val themeFlow = remember(settings) { settings.observe().map { it.theme } }
+            val theme by themeFlow.collectAsStateWithLifecycle(initialValue = initialTheme)
             val dark = theme.resolveDark(isSystemInDarkTheme())
 
             // Bar icons follow the ACTIVE theme (light icons on dark), whatever the system theme is.

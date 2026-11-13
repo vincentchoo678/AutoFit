@@ -21,13 +21,13 @@ Already measured from the debug log (12 Nov, real API `usage` numbers):
 |---|---|---|---|---|
 | Routine generation, Home profile | 3 | about 7,750 | 1,300-1,600 | about 300 (2 workouts x 6 exercises, measured by test) |
 | Routine generation, Gym profile | 3 | about 10,400 | 1,600-2,300 | about 300 |
-| Swap | (after nfr-release) | | | 0 (no history sent) |
+| Swap | 3 | about 300 | about 35 | 0 (no history sent) |
 
 Reliability result (same log): with prompt v2, **3 of 5** generations needed the automatic repair call (8 API calls for 5 taps) because the
-prompt's suggested rep ranges contradicted a hard rule; after the fix (prompt v3), **0 of 6** (6 calls for 6 taps). Nothing invalid was ever saved.
-- [ ] If nfr-release has run: add the NFR-01 maths timing (median / p95, budget 50 ms) and the swap numbers.
+prompt's suggested rep ranges contradicted a hard rule; after the fix (prompt v3), **0 of 9**. Nothing invalid was ever saved.
+- [x] NFR-01 maths timing: median 0.8 ms, p95 3.3 ms, budget 50 ms (debug build, emulator; `docs/reports/nfr-evidence.md`).
 - [ ] NFR-02 reframing to agree:
-  > "NFR-02 is refined into two measurable parts. (a) The pruned workout history in each routine request stays under 350 tokens (measured: about 300), which is the part token pruning controls. (b) The total request is reported per call type (routine generation: about 7,750 to 10,400 input tokens; swap: __), because the request must also carry the equipment-filtered allowed-exercise list (needed for the fail-closed hallucination guardrail) and the training rules (about 2,500 tokens). Swap requests send no history at all."
+  > "NFR-02 is refined into two measurable parts. (a) The pruned workout history in each routine request stays under 350 tokens (measured: about 300), which is the part token pruning controls. (b) The total request is reported per call type (routine generation: about 7,750 to 10,400 input tokens; swap: about 300), because the request must also carry the equipment-filtered allowed-exercise list (needed for the fail-closed hallucination guardrail) and the training rules (about 2,500 tokens). Swap requests send no history at all."
 
 ## C. Demo ready (5 minutes)
 - [ ] Emulator with realistic data: the imported Strong history (462 workouts), an active routine, a PR, measurements, the debug seeder for Green / Red readiness.
