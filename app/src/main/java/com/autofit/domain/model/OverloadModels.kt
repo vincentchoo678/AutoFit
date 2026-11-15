@@ -78,5 +78,13 @@ data class OverloadRecommendation(
     /** REPS basis only: already at the top of the rep range, so the UI suggests adding load. */
     val topOfRange: Boolean = false,
     /** Barbell only: the weight the algorithm computed before it was snapped to a loadable one. Null = not rounded. */
-    val computedWeightKg: Float? = null
+    val computedWeightKg: Float? = null,
+    /**
+     * Set only when the last set was outside the routine's rep range and was re-based into it: the real set the
+     * estimate came from. The UI must then not present the prescription as "same as / down from last time".
+     */
+    val rebasedFrom: RebasedFrom? = null
 )
+
+/** The real last set (outside the rep range) that a re-based prescription was estimated from. */
+data class RebasedFrom(val weightKg: Float, val reps: Int)

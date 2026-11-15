@@ -51,6 +51,31 @@ class PrescriptionCalloutTest {
         )
     }
 
+    // ---- rep-range-clamp follow-up: a re-based prescription never compares itself with the pre-re-base weight ----
+
+    private fun rebased(type: OverloadActionType, pct: Float, recommended: Float) =
+        PrescriptionInfo(type, pct, previousWeightKg = 110f, recommendedWeightKg = recommended, rebasedRange = 6..10)
+
+    @Test fun rebased_green_red_deload_showTheRangeTitle_andKeepTheReason() {
+        val cases = listOf(
+            rebased(OverloadActionType.MAINTAIN, 0f, 87.5f),
+            rebased(OverloadActionType.REDUCE_LOAD, -15f, 75f),
+            rebased(OverloadActionType.DELOAD, -20f, 70f)
+        )
+        cases.forEach { info ->
+            val c = callout(info)
+            assertEquals(PrescriptionCallout.Flagged("Adjusted to the 6-10 rep range", reason), c)
+            assertEquals(false, (c as PrescriptionCallout.Flagged).title.contains("110"))
+        }
+    }
+
+    @Test fun notRebased_hold_isUnchanged() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 80.0 kg", reason),
+            callout(PrescriptionInfo(OverloadActionType.MAINTAIN, 0f, 80f, 80f, rebasedRange = null))
+        )
+    }
+
     @Test fun firstTime_isNeutral() {
         assertEquals(PrescriptionCallout.Neutral("First time: enter a starting weight"), callout(null, firstTime = true))
     }

@@ -26,7 +26,9 @@ data class PrescriptionInfo(
     val repMax: Int = 0,
     val topOfRange: Boolean = false,
     /** Barbell only: what the algorithm computed before rounding to a loadable weight. */
-    val computedWeightKg: Float? = null
+    val computedWeightKg: Float? = null,
+    /** Non-null when the last set was outside this rep range and the prescription was re-based into it. */
+    val rebasedRange: IntRange? = null
 )
 
 /** Where an exercise came from in this session (presentation-only chip). */
@@ -55,6 +57,11 @@ fun buildPrescriptionCallout(
     }
     if (isFirstTime || info == null) {
         return PrescriptionCallout.Neutral("First time: enter a starting weight")
+    }
+    // A re-based prescription is an estimate for the rep range, not a change from the last set, so the title must
+    // not compare it with the pre-re-base weight. The reason line carries the detail (and any Red reduction).
+    info.rebasedRange?.let { range ->
+        return PrescriptionCallout.Flagged("Adjusted to the ${range.first}-${range.last} rep range", rationale, roundedNote(info))
     }
     val previous = formatKg(info.previousWeightKg)
     val title = when (info.actionType) {

@@ -80,6 +80,16 @@ Local check uses the library's 6 groups (Chest, Back, Shoulders, Arms, Legs, Cor
 | General fitness | 8-12 | 10-15 | 2-3 / 2 |
 - Bodyweight exercises that most users can do for many reps (push-ups, squats, lunges): 8-14 or 12-18; hard variations (pull-ups, pike push-ups, archer push-ups): 5-10 or 6-12.
 
+**On the phone: a last set outside the rep range is re-based (local maths, not the AI).** If the last logged set of a
+weighted exercise has reps outside the routine's range (a heavy single, an imported set, a range that changed), the phone
+does not repeat it. It takes the set's estimated 1RM (a single counts as the 1RM itself; reps above 15 count as 15),
+moves the reps to the nearest end of the range and works out the weight for those reps at the target RIR. Green and
+Yellow hold that estimate (no extra load or rep on top of an estimate; barbell weights round down to a loadable weight);
+Red and deload apply their usual reductions from it. Example: 110 kg x 1 with a 6-10 range at RIR 1.5 becomes 87.5 kg x 6.
+Beginner (rep completion) mode does the same when every set at the top weight was below the range (it starts from that
+top-weight set and never shows RIR); a near miss on some sets still holds the weight and works back up. The Workout card
+is then titled "Adjusted to the 6-10 rep range". Bodyweight-reps exercises are not affected.
+
 ## 6. Exercise selection
 - **[H]** Every name exactly from `allowedExercises` (enforced by structured output + the existing guardrail).
 - **[S]** Beginners: prefer stable, easy-to-learn variations (dumbbell, machine, goblet squat, push-up progressions) over technical barbell lifts; at most one technical barbell lift per day.

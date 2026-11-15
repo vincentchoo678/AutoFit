@@ -121,6 +121,22 @@ class BeginnerProgressionTest {
         assertNull(prescribeBeginner(sets(0f, 12, 12), 10, 12, ReadinessLevel.GREEN, false, null))
     }
 
+    // rep-range-clamp follow-up
+    @Test fun everyTopSetBelowTheBottom_fallsThrough_soTheCallerCanRebase() {
+        assertNull(prescribeBeginner(sets(110f, 1), 6, 10, ReadinessLevel.GREEN, false, null))
+        assertNull(prescribeBeginner(sets(60f, 4, 4, 5), 6, 10, ReadinessLevel.YELLOW, true, null))
+        assertEquals(4, topSetBelowRange(sets(60f, 4, 5, 4), 6)?.reps)
+        // One top set inside the range is a near miss, not a fall-through.
+        assertNull(topSetBelowRange(sets(60f, 10, 9, 10), 10))
+    }
+
+    @Test fun yellowFromARealSignal_aboveTheRange_isCappedAtTheTop() {
+        val r = next(sets(60f, 14, 14, 15), readiness = ReadinessLevel.YELLOW, real = true, low = 8, high = 12)
+        assertEquals(OverloadActionType.MAINTAIN, r.actionType)
+        assertEquals(60f, r.recommendedWeightKg, 0f)
+        assertEquals(12, r.recommendedReps)
+    }
+
     @Test fun tinyLoads_stillGoUp() {
         val r = next(sets(0.5f, 12, 12))
         assertTrue(r.recommendedWeightKg > 0.5f)

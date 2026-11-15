@@ -623,7 +623,8 @@ class WorkoutViewModel(
             percentChange = recommendation.percentChange,
             previousWeightKg = log.lastWeightKg,
             recommendedWeightKg = recommendation.recommendedWeightKg,
-            computedWeightKg = recommendation.computedWeightKg
+            computedWeightKg = recommendation.computedWeightKg,
+            rebasedRange = if (recommendation.rebasedFrom != null) repRangeLow..repRangeHigh else null
         )
         return Prescription(recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false, info)
     }

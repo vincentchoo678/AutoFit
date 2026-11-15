@@ -14,6 +14,17 @@ fun lastEffortOf(previousSets: List<PreviousSet>): EffortTap? =
     previousSets.firstNotNullOfOrNull { effortFromRir(it.rirAchieved, it.rirSource) }
 
 /**
+ * The top-weight set with the fewest reps when EVERY set at the top weight is below [repMin]; null otherwise
+ * (no history, no load, or at least one top set reached the range).
+ */
+fun topSetBelowRange(previousSets: List<PreviousSet>, repMin: Int): PreviousSet? {
+    val topKg = previousSets.maxOfOrNull { it.weightKg } ?: return null
+    if (topKg <= 0f) return null
+    val top = previousSets.filter { it.weightKg == topKg }
+    return if (top.all { it.reps < repMin }) top.minByOrNull { it.reps } else null
+}
+
+/**
  * Next-session prescription for a weighted exercise in simplified (no RIR) mode.
  *
  * WHY: beginners progress by completing reps, which needs no self-rating skill. And a Yellow that comes only from
@@ -29,6 +40,7 @@ fun lastEffortOf(previousSets: List<PreviousSet>): EffortTap? =
  * | ... all sets reached at least `repMin` | same weight, target +1 rep (capped at `repMax`) |
  * | ... otherwise | hold |
  * | effort Hard | never increase load (hold, or +1 rep if all sets reached `repMin`) |
+ * | EVERY top-weight set below `repMin` | null: the caller re-bases the weight into the rep range |
  */
 fun prescribeBeginner(
     previousSets: List<PreviousSet>,
@@ -42,6 +54,9 @@ fun prescribeBeginner(
     if (readiness == ReadinessLevel.RED) return null
     val topKg = previousSets.maxOfOrNull { it.weightKg } ?: return null
     if (topKg <= 0f) return null
+    // WHY: "same weight, work back up to repMin" only makes sense for a near miss. When no top set got into the
+    // range at all (110 kg x 1 for 6-10), that weight is too heavy for it, so the caller re-bases it instead.
+    if (topSetBelowRange(previousSets, repMin) != null) return null
     val sets = previousSets.filter { it.weightKg == topKg }
     val minReps = sets.minOf { it.reps }
     val allHigh = sets.all { it.reps >= repMax }
@@ -53,7 +68,7 @@ fun prescribeBeginner(
 
     if (readiness == ReadinessLevel.YELLOW && hasRealSignal) {
         return rec(
-            OverloadActionType.MAINTAIN, topKg, minReps.coerceAtLeast(repMin), 0f,
+            OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,
             "Moderate fatigue today. Weight and reps held."
         )
     }
@@ -91,3 +106,5 @@ fun plainRationale(text: String): String = text
     .replace("target RIR was missed", "last session felt hard")
     .replace("target RIR met", "last session felt fine")
     .replace("target RIR missed", "last session felt hard")
+    // The re-based sentence ("... re-estimated for 6 reps at RIR 1.5.") reaches simplified mode through Red.
+    .replace(Regex(" at RIR \\d+(\\.\\d+)?"), "")

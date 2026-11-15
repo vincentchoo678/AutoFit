@@ -1,12 +1,14 @@
 package com.autofit.domain.overload
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.history.estimatedOneRepMax
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.domain.model.RebasedFrom
 import kotlin.math.floor
 import java.util.Locale
 
@@ -149,17 +151,44 @@ class PrescribeOverloadUseCase(
         val beginner = if (simplified) {
             prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets))
         } else null
-        val result = beginner ?: capYellowAtRangeTop(weighted(log, readiness), log, readiness, repMax)
+        // WHY: the weighted rule copies the last set's reps. A last set outside the routine's rep range (a heavy
+        // single, an imported set, a changed routine) would be prescribed again as-is (110 kg x 1 for a 6-10 range),
+        // so it is first re-based into the range. The beginner rule already works from the range, so it is left alone.
+        val rangeTop = repMax.coerceAtLeast(repMin)
+        // Simplified mode judges the TOP-weight sets, so when the beginner rule stepped aside because every one of
+        // them was below the range, the re-base starts from that set too (a lighter back-off set logged last must
+        // not hide it). Red keeps the last logged set, exactly as before.
+        val missedTop = if (simplified && beginner == null && readiness != ReadinessLevel.RED) {
+            topSetBelowRange(previousSets, repMin)
+        } else null
+        val source = if (missedTop != null) log.copy(lastWeightKg = missedTop.weightKg, lastReps = missedTop.reps) else log
+        val rebased = if (beginner == null && source.lastWeightKg > 0f && (source.lastReps < repMin || source.lastReps > rangeTop)) {
+            rebaseIntoRange(source, repMin, rangeTop, targetRir)
+        } else null
+        val result = when {
+            beginner != null -> beginner
+            rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness)
+            else -> capYellowAtRangeTop(weighted(log, readiness), log, readiness, repMax)
+        }
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
-        // the weighted rule uses the last logged set. Snapping from a different base (e.g. a lighter back-off set)
-        // would prescribe a barbell lift differently from the same history on a dumbbell lift (review M3).
-        val baseKg = if (beginner != null) previousSets.maxOfOrNull { it.weightKg } ?: log.lastWeightKg else log.lastWeightKg
+        // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
+        // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the
+        // same history on a dumbbell lift (review M3).
+        val baseKg = when {
+            beginner != null -> previousSets.maxOfOrNull { it.weightKg } ?: log.lastWeightKg
+            rebased != null -> rebased.lastWeightKg
+            else -> log.lastWeightKg
+        }
         if (loadable == null || result.basis != OverloadBasis.WEIGHT || baseKg <= 0f) return result
         // Runs AFTER the unchanged overload maths; action type and rationale are kept.
         // Snap from the UNROUNDED target (base x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
         // 1.25 rounding cannot push a value onto the wrong side of a loadable midpoint (80 kg deload: raw 64, not 63.75).
         val rawTarget = baseKg * (1f + result.percentChange / 100f)
-        val kg = toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
+        // A re-based hold is an estimate, so it snaps DOWN (largest loadable weight not above it), never up.
+        val heldEstimateKg = if (rebased != null && result.actionType == OverloadActionType.MAINTAIN) {
+            loadableWeights(loadable.barKg, loadable.platesKg, baseKg + 1e-3).lastOrNull()?.toFloat()
+        } else null
+        val kg = heldEstimateKg ?: toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
         return result.copy(
             recommendedWeightKg = kg,
             percentChange = actualPercentChange(kg, baseKg),
@@ -184,6 +213,53 @@ class PrescribeOverloadUseCase(
                 rationale = "Moderate fatigue: weight and reps held at the top of the range."
             )
         } else result
+
+    /**
+     * Turns a last set whose reps are outside [repMin]..[repMax] into the equivalent set inside the range: its e1RM,
+     * then the weight for the nearest in-range rep count at the target RIR. The set's own RIR is ignored on purpose:
+     * treating an out-of-range set as hard gives the lower, safer estimate.
+     */
+    private fun rebaseIntoRange(log: PerformanceLog, repMin: Int, repMax: Int, targetRir: Float): PerformanceLog {
+        // Long sets measure endurance, not strength, so the source reps are capped where the e1RM helper stops.
+        val sourceReps = log.lastReps.coerceIn(1, AutoFitConstants.E1RM_MAX_REPS)
+        val e1rm = estimatedOneRepMax(log.lastWeightKg, sourceReps) ?: return log
+        val targetReps = log.lastReps.coerceIn(repMin, repMax)
+        val rebasedKg = (e1rm / (1.0 + (targetReps + targetRir) / 30.0)).toFloat()
+        return log.copy(lastWeightKg = rebasedKg, lastReps = targetReps, lastRirAchieved = targetRir)
+    }
+
+    /**
+     * Readiness on top of a re-based set. Green and Yellow hold it: the weight is already an estimate, so adding
+     * load or a rep on top would stack two guesses. Red and deload run the unchanged weighted rule from it.
+     */
+    private fun prescribeRebased(
+        log: PerformanceLog,
+        rebased: PerformanceLog,
+        repMin: Int,
+        repMax: Int,
+        targetRir: Float,
+        readiness: ReadinessLevel
+    ): OverloadRecommendation {
+        val why = "Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
+            "Weight re-estimated for ${rebased.lastReps} reps at RIR ${"%.1f".format(Locale.US, targetRir)}."
+        val from = RebasedFrom(log.lastWeightKg, log.lastReps)
+        if (readiness == ReadinessLevel.RED) {
+            val reduced = weighted(rebased, readiness)
+            return reduced.copy(rationale = "$why ${reduced.rationale}", rebasedFrom = from)
+        }
+        val step = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+        return OverloadRecommendation(
+            actionType = OverloadActionType.MAINTAIN,
+            recommendedWeightKg = Math.round(rebased.lastWeightKg / step) * step,
+            recommendedReps = rebased.lastReps,
+            percentChange = 0f,
+            rationale = why,
+            rebasedFrom = from
+        )
+    }
+
+    /** 110.0 -> "110", 82.5 -> "82.5", 81.25 -> "81.25". */
+    private fun kgText(kg: Float): String = "%.2f".format(Locale.US, kg).trimEnd('0').trimEnd('.')
 
     /** The best set = most reps (ties: more added kg). */
     private fun bestSetAddedKg(sets: List<PreviousSet>): Float =

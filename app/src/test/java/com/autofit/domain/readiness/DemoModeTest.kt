@@ -191,6 +191,24 @@ class DemoModeTest {
         assertTrue(d.reps < r.reps)
     }
 
+    // rep-range-clamp: a heavy single (110 kg x 1) in a 6-10 routine used to preview as "112.5 x 1".
+    @Test fun preview_lastSetBelowTheRepRange_isShownInsideTheRange() {
+        val ex = PreviewExercise(
+            "Barbell Bench Press", PerformanceLog("Barbell Bench Press", 110f, 1, 0f, 1.5f, ExperienceLevel.CONSISTENT),
+            listOf(PreviousSet(1, 110f, 1, 0f)),
+            isBodyweight = false, repRangeLow = 6, repRangeHigh = 10, targetRir = 1.5f, loadable = null
+        )
+        val cells = buildScenarioPreview(listOf(ex), simplified = false).single().cells
+        val g = cells.getValue(DemoScenario.GREEN)
+        val y = cells.getValue(DemoScenario.YELLOW)
+        val r = cells.getValue(DemoScenario.RED)
+        val d = cells.getValue(DemoScenario.DELOAD)
+        assertEquals(listOf(6, 6, 6), listOf(g.reps, y.reps, r.reps))
+        // The deload rep cut (70 %) is applied to the in-range 6, not to the original single.
+        assertEquals(4, d.reps)
+        assertEquals(listOf(87.5f, 87.5f, 75f, 70f), listOf(g.weightKg, y.weightKg, r.weightKg, d.weightKg))
+    }
+
     // ---- 5. release wiring ----
 
     @Test fun releaseWiring_passesNoOverride_andNeverCreatesTheStore() {
