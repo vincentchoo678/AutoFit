@@ -75,7 +75,8 @@ class LoadableWeightTest {
         entry(log, sets(log.lastWeightKg), false, 6, 10, 2f, level, loadable)
 
     @Test fun nonBarbell_isUnchanged_andKeeps1_25Rounding() {
-        val l = log(80f, rir = 3f)
+        // RIR 2.0 matches the logged sets (sets() uses RIR 2): the rule now reads the sets' lowest RIR, so +2.5%.
+        val l = log(80f, rir = 2f)
         val plain = com.autofit.domain.overload.CalculateProgressiveOverloadUseCase()(l, ReadinessLevel.GREEN)
         assertEquals(plain, run(l, ReadinessLevel.GREEN, null))
         assertNull(run(l, ReadinessLevel.GREEN, null)!!.computedWeightKg)

@@ -103,7 +103,12 @@ class BodyweightOverloadTest {
         val log = log(5f, 10, 2f)
         val r = entry(log, previous, true, repMin, repMax, targetRir, ReadinessLevel.GREEN)!!
         assertEquals(OverloadBasis.WEIGHT, r.basis)
-        assertEquals(CalculateProgressiveOverloadUseCase()(log, ReadinessLevel.GREEN), r)
+        // progression-fix rule B: 5 kg x 1.025 rounds back to 5 kg, so Green adds one rep instead of a fake "+2.5%".
+        assertEquals(OverloadActionType.INCREASE_REPS, r.actionType)
+        assertEquals(5f, r.recommendedWeightKg, 0f)
+        assertEquals(11, r.recommendedReps)
+        assertEquals(0f, r.percentChange, 0f)
+        assertEquals("Fully recovered. The next weight step is too big a jump, so add one rep first.", r.rationale)
     }
 
     @Test fun bodyweightWithNoAddedLoad_usesReps() {

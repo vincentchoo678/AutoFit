@@ -78,6 +78,10 @@ Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchiev
   No RHR = RIR-only. Not evaluated today = YELLOW. `consecutiveRedFlags` counts evaluations. Reasoning text regenerated from numbers.
 - Overload: Green +2.5 to 5 % (BEGINNER tier 5.0 base; CONSISTENT = INTERMEDIATE tier, capped at 4.0 %); Yellow +1 rep if RIR target met else
   hold; Red -15 %; 2+ consecutive Reds deload (-20 % load, reps x0.7). Bodyweight progression is rep-based. Barbell results snap to loadable weights.
+  Progression works from the REFERENCE SET of the previous session, not the last logged set: top weight (in-range sets win), lower-median
+  reps of the sets at that weight, lowest known RIR (`referenceSet`, applied once in `PrescribeOverloadUseCase.compute`; the card's
+  "previous" weight is the reference weight). Green never stalls on light weights: if rounding returns the same weight, add one rep (below
+  the top of the range) or one 1.25 kg step with reps back to the range minimum (at the top). Added 17 Nov (progression-fix).
 - Experience levels NEW / SOME / RETURNING / CONSISTENT (first three use the BEGINNER tier). NEW and SOME never see RIR (unless "Show RIR
   (advanced)"): rep-completion progression (`prescribeBeginner`) and an optional Easy / Good / Hard tap stored as RIR 3 / 2 / 0
   (`rirSource = EFFORT_TAP`). A "no data" Yellow does not freeze beginner progression.

@@ -90,6 +90,18 @@ Beginner (rep completion) mode does the same when every set at the top weight wa
 top-weight set and never shows RIR); a near miss on some sets still holds the weight and works back up. The Workout card
 is then titled "Adjusted to the 6-10 rep range". Bodyweight-reps exercises are not affected.
 
+**On the phone: the previous session is judged by its reference set, not its last set (local maths).** A lighter back-off set
+or a fatigue drop on the last set must not set the next weight. The phone picks the heaviest working weight (if any set is
+inside the rep range, only in-range sets count, so a heavy single followed by in-range work does not win), takes the lower
+median of the reps at that weight, and the lowest RIR logged there (unknown RIR counts as on target). Example: 40x10, 40x10,
+30x12 with Green gives 41.25 kg x 10, not a step up from 30 kg. The Workout card's "from" weight is the reference weight.
+
+**On the phone: Green never prescribes "no progress".** Weights round to 1.25 kg, so on light loads (about 25 kg and under for
+the Consistent tier) a +2.5% step can round back to the same weight. When that happens: below the top of the rep range the
+phone keeps the weight and adds one rep (20 kg x 10 becomes 20 kg x 11); at the top of the range it adds one 1.25 kg step and
+returns reps to the range minimum (20 kg x 12 becomes 21.25 kg x 8). Barbell weights that already move up are unchanged, and
+Yellow, Red, deload and re-based results are unchanged.
+
 ## 6. Exercise selection
 - **[H]** Every name exactly from `allowedExercises` (enforced by structured output + the existing guardrail).
 - **[S]** Beginners: prefer stable, easy-to-learn variations (dumbbell, machine, goblet squat, push-up progressions) over technical barbell lifts; at most one technical barbell lift per day.
