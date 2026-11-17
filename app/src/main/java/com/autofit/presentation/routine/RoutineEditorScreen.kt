@@ -61,6 +61,7 @@ import com.autofit.domain.model.cardioText
 import com.autofit.domain.routine.message
 import com.autofit.domain.routine.routineReminders
 import com.autofit.presentation.common.HoldToReorderHost
+import com.autofit.presentation.common.ReorderableChipRow
 import com.autofit.presentation.common.reorderHeader
 import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.ChoiceChip
@@ -185,7 +186,7 @@ fun RoutineEditorScreen(
 
     Column(modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(if (state.isFromHistory) "Review your routine" else "Edit routine") },
+            title = { Text(editorTitle(state.mode)) },
             navigationIcon = {
                 IconButton(onClick = requestClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             },
@@ -234,30 +235,32 @@ fun RoutineEditorScreen(
                 }
 
                 // Soft targets only: they never block Save.
-                item {
-                    val profile = state.profile
-                    val reminders = remember(state.draft, state.allExercises, profile) {
-                        if (profile == null) emptyList()
-                        else routineReminders(state.draft, profile, state.allExercises.associateBy { it.name.lowercase() })
+                if (showGentleReminders(state.mode, state.draft)) {
+                    item {
+                        val profile = state.profile
+                        val reminders = remember(state.draft, state.allExercises, profile) {
+                            if (profile == null) emptyList()
+                            else routineReminders(state.draft, profile, state.allExercises.associateBy { it.name.lowercase() })
+                        }
+                        GentleRemindersCard(reminders)
                     }
-                    GentleRemindersCard(reminders)
                 }
 
                 item {
+                    var dayMenuOpen by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.draft.days.isNotEmpty()) {
-                            // Day selector: Ink = selected, scrolls sideways when there are many days.
-                            Row(
-                                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                state.draft.days.forEachIndexed { index, d ->
-                                    ChoiceChip(
-                                        label = d.dayName.ifBlank { "Day ${index + 1}" },
-                                        selected = index == state.selectedDayIndex,
-                                        onClick = { viewModel.selectDay(index) }
-                                    )
-                                }
+                            // Day selector: Ink = selected. Long-press a chip and drag sideways to reorder;
+                            // the row scrolls sideways when there are many days and nothing is held.
+                            ReorderableChipRow(
+                                count = state.draft.days.size,
+                                selectedIndex = state.selectedDayIndex,
+                                label = { i -> state.draft.days[i].dayName.ifBlank { "Day ${i + 1}" } },
+                                onSelect = viewModel::selectDay,
+                                onMove = viewModel::moveDay,
+                                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                            ) { label, selected, onClick, chipModifier ->
+                                ChoiceChip(label = label, selected = selected, onClick = onClick, modifier = chipModifier)
                             }
                         } else {
                             Text("No days yet", modifier = Modifier.weight(1f))
@@ -266,30 +269,41 @@ fun RoutineEditorScreen(
                             onClick = viewModel::addDay,
                             enabled = state.draft.days.size < AutoFitConstants.BUILDER_MAX_DAYS
                         ) { Icon(Icons.Filled.Add, contentDescription = "Add day") }
+                        if (day != null) {
+                            Box {
+                                IconButton(onClick = { dayMenuOpen = true }) {
+                                    Icon(
+                                        Icons.Filled.MoreVert,
+                                        contentDescription = "Options for ${day.dayName.ifBlank { "Day ${state.selectedDayIndex + 1}" }}"
+                                    )
+                                }
+                                DropdownMenu(expanded = dayMenuOpen, onDismissRequest = { dayMenuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Rename") },
+                                        onClick = { dayMenuOpen = false; showRenameDialog = true }
+                                    )
+                                    // Kept for TalkBack users who cannot drag.
+                                    DropdownMenuItem(
+                                        text = { Text("Move left") },
+                                        enabled = state.selectedDayIndex > 0,
+                                        onClick = { dayMenuOpen = false; viewModel.moveSelectedDay(-1) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Move right") },
+                                        enabled = state.selectedDayIndex < state.draft.days.lastIndex,
+                                        onClick = { dayMenuOpen = false; viewModel.moveSelectedDay(1) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete", color = AutoFitTheme.colors.Fatigued) },
+                                        onClick = { dayMenuOpen = false; showDeleteDayDialog = true }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 if (day != null) {
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextAction("Rename day", onClick = { showRenameDialog = true })
-                            TextAction("Delete day", color = AutoFitTheme.colors.Fatigued, onClick = { showDeleteDayDialog = true })
-                        }
-                    }
-
-                    if (state.draft.days.size > 1) {
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextAction("Move day left", enabled = state.selectedDayIndex > 0, onClick = { viewModel.moveSelectedDay(-1) })
-                                TextAction(
-                                    "Move day right",
-                                    enabled = state.selectedDayIndex < state.draft.days.lastIndex,
-                                    onClick = { viewModel.moveSelectedDay(1) }
-                                )
-                            }
-                        }
-                    }
-
                     itemsIndexed(day.exercises, key = { _, e -> e.exerciseName }) { index, exercise ->
                         EditorExerciseCard(
                             exercise = exercise,

@@ -43,7 +43,15 @@ import com.autofit.presentation.library.ExerciseDraft
 import com.autofit.presentation.library.ExerciseFormSheet
 import com.autofit.presentation.theme.AutoFitTheme
 
-private val MUSCLE_FILTERS = listOf("All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio")
+// Cardio sits second so it is visible without scrolling the chip row.
+internal val MUSCLE_FILTERS = listOf("All", "Cardio", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
+
+/** The switch reads "hide what I can't use": other-equipment exercises are shown until the user turns it off. */
+internal const val PICKER_DEFAULT_INCLUDE_OTHER_EQUIPMENT = true
+
+/** Typing into an empty search widens the muscle chip to "All" (so "Walk" under "Back" still finds cardio). */
+internal fun groupAfterQueryChange(oldQuery: String, newQuery: String, group: String): String =
+    if (oldQuery.isEmpty() && newQuery.isNotEmpty()) "All" else group
 
 /**
  * Full-screen multi-select picker over the master exercise library. Names already in the day are
@@ -63,7 +71,7 @@ fun ExercisePicker(
     var query by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf("All") }
-    var includeOtherEquipment by remember { mutableStateOf(false) }
+    var includeOtherEquipment by remember { mutableStateOf(PICKER_DEFAULT_INCLUDE_OTHER_EQUIPMENT) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
 
     BackHandler(onBack = onClose)
@@ -98,7 +106,10 @@ fun ExercisePicker(
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = {
+                        group = groupAfterQueryChange(query, it, group)
+                        query = it
+                    },
                     label = { Text("Search") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),

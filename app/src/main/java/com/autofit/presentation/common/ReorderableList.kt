@@ -36,6 +36,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,6 +51,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -228,6 +231,111 @@ internal fun ReorderRow(title: String, detail: String, held: Boolean, modifier: 
         Text(detail, style = MaterialTheme.typography.labelMedium)
     }
 }
+
+/**
+ * The index a held chip lands on when dragged [dragX] px sideways from slot [from]. [widths] are the chip widths in px,
+ * [gap] the space between chips. A chip is passed once the held chip's centre crosses that chip's midpoint.
+ * Pure so it can be unit-tested.
+ */
+fun horizontalDragTarget(from: Int, dragX: Float, widths: List<Float>, gap: Float): Int {
+    if (from !in widths.indices) return from
+    val starts = FloatArray(widths.size)
+    var x = 0f
+    widths.forEachIndexed { i, w -> starts[i] = x; x += w + gap }
+    val centre = starts[from] + widths[from] / 2f + dragX
+    var target = from
+    for (i in widths.indices) {
+        val mid = starts[i] + widths[i] / 2f
+        if (i < from && centre < mid) { target = i; break }
+        if (i > from && centre > mid) target = i
+    }
+    return target
+}
+
+/**
+ * Horizontal chip row where a long-press picks a chip up and dragging sideways reorders it (haptic tick on
+ * pick-up, the chip follows the finger, the others slide aside). [onMove] is called once, on release. A short tap
+ * still calls [onSelect], and the row scrolls sideways when nothing is held. Kept separate from the vertical
+ * [HoldToReorderHost] on purpose.
+ */
+@Composable
+fun ReorderableChipRow(
+    count: Int,
+    selectedIndex: Int,
+    label: (Int) -> String,
+    onSelect: (Int) -> Unit,
+    onMove: (from: Int, to: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    chip: @Composable (label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val gapPx = with(LocalDensity.current) { CHIP_GAP.toPx() }
+    val widths = remember { mutableStateMapOf<Int, Float>() }
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val currentCount by rememberUpdatedState(count)
+    val currentOnMove by rememberUpdatedState(onMove)
+    val widthList = (0 until count).map { widths[it] ?: 0f }
+    val target = if (dragIndex >= 0) horizontalDragTarget(dragIndex, dragX, widthList, gapPx) else -1
+
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+        for (i in 0 until count) {
+            val held = i == dragIndex
+            // Chips between the origin and the target slot slide one slot the other way.
+            val heldSlot = (widths[dragIndex] ?: 0f) + gapPx
+            val shiftPx = when {
+                dragIndex < 0 || held -> 0f
+                dragIndex < target && i in (dragIndex + 1)..target -> -heldSlot
+                dragIndex > target && i in target until dragIndex -> heldSlot
+                else -> 0f
+            }
+            val animatedShift by animateFloatAsState(shiftPx, label = "chipShift")
+            chip(
+                label(i),
+                i == selectedIndex,
+                { onSelect(i) },
+                Modifier
+                    .zIndex(if (held) 1f else 0f)
+                    .graphicsLayer {
+                        translationX = if (held) dragX else animatedShift
+                        val scale = if (held) 1.06f else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .onSizeChanged { widths[i] = it.width.toFloat() }
+                    .pointerInput(i) {
+                        awaitEachGesture {
+                            // Initial pass: watch without consuming, so a plain tap still reaches the chip's click.
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            // Null if the finger moved (row scroll) or lifted before the long-press timeout.
+                            val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            if (i !in 0 until currentCount) return@awaitEachGesture
+                            press.consume() // no click on release after a long-press
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            dragX = 0f
+                            dragIndex = i
+                            var finished = false
+                            try {
+                                finished = drag(press.id) { change ->
+                                    change.consume()
+                                    dragX += change.positionChange().x
+                                }
+                            } finally {
+                                // Also runs on cancellation: reset without moving.
+                                val list = (0 until currentCount).map { widths[it] ?: 0f }
+                                val to = if (finished) horizontalDragTarget(i, dragX, list, gapPx) else i
+                                dragIndex = -1
+                                dragX = 0f
+                                if (finished && to != i) currentOnMove(i, to)
+                            }
+                        }
+                    }
+            )
+        }
+    }
+}
+
+private val CHIP_GAP = 8.dp
 
 @Preview(showBackground = true, heightDp = 260)
 @Composable

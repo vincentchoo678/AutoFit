@@ -25,8 +25,11 @@ fun profileSubtitle(profile: UserProfile): String {
 }
 
 /** "<Muscle group>, <equipment>"; just the name's known half if the library entry is missing. */
-fun exerciseDetailLine(muscleGroup: String?, equipment: String?): String =
-    listOfNotNull(muscleGroup, equipment).joinToString(", ")
+fun exerciseDetailLine(muscleGroup: String?, equipment: String?): String {
+    // Cardio seeds have muscle group "Cardio" AND equipment "Cardio": say it once.
+    val equip = equipment?.takeUnless { muscleGroup != null && it.equals(muscleGroup, ignoreCase = true) }
+    return listOfNotNull(muscleGroup, equip).joinToString(", ")
+}
 
 /** "5 exercises, 16 sets, all verified". True for AI and custom routines: both are library-only by construction. */
 fun previewFooter(day: RoutineDay): String {

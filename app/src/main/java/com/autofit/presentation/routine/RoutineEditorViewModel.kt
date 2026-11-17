@@ -61,9 +61,39 @@ data class RoutineEditorUiState(
     /** Set after saving a NEW routine, so the Routine tab can ask "Make it active?". */
     val created: SaveResult? = null,
     val createdName: String = "",
-    /** The draft was built from the user's history and is not saved yet: the editor says "Review your routine". */
-    val isFromHistory: Boolean = false
-)
+    /** NEW = blank builder, EDIT = a saved routine, HISTORY = an unsaved draft built from the user's history. */
+    val mode: EditorMode = EditorMode.NEW
+) {
+    /** The draft was built from the user's history and is not saved yet. */
+    val isFromHistory: Boolean get() = mode == EditorMode.HISTORY
+}
+
+enum class EditorMode { NEW, EDIT, HISTORY }
+
+/** "New routine" / "Edit routine" / "Review your routine". */
+fun editorTitle(mode: EditorMode): String = when (mode) {
+    EditorMode.NEW -> "New routine"
+    EditorMode.EDIT -> "Edit routine"
+    EditorMode.HISTORY -> "Review your routine"
+}
+
+/**
+ * Gentle reminders need something to judge: never in NEW mode, and not for an empty draft (it only produced
+ * "Chest (0, aim for 12-18)" for every group).
+ */
+fun showGentleReminders(mode: EditorMode, draft: GeneratedRoutine): Boolean =
+    mode != EditorMode.NEW && draft.days.any { it.exercises.isNotEmpty() }
+
+/** The selected day after moving [from] to [to]: it follows the moved day; an out-of-range move changes nothing. */
+fun selectionAfterDayMove(from: Int, to: Int, dayCount: Int, current: Int): Int =
+    if (from in 0 until dayCount && to in 0 until dayCount) {
+        when {
+            current == from -> to
+            from < to && current in (from + 1)..to -> current - 1
+            from > to && current in to until from -> current + 1
+            else -> current
+        }
+    } else current
 
 private fun blankRoutine() = GeneratedRoutine(
     routineName = "My routine",
@@ -107,7 +137,11 @@ class RoutineEditorViewModel(
                     isLoading = false,
                     draft = start,
                     isDirty = start != original,
-                    isFromHistory = fromHistory,
+                    mode = when {
+                        loaded != null -> EditorMode.EDIT
+                        fromHistory -> EditorMode.HISTORY
+                        else -> EditorMode.NEW
+                    },
                     allExercises = masterExerciseRepository.getAll().sortedBy { m -> m.name.lowercase() },
                     // No profile -> treat as GYM (everything available).
                     availableEquipment = profile?.availableEquipment ?: Equipment.GYM_ALL,
@@ -144,9 +178,13 @@ class RoutineEditorViewModel(
     /** Moves the selected day one place earlier (-1) or later (+1); the selection follows it. */
     fun moveSelectedDay(delta: Int) {
         val from = _uiState.value.selectedDayIndex
-        val to = from + delta
+        moveDay(from, from + delta)
+    }
+
+    /** Drag-drop and the menu both land here. Exercises travel with their day. */
+    fun moveDay(from: Int, to: Int) {
         editSelecting({ it.moveDay(from, to) }) { updated, current ->
-            if (to in updated.days.indices && from in updated.days.indices) to else current
+            selectionAfterDayMove(from, to, updated.days.size, current)
         }
     }
 
