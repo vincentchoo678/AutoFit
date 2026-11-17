@@ -82,7 +82,8 @@ class WorkoutViewModelTest {
         resumeId: Long? = null,
         workoutRepo: WorkoutRepository = rig.workouts,
         readinessRepo: ReadinessRepository = rig.readiness,
-        signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None
+        signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None,
+        level: ExperienceLevel = ExperienceLevel.CONSISTENT
     ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
@@ -90,7 +91,7 @@ class WorkoutViewModelTest {
             routineId = 1L,
             resumeWorkoutId = resumeId,
             plannedExercises = planned,
-            experienceLevel = ExperienceLevel.CONSISTENT,
+            experienceLevel = level,
             workoutRepository = workoutRepo,
             assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo, override = signalOverride),
             finishWorkout = FinishWorkoutUseCase(workoutRepo, readinessRepo),
@@ -382,6 +383,120 @@ class WorkoutViewModelTest {
         val ex = viewModel(rig, listOf(plan(dumbbellPress)), signalOverride = greenAssessment()).uiState.value.exercises[0]
         // Demo Green: the readiness rule alone (an increase), not the 45-day reduction.
         assertEquals(OverloadActionType.INCREASE_LOAD, ex.prescription!!.actionType)
+    }
+
+    // ---------------------------------------------------------------- set-adjust
+
+    /** Types weight, reps and RIR into a set and ticks it. Plan: 6-10 reps, target RIR 2. */
+    private fun WorkoutViewModel.logSet(set: Int, kg: String, reps: String, rir: String, exercise: Int = 0) {
+        onSetFieldChanged(exercise, set, SetField.WEIGHT, kg)
+        onSetFieldChanged(exercise, set, SetField.REPS, reps)
+        onSetFieldChanged(exercise, set, SetField.RIR, rir)
+        onToggleSet(exercise, set)
+    }
+
+    private fun WorkoutViewModel.ex(i: Int = 0) = uiState.value.exercises[i]
+
+    @Test fun setAdjust_hardSet_suggestsLower_andApplyChangesOnlyTheNotDoneSets() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        vm.logSet(1, "87.5", "6", "0")
+        val pending = vm.ex().setAdjust!!
+        assertEquals(1, pending.setNumber)
+        assertEquals(82.5f, pending.adjustment.newKg, 0f)
+        assertEquals("That set was harder than planned. Lower the remaining sets to 82.5 kg?", setAdjustPrompt(pending.adjustment))
+
+        vm.onApplySetAdjust(0)
+        val rows = vm.ex().rows
+        assertEquals("the ticked set is untouched", "87.5", rows[0].kgText)
+        assertTrue(rows[0].isDone)
+        assertEquals(listOf("82.5", "82.5"), rows.drop(1).map { it.kgText })
+        assertEquals("reps and RIR are untouched", listOf("6", "6"), rows.drop(1).map { it.repsText })
+        assertNull(vm.ex().setAdjust)
+        assertEquals(1, vm.ex().adjustSteps)
+        assertEquals("nothing is logged by Apply itself", 1, rig.workouts.logSetCalls.size)
+    }
+
+    @Test fun setAdjust_afterApply_aLaterTickLogsTheAppliedWeight_notSetOnesGhost() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        vm.logSet(1, "87.5", "6", "0")
+        vm.onApplySetAdjust(0)
+        vm.onToggleSet(0, 2) // no typing: the row already holds the applied weight
+        assertEquals(82.5f, rig.workouts.logSetCalls.single { it.setNumber == 2 }.weightKg, 0f)
+        // A blank not-done row gets the applied weight too (set 3 cleared before Apply).
+        val rig2 = Rig()
+        val vm2 = viewModel(rig2, listOf(plan(dumbbellPress)))
+        vm2.logSet(1, "87.5", "6", "0")
+        vm2.onSetFieldChanged(0, 3, SetField.WEIGHT, "")
+        vm2.onApplySetAdjust(0)
+        assertEquals("82.5", vm2.ex().rows[2].kgText)
+        vm2.onToggleSet(0, 3)
+        assertEquals(82.5f, rig2.workouts.logSetCalls.single { it.setNumber == 3 }.weightKg, 0f)
+    }
+
+    @Test fun setAdjust_dismissSilencesTheExerciseForTheWorkout() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)))
+        vm.logSet(1, "87.5", "6", "0")
+        assertNotNull(vm.ex().setAdjust)
+        vm.onDismissSetAdjust(0)
+        assertNull(vm.ex().setAdjust)
+        vm.logSet(2, "87.5", "6", "0") // just as hard again
+        assertNull(vm.ex().setAdjust)
+    }
+
+    @Test fun setAdjust_untickRemovesThePendingSuggestion_andANewTickReplacesIt() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)))
+        vm.logSet(1, "87.5", "6", "0")
+        assertNotNull(vm.ex().setAdjust)
+        vm.onToggleSet(0, 1) // untick the set that caused it
+        assertNull(vm.ex().setAdjust)
+        vm.logSet(1, "87.5", "6", "0")
+        assertEquals(1, vm.ex().setAdjust!!.setNumber)
+        vm.logSet(2, "82.5", "8", "2") // a normal set: the old suggestion is replaced (by nothing)
+        assertNull(vm.ex().setAdjust)
+    }
+
+    @Test fun setAdjust_atMostTwoAppliedStepsPerExercise() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress, sets = 4)))
+        vm.logSet(1, "87.5", "6", "0"); vm.onApplySetAdjust(0)
+        vm.logSet(2, "82.5", "6", "0"); vm.onApplySetAdjust(0)
+        assertEquals(2, vm.ex().adjustSteps)
+        vm.logSet(3, "77.5", "6", "0")
+        assertNull("a third step is not offered", vm.ex().setAdjust)
+    }
+
+    @Test fun setAdjust_easySetOnAGreenDay_suggestsRaise_butNotOnYellow() = runTest(main.dispatcher) {
+        val green = viewModel(Rig(), listOf(plan(dumbbellPress)), signalOverride = greenAssessment())
+        green.logSet(1, "40", "8", "5")
+        assertEquals(41.25f, green.ex().setAdjust!!.adjustment.newKg, 0f)
+        assertTrue(setAdjustPrompt(green.ex().setAdjust!!.adjustment).contains("Raise the remaining sets to 41.25 kg?"))
+        val yellow = viewModel(Rig(), listOf(plan(dumbbellPress))) // no data: Yellow
+        yellow.logSet(1, "40", "8", "5")
+        assertNull(yellow.ex().setAdjust)
+    }
+
+    @Test fun setAdjust_warmupTicksNeverSuggest() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(bench)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "100") // plans warm-ups
+        val warmup = vm.ex().warmups.firstOrNull()
+        if (warmup != null) vm.onToggleWarmup(0, warmup.id)
+        assertNull(vm.ex().setAdjust)
+    }
+
+    @Test fun setAdjust_simplifiedMode_repsRuleOnly_andNoRirInTheText() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)), level = ExperienceLevel.NEW)
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "40")
+        vm.onSetFieldChanged(0, 1, SetField.REPS, "4") // below the 6-10 range
+        vm.onToggleSet(0, 1)
+        val adj = vm.ex().setAdjust!!.adjustment
+        assertEquals(37.5f, adj.newKg, 0f)
+        assertFalse(setAdjustPrompt(adj), setAdjustPrompt(adj).contains("RIR", ignoreCase = true))
+        // In range with the default (hidden) RIR text: nothing fires, because RIR is never used here.
+        val vm2 = viewModel(Rig(), listOf(plan(dumbbellPress)), level = ExperienceLevel.NEW)
+        vm2.onSetFieldChanged(0, 1, SetField.WEIGHT, "40")
+        vm2.onToggleSet(0, 1)
+        assertNull(vm2.ex().setAdjust)
     }
 
     // ---------------------------------------------------------------- swap

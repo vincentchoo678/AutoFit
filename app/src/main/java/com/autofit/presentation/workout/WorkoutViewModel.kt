@@ -18,7 +18,9 @@ import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.overload.LoadableSettings
+import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.overload.daysBetween
+import com.autofit.domain.overload.suggestSetAdjustment
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
@@ -118,6 +120,9 @@ data class CardioUiState(
  */
 data class WarmupRowUiState(val id: Long, val label: String, val step: WarmupStep, val isDone: Boolean = false)
 
+/** A suggestion and the set whose tick caused it (unticking that set removes the suggestion). */
+data class PendingSetAdjust(val setNumber: Int, val adjustment: SetAdjustment)
+
 data class ActiveExerciseUiState(
     val exercise: MasterExercise,
     val targetSets: Int,
@@ -147,7 +152,13 @@ data class ActiveExerciseUiState(
     /** The routine item this fills (own name if planned, the original's name if swapped in, null if added). */
     val templateName: String? = null,
     /** Simplified mode: the one-tap "How did that feel?" answer for this exercise (null = not rated). */
-    val effortTap: EffortTap? = null
+    val effortTap: EffortTap? = null,
+    /** In-session suggestion for the not-done sets (set-adjust). Memory only: a process death may lose it, which is fine. */
+    val setAdjust: PendingSetAdjust? = null,
+    /** Accepted suggestions so far (max [AutoFitConstants.SET_ADJUST_MAX_STEPS] per exercise per workout). */
+    val adjustSteps: Int = 0,
+    /** The user tapped Dismiss: no more suggestions for this exercise in this workout. */
+    val adjustDismissed: Boolean = false
 ) {
     /** True once something of this exercise is ticked (a working set, or the cardio card). */
     val anyDone: Boolean get() = cardio?.isDone ?: rows.any { it.isDone }
@@ -726,6 +737,8 @@ class WorkoutViewModel(
         if (row.isDone) {
             // UNTICK = undo: remove the saved set and stop its rest timer.
             updateRow(exerciseIndex, setNumber) { it.copy(isDone = false) }
+            // The suggestion this tick caused is gone with it.
+            updateExercise(exerciseIndex) { ex -> if (ex.setAdjust?.setNumber == setNumber) ex.copy(setAdjust = null) else ex }
             if (state.restTimer?.exerciseIndex == exerciseIndex && state.restTimer.setNumber == setNumber) {
                 cancelRest()
             }
@@ -748,8 +761,28 @@ class WorkoutViewModel(
         parsed as SetInputResult.Valid
         restNotifier.dismissAlert() // a "Rest over" alert is done with once the next set is ticked
 
+        // Set-adjust: the set just saved may suggest a different weight for the not-done sets. Working sets only (this path
+        // is never taken by warm-ups or cardio). Simplified mode types no RIR, so only the reps rule can fire there.
+        val suggestion = if (exerciseState.adjustDismissed) null else suggestSetAdjustment(
+            loggedKg = parsed.weightKg,
+            loggedReps = parsed.reps,
+            loggedRir = if (simplified) null else parsed.rir,
+            targetRir = exerciseState.targetRir,
+            repMin = exerciseState.repRangeLow,
+            repMax = exerciseState.repRangeHigh,
+            readiness = readinessLevel,
+            isDeload = assessment?.isDeload ?: false,
+            remainingSets = exerciseState.rows.count { !it.isDone && it.setNumber != setNumber },
+            stepsAlreadyApplied = exerciseState.adjustSteps,
+            loadable = if (Equipment.BARBELL in exerciseState.exercise.requiredEquipment) {
+                LoadableSettings(settings.barWeightKg, settings.availablePlatesKg)
+            } else null
+        )
+
         updateExercise(exerciseIndex) { ex ->
             ex.copy(
+                // A new tick replaces any pending suggestion (a null result clears it).
+                setAdjust = suggestion?.let { PendingSetAdjust(setNumber, it) },
                 rows = ex.rows.map { r ->
                     when {
                         r.setNumber == setNumber -> r.copy(isDone = true, errorField = null, kgText = effectiveKgText)
@@ -787,6 +820,30 @@ class WorkoutViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Apply: every NOT-done set of this exercise gets the suggested weight as real text (so no grey ghost from set 1 can
+     * override it); reps and RIR are untouched and nothing is saved until a set is ticked, like any typed weight.
+     */
+    fun onApplySetAdjust(exerciseIndex: Int) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { ex ->
+            val pending = ex.setAdjust ?: return@updateExercise ex
+            val text = formatNumber(pending.adjustment.newKg)
+            ex.copy(
+                rows = ex.rows.map { if (it.isDone) it else it.withField(SetField.WEIGHT, text) },
+                setAdjust = null,
+                adjustSteps = ex.adjustSteps + 1
+            )
+        }
+        refreshWarmups() // the working weight may have changed if set 1 was not ticked yet
+    }
+
+    /** Dismiss: no more suggestions for this exercise in this workout. */
+    fun onDismissSetAdjust(exerciseIndex: Int) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { it.copy(setAdjust = null, adjustDismissed = true) }
     }
 
     /**

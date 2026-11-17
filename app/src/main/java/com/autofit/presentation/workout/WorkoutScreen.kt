@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import com.autofit.domain.overload.SetAdjustment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -175,7 +176,10 @@ class WorkoutActions(
     val onEffortTap: (exercise: Int, tap: com.autofit.domain.model.EffortTap) -> Unit = { _, _ -> },
     /** Edit mode: Save, and the "Date and time" row (opens the existing edit-times sheet). */
     val onSave: () -> Unit = {},
-    val onEditTimes: () -> Unit = {}
+    val onEditTimes: () -> Unit = {},
+    /** Live session only: accept or dismiss the "lower / raise the remaining sets" suggestion of one exercise. */
+    val onApplySetAdjust: (exercise: Int) -> Unit = {},
+    val onDismissSetAdjust: (exercise: Int) -> Unit = {}
 )
 
 @Composable
@@ -339,7 +343,9 @@ fun WorkoutScreen(
             onCardioEffort = viewModel::onCardioEffortChanged,
             onToggleCardio = viewModel::onToggleCardio,
             onRemoveExercise = viewModel::onRemoveExercise,
-            onUndoRemove = viewModel::onUndoRemove
+            onUndoRemove = viewModel::onUndoRemove,
+            onApplySetAdjust = viewModel::onApplySetAdjust,
+            onDismissSetAdjust = viewModel::onDismissSetAdjust
         ),
         modifier = modifier
     )
@@ -488,7 +494,9 @@ fun WorkoutBody(
                         onSwap = { actions.onSwap(index) },
                         onRemove = { actions.onRemoveExercise(index) },
                         onAdjustRest = actions.onAdjustRest,
-                        onSkipRest = actions.onSkipRest
+                        onSkipRest = actions.onSkipRest,
+                        onApplySetAdjust = { actions.onApplySetAdjust(index) },
+                        onDismissSetAdjust = { actions.onDismissSetAdjust(index) }
                     )
                 }
                 if (state.exercises.isEmpty()) {
@@ -597,7 +605,9 @@ private fun ExerciseBlock(
     onSwap: () -> Unit,
     onRemove: () -> Unit,
     onAdjustRest: (Int) -> Unit,
-    onSkipRest: () -> Unit
+    onSkipRest: () -> Unit,
+    onApplySetAdjust: () -> Unit,
+    onDismissSetAdjust: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var restDialogSet by remember { mutableStateOf<Int?>(null) }
@@ -700,6 +710,9 @@ private fun ExerciseBlock(
         if (!editMode) {
             PrescriptionBox(state, isBodyweight, readiness)
 
+            // Set-adjust: nothing changes without a tap on Apply.
+            state.setAdjust?.let { SetAdjustPrompt(it.adjustment, onApplySetAdjust, onDismissSetAdjust) }
+
             Text(
                 // Simplified mode: "3 sets of 10-12 reps", no RIR.
                 targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, if (simplified) null else state.targetRir),
@@ -747,6 +760,23 @@ private fun ExerciseBlock(
         if (effortRowVisible) EffortRow(selected = state.effortTap, onTap = onEffortTap)
 
         TextAction(if (editMode) "+ Add set" else addSetLabel(state.restSeconds), onClick = onAddSet)
+    }
+}
+
+/** One line under the prescription card with Apply and Dismiss; the whole block is one TalkBack description. */
+@Composable
+private fun SetAdjustPrompt(adjustment: SetAdjustment, onApply: () -> Unit, onDismiss: () -> Unit) {
+    val prompt = setAdjustPrompt(adjustment)
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$prompt Actions: Apply, Dismiss." },
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(prompt, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 48 dp minimum touch targets.
+            TextAction("Apply", onClick = onApply, modifier = Modifier.heightIn(min = 48.dp))
+            TextAction("Dismiss", onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp))
+        }
     }
 }
 

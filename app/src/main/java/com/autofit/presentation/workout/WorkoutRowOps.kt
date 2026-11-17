@@ -1,5 +1,7 @@
 package com.autofit.presentation.workout
 
+import com.autofit.domain.overload.AdjustDirection
+import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.workout.SetField
 
 // Pure row transformations shared by the live session (WorkoutViewModel) and edit mode (EditWorkoutViewModel), so the
@@ -25,6 +27,15 @@ fun ghostSourceFor(rows: List<SetRowUiState>, setNumber: Int): SetRowUiState? {
     val row = rows.firstOrNull { it.setNumber == setNumber } ?: return null
     if (row.isDone || row.kgText.isNotBlank()) return null
     return rows.filter { it.setNumber < setNumber && it.kgText.isNotBlank() }.maxByOrNull { it.setNumber }
+}
+
+/**
+ * The set-adjust sentence: "That set was harder than planned. Lower the remaining sets to 82.5 kg?". The reason text
+ * comes from the domain and never mentions RIR, so simplified mode can show it as is.
+ */
+fun setAdjustPrompt(adjustment: SetAdjustment): String {
+    val verb = if (adjustment.direction == AdjustDirection.DOWN) "Lower" else "Raise"
+    return "${adjustment.reason} $verb the remaining sets to ${formatNumber(adjustment.newKg)} kg?"
 }
 
 /** "+ Add set": a new unticked row that copies the last row's texts (or the exercise defaults when there is none). */

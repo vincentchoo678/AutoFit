@@ -109,6 +109,18 @@ object AutoFitConstants {
     /** "It has been N days" insight threshold. */
     const val INSIGHT_GAP_DAYS = 7
 
+    // ---- Set adjust (suggest a new weight for the remaining sets from the set just logged) ----
+    /** DOWN when the logged RIR is more than this far BELOW target (the same gap that makes readiness Red). */
+    const val SET_ADJUST_HARD_RIR_GAP = 1.0f
+
+    /** UP (Green only) when the logged RIR is at least this far ABOVE target. */
+    const val SET_ADJUST_EASY_RIR_GAP = 2.0f
+    const val SET_ADJUST_DOWN_PERCENT = -5.0f
+    const val SET_ADJUST_UP_PERCENT = 2.5f
+
+    /** Accepted suggestions per exercise per workout. */
+    const val SET_ADJUST_MAX_STEPS = 2
+
     // ---- Long break (days since the previous session of THIS exercise) ----
     /** From this many days away, Green/Yellow hold last time's weight and reps (strength is roughly kept for 2-3 weeks). */
     const val LAYOFF_HOLD_DAYS = 14

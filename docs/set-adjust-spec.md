@@ -41,6 +41,9 @@ Returns null when `remainingSets == 0`, `loggedKg <= 0`, or `stepsAlreadyApplied
   with **Apply** and **Dismiss**. Nothing changes without a tap. Min touch target 48 dp; TalkBack reads the sentence and both actions.
 - **Apply**: every NOT-done set of that exercise gets the new kg text (reps and RIR untouched); the Plates sheet follows; the
   suggestion disappears; `stepsAlreadyApplied` + 1. A later set may suggest again (max 2 applied steps per exercise per workout).
+- **set-weight-fill (commit c430602)**: Apply writes real kg text into the not-done rows, so no grey ghost is left to override it.
+  A blank not-done row gets the new kg too. Use the existing `withRow`/`withField` helpers in `WorkoutRowOps.kt`; check with a
+  ViewModel test that after Apply a later tick logs the applied weight, not set 1's ghost.
 - **Dismiss**: no more suggestions for that exercise in this workout.
 - Unticking the set that caused a pending suggestion removes it. A new tick replaces a pending suggestion.
 - Simplified mode: only the reps rule can fire (no typed RIR), wording without "RIR". First-time exercises: allowed (it corrects a
