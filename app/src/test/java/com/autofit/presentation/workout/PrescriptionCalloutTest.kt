@@ -37,6 +37,14 @@ class PrescriptionCalloutTest {
         )
     }
 
+    @Test fun overshootHold_titleIsSameAsLastTime_reasonLineCarriesTheNewSentence() {
+        val why = "Last time was harder than planned: same weight today."
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 87.5 kg", why),
+            buildPrescriptionCallout(info(OverloadActionType.MAINTAIN, 0f, 87.5f, 87.5f), why, false, false)
+        )
+    }
+
     @Test fun yellow_targetMet_addsOneRep() {
         assertEquals(
             PrescriptionCallout.Flagged("Same as last time: 80.0 kg, add one rep", reason),

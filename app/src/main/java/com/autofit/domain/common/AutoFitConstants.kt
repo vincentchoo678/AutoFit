@@ -109,6 +109,13 @@ object AutoFitConstants {
     /** "It has been N days" insight threshold. */
     const val INSIGHT_GAP_DAYS = 7
 
+    /**
+     * A Green day never raises load from a reference set whose known RIR was MORE than this far below target (strict).
+     * Same gap as [SET_ADJUST_HARD_RIR_GAP], so the in-session prompt and the next session agree. A conservative design
+     * default, not a cited value.
+     */
+    const val OVERSHOOT_HOLD_RIR_GAP = 1.0f
+
     // ---- Set adjust (suggest a new weight for the remaining sets from the set just logged) ----
     /** DOWN when the logged RIR is more than this far BELOW target (the same gap that makes readiness Red). */
     const val SET_ADJUST_HARD_RIR_GAP = 1.0f

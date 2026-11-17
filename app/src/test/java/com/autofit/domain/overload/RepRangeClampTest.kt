@@ -99,9 +99,15 @@ class RepRangeClampTest {
 
     @Test fun g_lastSetInsideTheRange_isUnchanged_forEveryReadiness() {
         for (reps in listOf(6, 8, 10)) for (level in ReadinessLevel.entries) {
-            // lastRirAchieved 0 < target, so Yellow holds and the Yellow cap is not involved.
-            val l = log(100f, reps)
-            assertEquals(CalculateProgressiveOverloadUseCase()(l, level), run(l, 6, 10, level))
+            // overshoot-hold (owner-approved): logged RIR 0.5 = exactly 1.0 under the 1.5 target. The overshoot hold is strict
+            // (a gap of exactly 1.0 does not hold), so Green still increases like the plain rule; and 0.5 < target keeps
+            // Yellow on its "hold" branch, so the Yellow cap at the top of the range stays out of this comparison.
+            val l = log(100f, reps).copy(lastRirAchieved = 0.5f)
+            val onBoundary = listOf(PreviousSet(1, 100f, reps, 0.5f))
+            assertEquals(
+                CalculateProgressiveOverloadUseCase()(l, level),
+                use(l, onBoundary, false, 6, 10, l.targetRir, level)!!
+            )
         }
     }
 

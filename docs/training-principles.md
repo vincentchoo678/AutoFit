@@ -102,6 +102,14 @@ weight and reps (no increase, no extra rep). At 28 days or more they take 10% of
 (their cut is already larger; the two are never stacked), and bodyweight rep exercises only hold their reps, never lose them.
 Example: 3 x 40 kg x 10 comes back as 40 x 10 after 15 days and about 36.25 x 10 after 30 days. Demo mode skips this rule.
 
+**On the phone: a reference set that was clearly too hard never earns an increase (local maths).** If the reference set's logged RIR was
+MORE than 1.0 under the routine's target (for example RIR 0 against a target of 1.5), a Green day holds the same weight and reps instead of
+adding load ("Last time was harder than planned: same weight today."). It is the same gap the in-session "lower the remaining sets?" prompt
+uses, so the prompt and the next session agree, and it is a conservative design default rather than a cited value. A gap of exactly 1.0 does
+not hold, a blank RIR counts as on target, and Yellow, Red, deload, re-based sets, beginner rep-completion and bodyweight rep work are
+unchanged (rep-only work has no overshoot brake yet). The long-break rule still runs after it and wins.
+Example: 87.5 x 6 at RIR 0, then 82.5 x 6 twice, gives 87.5 x 6 on a Green day (not 90 x 6).
+
 **On the phone: Green never prescribes "no progress".** Weights round to 1.25 kg, so on light loads (about 25 kg and under for
 the Consistent tier) a +2.5% step can round back to the same weight. When that happens: below the top of the rep range the
 phone keeps the weight and adds one rep (20 kg x 10 becomes 20 kg x 11); at the top of the range it adds one 1.25 kg step and

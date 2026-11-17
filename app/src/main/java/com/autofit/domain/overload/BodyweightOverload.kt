@@ -189,11 +189,29 @@ class PrescribeOverloadUseCase(
         val rebased = if (beginner == null && source.lastWeightKg > 0f && (source.lastReps < repMin || source.lastReps > rangeTop)) {
             rebaseIntoRange(source, repMin, rangeTop, targetRir)
         } else null
-        val readinessResult = when {
+        val weightedResult = when {
             beginner != null -> beginner
             rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness)
             else -> capYellowAtRangeTop(weighted(base, readiness), base, readiness, repMax)
         }
+        // Overshoot hold: a reference set that was clearly harder than planned must not earn an increase. Yellow already
+        // holds on a missed RIR; Green had a bonus for easy sets but no brake for hard ones. Only a KNOWN RIR counts
+        // (unknown = on target), re-based and beginner results are untouched, and it runs before the stall guard, the
+        // snap and the long-break rule (which still wins).
+        val referenceRir = reference?.rirAchieved
+        val readinessResult = if (
+            beginner == null && rebased == null && readiness == ReadinessLevel.GREEN &&
+            weightedResult.actionType == OverloadActionType.INCREASE_LOAD &&
+            referenceRir != null && referenceRir < targetRir - AutoFitConstants.OVERSHOOT_HOLD_RIR_GAP
+        ) {
+            weightedResult.copy(
+                actionType = OverloadActionType.MAINTAIN,
+                recommendedWeightKg = base.lastWeightKg,
+                recommendedReps = base.lastReps,
+                percentChange = 0f,
+                rationale = "Last time was harder than planned: same weight today."
+            )
+        } else weightedResult
         // Long break comes AFTER the readiness rule and BEFORE rounding / the barbell snap (reductions snap down).
         val topSets = previousSets.filter { it.weightKg == (previousSets.maxOfOrNull { s -> s.weightKg } ?: 0f) }
         val held = when {

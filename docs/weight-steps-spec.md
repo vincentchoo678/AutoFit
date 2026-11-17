@@ -26,6 +26,13 @@ Only barbells snap to loadable weights. Everything else rounds to 1.25 kg, so th
   and the Green stall guard ("one step" = this step). Pass the step through `PrescribeOverloadUseCase`; the Demo preview must pass it too.
 - Do not change how a dumbbell weight is interpreted (per dumbbell or total): keep what the app does today and state it in the report.
 
+### 2b. Barbell hold never rounds up (added 17 Nov from overshoot-hold-report.md)
+`toLoadableBarbellWeight` (`LoadableWeight.kt`) maps MAINTAIN / INCREASE_REPS to `nearest(last)` when the last weight is not loadable with
+the user's plates. With bar 20 and plates 20/10/5/2.5, a logged 88.75 kg "hold" becomes 90 kg: an increase labelled as a hold (it can
+follow an overshoot-hold or a long-break hold). Change: when no loadable weight equals the last weight, take the largest loadable weight
+NOT above it (88.75 -> 85, 87.5 -> 85 as today). Tests: 88.75 -> 85, 87.5 -> 85, 90 -> 90; INCREASE_LOAD and REDUCE_LOAD unchanged.
+If an existing test asserts the up-snap, STOP and list it.
+
 ## 3. Expected numbers (CONSISTENT, range 8-12, RIR on target)
 | Step | Previous | Readiness | Expected |
 |---|---|---|---|

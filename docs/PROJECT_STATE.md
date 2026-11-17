@@ -82,6 +82,8 @@ Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchiev
   reps of the sets at that weight, lowest known RIR (`referenceSet`, applied once in `PrescribeOverloadUseCase.compute`; the card's
   "previous" weight is the reference weight). Green never stalls on light weights: if rounding returns the same weight, add one rep (below
   the top of the range) or one 1.25 kg step with reps back to the range minimum (at the top). Added 17 Nov (progression-fix).
+  Overshoot hold (17 Nov): Green holds weight and reps when the reference set's KNOWN RIR is more than 1.0 under target
+  (`OVERSHOOT_HOLD_RIR_GAP`, strict; same gap as the set-adjust prompt); not applied to Yellow/Red, re-based, beginner or bodyweight-reps paths.
 - Experience levels NEW / SOME / RETURNING / CONSISTENT (first three use the BEGINNER tier). NEW and SOME never see RIR (unless "Show RIR
   (advanced)"): rep-completion progression (`prescribeBeginner`) and an optional Easy / Good / Hard tap stored as RIR 3 / 2 / 0
   (`rirSource = EFFORT_TAP`). A "no data" Yellow does not freeze beginner progression.
