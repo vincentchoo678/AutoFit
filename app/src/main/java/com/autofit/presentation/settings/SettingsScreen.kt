@@ -146,6 +146,14 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setBarWeightKg(kg) }
     }
 
+    fun setDumbbellStep(kg: Float) {
+        viewModelScope.launch { repository.setDumbbellStepKg(kg) }
+    }
+
+    fun setMachineStep(kg: Float) {
+        viewModelScope.launch { repository.setMachineStepKg(kg) }
+    }
+
     fun setTheme(choice: ThemeChoice) {
         viewModelScope.launch { repository.setTheme(choice) }
     }
@@ -200,6 +208,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onRestNotifications = viewModel::setRestNotifications,
             onTheme = viewModel::setTheme,
             onShowRirAdvanced = viewModel::setShowRirAdvanced,
+            onDumbbellStep = viewModel::setDumbbellStep,
+            onMachineStep = viewModel::setMachineStep,
             notificationsBlocked = notificationsBlocked,
             demo = demo,
             // Debug builds only: the log exists only there.
@@ -233,6 +243,8 @@ fun SettingsContent(
     onRestNotifications: (Boolean) -> Unit = {},
     onTheme: (ThemeChoice) -> Unit = {},
     onShowRirAdvanced: (Boolean) -> Unit = {},
+    onDumbbellStep: (Float) -> Unit = {},
+    onMachineStep: (Float) -> Unit = {},
     notificationsBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {},
     /** Non-null only in debug builds: shares the AI token log. */
@@ -361,6 +373,28 @@ fun SettingsContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AutoFitConstants.DEFAULT_PLATES_KG.forEach { plate ->
                     ChoiceChip("${formatPlate(plate)} kg", selected = plate in settings.availablePlatesKg, onClick = { onTogglePlate(plate) })
+                }
+            }
+        }
+        SectionDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Dumbbell step", style = MaterialTheme.typography.titleMedium)
+            Text("Smallest weight jump on your dumbbells.", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoFitConstants.DUMBBELL_STEP_OPTIONS_KG.sorted().forEach { kg ->
+                    ChoiceChip("${formatPlate(kg.toDouble())} kg", selected = settings.dumbbellStepKg == kg, onClick = { onDumbbellStep(kg) })
+                }
+            }
+        }
+        SectionDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Machine and cable step", style = MaterialTheme.typography.titleMedium)
+            Text("Smallest weight jump on a machine stack or cable.", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoFitConstants.MACHINE_STEP_OPTIONS_KG.forEach { kg ->
+                    ChoiceChip("${formatPlate(kg.toDouble())} kg", selected = settings.machineStepKg == kg, onClick = { onMachineStep(kg) })
                 }
             }
         }

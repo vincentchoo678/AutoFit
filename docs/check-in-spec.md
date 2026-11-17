@@ -39,4 +39,9 @@ not on resume, not in Demo mode.
 1. Start a workout: the sheet appears. "Run down" -> weights are the Red values; Readiness shows the reason.
 2. Discard, change the answer to "Fresh" on Readiness, start again -> normal Green values; no second sheet.
 3. Next day (move the clock): the sheet appears again. Skip -> behaves as before this spec.
-4. Install over the previous build with `adb install -r`: existing data intact (migration).
+4. On emulator-5556 FIRST (with a few finished workouts on it): install over the previous build with `adb install -r`: existing data intact (migration).
+5. emulator-5554 (real data) only after step 4 passes AND `MigrationTest` passes. Back up first (owner, PowerShell; the redirect runs on the
+   device, so the file is not corrupted by PowerShell):
+   `adb -s emulator-5554 shell "run-as com.autofit cat databases/autofit.db > /sdcard/Download/autofit-backup.db"`
+   (repeat for `autofit.db-wal` and `autofit.db-shm` if they exist), then `adb -s emulator-5554 pull /sdcard/Download/autofit-backup.db docs/private/`.
+   Then `adb -s emulator-5554 install -r` the debug APK and check History still shows 462+ workouts. Never uninstall or `pm clear`.

@@ -46,6 +46,13 @@ class LoadableWeightTest {
     @Test fun maintain_unloadableLast_tieGoesToTheLighter() = assertEquals(80f, load(MAINTAIN, 81.25f, 81.25f))
     @Test fun increaseReps_behavesLikeMaintain() = assertEquals(80f, load(INCREASE_REPS, 80f, 80f))
 
+    // 2b. A hold never rounds up (bar 20, plates 20/10/5/2.5 -> loadable every 5 kg)
+    private val noSmallPlates = LoadableSettings(20.0, listOf(20.0, 10.0, 5.0, 2.5))
+    @Test fun hold_88_75_snapsDownTo85() = assertEquals(85f, load(MAINTAIN, 88.75f, 88.75f, noSmallPlates))
+    @Test fun hold_87_5_snapsDownTo85() = assertEquals(85f, load(MAINTAIN, 87.5f, 87.5f, noSmallPlates))
+    @Test fun hold_90_staysAt90() = assertEquals(90f, load(MAINTAIN, 90f, 90f, noSmallPlates))
+    @Test fun increaseReps_88_75_snapsDownTo85() = assertEquals(85f, load(INCREASE_REPS, 88.75f, 88.75f, noSmallPlates))
+
     // 3. Reduce / deload
     @Test fun reduce_68_last80_gives67_5() = assertEquals(67.5f, load(REDUCE_LOAD, 68f, 80f))
     @Test fun deload_64_last80_gives65() = assertEquals(65f, load(DELOAD, 64f, 80f))

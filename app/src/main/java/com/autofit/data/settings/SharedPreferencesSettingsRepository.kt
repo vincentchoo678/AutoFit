@@ -37,6 +37,18 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setDumbbellStepKg(kg: Float) {
+        if (kg !in AutoFitConstants.DUMBBELL_STEP_OPTIONS_KG) return
+        prefs.edit().putFloat(KEY_DUMBBELL_STEP, kg).apply()
+        state.value = read()
+    }
+
+    override suspend fun setMachineStepKg(kg: Float) {
+        if (kg !in AutoFitConstants.MACHINE_STEP_OPTIONS_KG) return
+        prefs.edit().putFloat(KEY_MACHINE_STEP, kg).apply()
+        state.value = read()
+    }
+
     override suspend fun setDefaultRestCompoundSec(seconds: Int) {
         prefs.edit().putInt(KEY_REST_COMPOUND, clampRestSetting(seconds)).apply()
         state.value = read()
@@ -96,6 +108,10 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
             autoWarmups = prefs.getBoolean(KEY_AUTO_WARMUPS, defaults.autoWarmups),
             barWeightKg = prefs.getFloat(KEY_BAR_KG, defaults.barWeightKg.toFloat()).toDouble(),
             availablePlatesKg = plates ?: defaults.availablePlatesKg,
+            dumbbellStepKg = prefs.getFloat(KEY_DUMBBELL_STEP, defaults.dumbbellStepKg)
+                .takeIf { it in AutoFitConstants.DUMBBELL_STEP_OPTIONS_KG } ?: defaults.dumbbellStepKg,
+            machineStepKg = prefs.getFloat(KEY_MACHINE_STEP, defaults.machineStepKg)
+                .takeIf { it in AutoFitConstants.MACHINE_STEP_OPTIONS_KG } ?: defaults.machineStepKg,
             defaultRestCompoundSec = clampRestSetting(prefs.getInt(KEY_REST_COMPOUND, defaults.defaultRestCompoundSec)),
             defaultRestIsolationSec = clampRestSetting(prefs.getInt(KEY_REST_ISOLATION, defaults.defaultRestIsolationSec)),
             restNotifications = prefs.getBoolean(KEY_REST_NOTIFICATIONS, defaults.restNotifications),
@@ -111,6 +127,8 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_AUTO_WARMUPS = "auto_warmups"
         private const val KEY_BAR_KG = "bar_weight_kg"
         private const val KEY_PLATES = "available_plates_kg"
+        private const val KEY_DUMBBELL_STEP = "dumbbell_step_kg"
+        private const val KEY_MACHINE_STEP = "machine_step_kg"
         private const val KEY_REST_COMPOUND = "default_rest_compound_sec"
         private const val KEY_REST_ISOLATION = "default_rest_isolation_sec"
         private const val KEY_REST_NOTIFICATIONS = "rest_notifications"

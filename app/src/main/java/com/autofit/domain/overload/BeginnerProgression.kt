@@ -49,7 +49,9 @@ fun prescribeBeginner(
     readiness: ReadinessLevel,
     /** True when the readiness rests on a real signal (heart rate or an effort tap), false for "no data". */
     hasRealSignal: Boolean,
-    lastEffort: EffortTap?
+    lastEffort: EffortTap?,
+    /** Real weight step of the exercise's equipment (see weightStepFor). */
+    step: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
 ): OverloadRecommendation? {
     if (readiness == ReadinessLevel.RED) return null
     val topKg = previousSets.maxOfOrNull { it.weightKg } ?: return null
@@ -74,7 +76,6 @@ fun prescribeBeginner(
     }
     val hard = lastEffort == EffortTap.HARD
     if (allHigh && !hard) {
-        val step = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
         val raised = (topKg * (1f + AutoFitConstants.BEGINNER_LOAD_STEP_PCT / 100f) / step).roundToInt() * step
         val kg = if (raised > topKg) raised else topKg + step // never "increase" to the same number on tiny loads
         return rec(

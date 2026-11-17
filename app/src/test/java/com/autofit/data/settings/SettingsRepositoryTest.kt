@@ -74,6 +74,21 @@ class SettingsRepositoryTest {
         assertEquals(reloaded, repo.observe().first()) // observers see the write at once
     }
 
+    @Test fun weightSteps_default125_roundTrip_andIgnoreUnknownValues() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertEquals(1.25f, repo.current().dumbbellStepKg, 0f)
+        assertEquals(1.25f, repo.current().machineStepKg, 0f)
+
+        repo.setDumbbellStepKg(2f)
+        repo.setMachineStepKg(5f)
+        repo.setDumbbellStepKg(3f)  // not an option: ignored
+        repo.setMachineStepKg(0.5f) // not a machine option: ignored
+        val reloaded = SharedPreferencesSettingsRepository(prefs).current()
+        assertEquals(2f, reloaded.dumbbellStepKg, 0f)
+        assertEquals(5f, reloaded.machineStepKg, 0f)
+    }
+
     @Test fun restDefaults_are2minAnd90s_andRoundTrip() = runBlocking {
         val prefs = FakePrefs()
         val repo = SharedPreferencesSettingsRepository(prefs)

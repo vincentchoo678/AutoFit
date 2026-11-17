@@ -8,6 +8,9 @@ data class AppSettings(
     val autoWarmups: Boolean = true,
     val barWeightKg: Double = AutoFitConstants.DEFAULT_BAR_KG,
     val availablePlatesKg: List<Double> = AutoFitConstants.DEFAULT_PLATES_KG,
+    /** Smallest real jump (kg) on the user's dumbbells, and on machine stacks / cables. */
+    val dumbbellStepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+    val machineStepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
     val defaultRestCompoundSec: Int = AutoFitConstants.DEFAULT_REST_COMPOUND_SEC,
     val defaultRestIsolationSec: Int = AutoFitConstants.DEFAULT_REST_ISOLATION_SEC,
     /** Ongoing rest-timer notification + "Rest over" alert. Off = in-app only, no service. */
@@ -32,6 +35,11 @@ interface SettingsRepository {
 
     /** Callers must pass a non-empty list (see [togglePlate]); an empty list is ignored. */
     suspend fun setAvailablePlatesKg(plates: List<Double>)
+
+    /** Values outside the option lists in AutoFitConstants are ignored. */
+    suspend fun setDumbbellStepKg(kg: Float)
+
+    suspend fun setMachineStepKg(kg: Float)
 
     /** Both rest setters clamp to [AutoFitConstants.REST_SETTING_MIN_SEC]..[AutoFitConstants.REST_SETTING_MAX_SEC]. */
     suspend fun setDefaultRestCompoundSec(seconds: Int)

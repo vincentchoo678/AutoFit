@@ -221,6 +221,8 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override suspend fun setAutoWarmups(enabled: Boolean) { state.value = state.value.copy(autoWarmups = enabled) }
     override suspend fun setBarWeightKg(kg: Double) { state.value = state.value.copy(barWeightKg = kg) }
     override suspend fun setAvailablePlatesKg(plates: List<Double>) { if (plates.isNotEmpty()) state.value = state.value.copy(availablePlatesKg = plates) }
+    override suspend fun setDumbbellStepKg(kg: Float) { state.value = state.value.copy(dumbbellStepKg = kg) }
+    override suspend fun setMachineStepKg(kg: Float) { state.value = state.value.copy(machineStepKg = kg) }
     override suspend fun setDefaultRestCompoundSec(seconds: Int) { state.value = state.value.copy(defaultRestCompoundSec = seconds) }
     override suspend fun setDefaultRestIsolationSec(seconds: Int) { state.value = state.value.copy(defaultRestIsolationSec = seconds) }
     override suspend fun setRestNotifications(enabled: Boolean) { state.value = state.value.copy(restNotifications = enabled) }

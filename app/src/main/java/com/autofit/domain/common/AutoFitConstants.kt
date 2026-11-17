@@ -188,6 +188,10 @@ object AutoFitConstants {
     /** Standard plate/dumbbell increment (kg) used to round recommended loads. */
     const val DEFAULT_WEIGHT_INCREMENT_KG = 1.25f
 
+    /** Settings choices for the real weight step of dumbbells and of machines/cables (first = default). */
+    val DUMBBELL_STEP_OPTIONS_KG: List<Float> = listOf(1.25f, 0.5f, 1f, 2f, 2.5f)
+    val MACHINE_STEP_OPTIONS_KG: List<Float> = listOf(1.25f, 2.5f, 5f)
+
     // ---- Workout screen: rest timer ----
     /** Factory defaults for the two user-editable rest settings (AppSettings). */
     const val DEFAULT_REST_COMPOUND_SEC = 120

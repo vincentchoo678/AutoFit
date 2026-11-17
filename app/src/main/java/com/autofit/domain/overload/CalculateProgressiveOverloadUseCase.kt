@@ -31,14 +31,16 @@ class CalculateProgressiveOverloadUseCase {
 
     operator fun invoke(
         log: PerformanceLog,
-        readiness: ReadinessLevel
+        readiness: ReadinessLevel,
+        /** The real weight step of this exercise's equipment (see weightStepFor); the default keeps the old 1.25 rounding. */
+        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
     ): OverloadRecommendation = when (readiness) {
-        ReadinessLevel.GREEN -> handleGreen(log)
+        ReadinessLevel.GREEN -> handleGreen(log, stepKg)
         ReadinessLevel.YELLOW -> handleYellow(log)
-        ReadinessLevel.RED -> handleRed(log)
+        ReadinessLevel.RED -> handleRed(log, stepKg)
     }
 
-    private fun handleGreen(log: PerformanceLog): OverloadRecommendation {
+    private fun handleGreen(log: PerformanceLog, stepKg: Float): OverloadRecommendation {
         // The tier (not the level) picks the rates, so migrated users keep exactly the old numbers.
         val basePercent = if (log.experienceLevel.progressionTier() == ProgressionTier.BEGINNER) {
             AutoFitConstants.BEGINNER_BASE_PERCENT
@@ -55,7 +57,7 @@ class CalculateProgressiveOverloadUseCase {
             AutoFitConstants.OVERLOAD_PERCENT_MAX
         )
 
-        val newWeight = roundToIncrement(log.lastWeightKg * (1f + percent / 100f))
+        val newWeight = roundToIncrement(log.lastWeightKg * (1f + percent / 100f), stepKg)
 
         return OverloadRecommendation(
             actionType = OverloadActionType.INCREASE_LOAD,
@@ -88,7 +90,7 @@ class CalculateProgressiveOverloadUseCase {
         }
     }
 
-    private fun handleRed(log: PerformanceLog): OverloadRecommendation {
+    private fun handleRed(log: PerformanceLog, stepKg: Float): OverloadRecommendation {
         val isDeload = log.consecutiveRedFlags >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD
 
         val percent = if (isDeload) {
@@ -97,7 +99,8 @@ class CalculateProgressiveOverloadUseCase {
             AutoFitConstants.SINGLE_RED_REDUCTION_PERCENT
         }
 
-        val newWeight = roundToIncrement(log.lastWeightKg * (1f + percent / 100f))
+        // A cut never lands above the previous weight, even when a large step rounds up.
+        val newWeight = minOf(roundToIncrement(log.lastWeightKg * (1f + percent / 100f), stepKg), log.lastWeightKg)
         val newReps = if (isDeload) {
             (log.lastReps * AutoFitConstants.DELOAD_VOLUME_MULTIPLIER).roundToInt()
         } else {

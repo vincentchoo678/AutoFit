@@ -37,7 +37,7 @@ fun loadableWeights(barKg: Double, platesKg: List<Double>, maxKg: Double): List<
  * make (63.75 kg = 21.875 kg a side). The overload maths in CalculateProgressiveOverloadUseCase is unchanged and
  * runs FIRST; this only snaps its answer to a loadable weight, keeping the direction of the decision:
  *  - INCREASE_LOAD: nearest loadable; if that is not above [lastKg], the next loadable above it (never stalls).
- *  - MAINTAIN / INCREASE_REPS: [lastKg] if loadable, else the nearest loadable.
+ *  - MAINTAIN / INCREASE_REPS: [lastKg] if loadable, else the largest loadable below it (never rounds up).
  *  - REDUCE_LOAD / DELOAD: nearest loadable; if that is not below [lastKg], the next loadable below it.
  * Never below the bar. Ties go to the lighter weight.
  */
@@ -61,7 +61,9 @@ fun toLoadableBarbellWeight(
             if (n > last + EPS) n else loadable.firstOrNull { it > last + EPS } ?: n
         }
         OverloadActionType.MAINTAIN, OverloadActionType.INCREASE_REPS ->
-            loadable.firstOrNull { abs(it - last) < EPS } ?: nearest(last)
+            // A hold must never be heavier than the last weight, so snap DOWN (88.75 -> 85, not 90).
+            loadable.firstOrNull { abs(it - last) < EPS }
+                ?: loadable.lastOrNull { it < last } ?: nearest(last)
         OverloadActionType.REDUCE_LOAD, OverloadActionType.DELOAD -> {
             val n = nearest(recommendedKg.toDouble())
             if (n < last - EPS) n else loadable.lastOrNull { it < last - EPS } ?: n

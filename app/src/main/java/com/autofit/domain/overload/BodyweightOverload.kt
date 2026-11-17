@@ -123,9 +123,11 @@ class PrescribeOverloadUseCase(
         simplified: Boolean = false,
         hasRealSignal: Boolean = true,
         /** Whole days since the previous COMPLETED session of this exercise; null = long-break rule off (first time, unknown, demo). */
-        daysSinceLast: Int? = null
+        daysSinceLast: Int? = null,
+        /** Real weight step for this exercise's equipment (weightStepFor); the default is the old 1.25 kg rounding. */
+        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
     ): OverloadRecommendation? {
-        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast)
+        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast, stepKg)
         // Simplified mode never shows "RIR", whichever rule produced the sentence.
         return if (simplified && result != null) result.copy(rationale = plainRationale(result.rationale)) else result
     }
@@ -141,7 +143,8 @@ class PrescribeOverloadUseCase(
         loadable: LoadableSettings?,
         simplified: Boolean,
         hasRealSignal: Boolean,
-        daysSinceLast: Int?
+        daysSinceLast: Int?,
+        stepKg: Float
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
             val reps = prescribeBodyweightReps(
@@ -165,7 +168,7 @@ class PrescribeOverloadUseCase(
         // unchanged weighted path, so Red and deload keep their existing rules.
         if (log == null) return null
         val beginner = if (simplified) {
-            prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets))
+            prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets), stepKg)
         } else null
         // WHY: the weighted rule copies the last set's reps. A last set outside the routine's rep range (a heavy
         // single, an imported set, a changed routine) would be prescribed again as-is (110 kg x 1 for a 6-10 range),
@@ -191,8 +194,8 @@ class PrescribeOverloadUseCase(
         } else null
         val weightedResult = when {
             beginner != null -> beginner
-            rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness)
-            else -> capYellowAtRangeTop(weighted(base, readiness), base, readiness, repMax)
+            rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness, stepKg)
+            else -> capYellowAtRangeTop(weighted(base, readiness, stepKg), base, readiness, repMax)
         }
         // Overshoot hold: a reference set that was clearly harder than planned must not earn an increase. Yellow already
         // holds on a missed RIR; Green had a bonus for easy sets but no brake for hard ones. Only a KNOWN RIR counts
@@ -219,7 +222,7 @@ class PrescribeOverloadUseCase(
             rebased != null -> HeldSet(rebased.lastWeightKg, rebased.lastReps)
             else -> HeldSet(base.lastWeightKg, base.lastReps)
         }
-        val result = applyLongBreak(readinessResult, held, readiness, daysSinceLast, rebased != null)
+        val result = applyLongBreak(readinessResult, held, readiness, daysSinceLast, rebased != null, stepKg)
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
         // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the
@@ -249,7 +252,7 @@ class PrescribeOverloadUseCase(
         }
         if (reference == null) return finished
         // referenceKg lets the card say "from <reference weight>" instead of the last logged set's weight.
-        val checked = if (beginner == null && rebased == null) greenNeverStalls(finished, base, readiness, repMin, rangeTop) else finished
+        val checked = if (beginner == null && rebased == null) greenNeverStalls(finished, base, readiness, repMin, rangeTop, stepKg) else finished
         // Only when it differs from the last set, so results that match the old behaviour stay byte-identical.
         return if (reference.weightKg != log.lastWeightKg) checked.copy(referenceKg = reference.weightKg) else checked
     }
@@ -267,7 +270,8 @@ class PrescribeOverloadUseCase(
         held: HeldSet,
         readiness: ReadinessLevel,
         days: Int?,
-        wasRebased: Boolean
+        wasRebased: Boolean,
+        step: Float
     ): OverloadRecommendation {
         if (days == null || readiness == ReadinessLevel.RED || days < AutoFitConstants.LAYOFF_HOLD_DAYS || held.weightKg <= 0f) return result
         if (days < AutoFitConstants.LAYOFF_REDUCE_DAYS) {
@@ -280,8 +284,11 @@ class PrescribeOverloadUseCase(
                 rationale = longBreakHoldText(days)
             )
         }
-        val step = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
-        val reduced = Math.round(held.weightKg * (1f + AutoFitConstants.LAYOFF_REDUCTION_PERCENT / 100f) / step) * step
+        // Never above the held weight, even when a large step rounds up.
+        val reduced = minOf(
+            Math.round(held.weightKg * (1f + AutoFitConstants.LAYOFF_REDUCTION_PERCENT / 100f) / step) * step,
+            held.weightKg
+        )
         return result.copy(
             actionType = OverloadActionType.REDUCE_LOAD,
             recommendedWeightKg = reduced,
@@ -304,7 +311,8 @@ class PrescribeOverloadUseCase(
         base: PerformanceLog,
         readiness: ReadinessLevel,
         repMin: Int,
-        repMax: Int
+        repMax: Int,
+        step: Float
     ): OverloadRecommendation {
         if (readiness != ReadinessLevel.GREEN || result.basis != OverloadBasis.WEIGHT ||
             result.actionType != OverloadActionType.INCREASE_LOAD || result.recommendedWeightKg > base.lastWeightKg
@@ -318,7 +326,7 @@ class PrescribeOverloadUseCase(
                 rationale = "Fully recovered. The next weight step is too big a jump, so add one rep first."
             )
         }
-        val kg = base.lastWeightKg + AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+        val kg = base.lastWeightKg + step
         return result.copy(
             recommendedWeightKg = kg,
             recommendedReps = repMin,
@@ -369,16 +377,16 @@ class PrescribeOverloadUseCase(
         repMin: Int,
         repMax: Int,
         targetRir: Float,
-        readiness: ReadinessLevel
+        readiness: ReadinessLevel,
+        step: Float
     ): OverloadRecommendation {
         val why = "Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
             "Weight re-estimated for ${rebased.lastReps} reps at RIR ${"%.1f".format(Locale.US, targetRir)}."
         val from = RebasedFrom(log.lastWeightKg, log.lastReps)
         if (readiness == ReadinessLevel.RED) {
-            val reduced = weighted(rebased, readiness)
+            val reduced = weighted(rebased, readiness, step)
             return reduced.copy(rationale = "$why ${reduced.rationale}", rebasedFrom = from)
         }
-        val step = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
         return OverloadRecommendation(
             actionType = OverloadActionType.MAINTAIN,
             recommendedWeightKg = Math.round(rebased.lastWeightKg / step) * step,

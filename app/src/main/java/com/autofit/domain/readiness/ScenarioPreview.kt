@@ -8,6 +8,7 @@ import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.overload.LoadableSettings
 import com.autofit.domain.overload.PrescribeOverloadUseCase
+import com.autofit.domain.overload.weightStepFor
 import com.autofit.domain.repository.MasterExerciseRepository
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RoutineRepository
@@ -29,7 +30,9 @@ class PreviewExercise(
     val repRangeLow: Int,
     val repRangeHigh: Int,
     val targetRir: Float,
-    val loadable: LoadableSettings?
+    val loadable: LoadableSettings?,
+    /** From weightStepFor, so the Demo preview rounds exactly like the Workout screen. */
+    val stepKg: Float = com.autofit.domain.common.AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
 )
 
 /** What one scenario prescribes. [weightKg] is null for rep-based (bodyweight) exercises. */
@@ -60,7 +63,7 @@ fun buildScenarioPreview(
             val rec = prescribe(
                 ex.log.copy(consecutiveRedFlags = reds), ex.previousSets, ex.isBodyweight,
                 ex.repRangeLow, ex.repRangeHigh, ex.targetRir, level, ex.loadable,
-                simplified = simplified, hasRealSignal = true
+                simplified = simplified, hasRealSignal = true, stepKg = ex.stepKg
             ) ?: return@mapNotNull null
             val weight = if (rec.basis == OverloadBasis.REPS) null else rec.recommendedWeightKg
             scenario to PreviewCell(level, weight, rec.recommendedReps, reds >= com.autofit.domain.common.AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD)
@@ -112,7 +115,8 @@ class LoadScenarioPreviewUseCase(
                 repRangeLow = item.repRangeLow,
                 repRangeHigh = item.repRangeHigh,
                 targetRir = item.targetRir,
-                loadable = if (Equipment.BARBELL in master.requiredEquipment) LoadableSettings(settings.barWeightKg, settings.availablePlatesKg) else null
+                loadable = if (Equipment.BARBELL in master.requiredEquipment) LoadableSettings(settings.barWeightKg, settings.availablePlatesKg) else null,
+                stepKg = weightStepFor(master, settings)
             )
         }
         if (exercises.isEmpty()) return ScenarioPreviewResult.Hint("No logged history for \"${day.dayName}\" yet. Finish a workout first.")

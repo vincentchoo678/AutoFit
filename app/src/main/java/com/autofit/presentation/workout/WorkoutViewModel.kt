@@ -21,6 +21,7 @@ import com.autofit.domain.overload.LoadableSettings
 import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.overload.daysBetween
 import com.autofit.domain.overload.suggestSetAdjustment
+import com.autofit.domain.overload.weightStepFor
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
@@ -527,7 +528,10 @@ class WorkoutViewModel(
             workoutRepository.getPreviousSessionCompletedAt(exercise.id, workoutId)
                 ?.let { daysBetween(it, System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
         }
-        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast)
+        val prescription = resolvePrescription(
+            streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast,
+            weightStepFor(exercise, settings)
+        )
         val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
 
         return ActiveExerciseUiState(
@@ -611,14 +615,16 @@ class WorkoutViewModel(
         repRangeHigh: Int,
         targetRir: Float,
         loadable: LoadableSettings?,
-        daysSinceLast: Int?
+        daysSinceLast: Int?,
+        stepKg: Float
     ): Prescription {
         val recommendation: OverloadRecommendation = prescribeOverload(
             log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable,
             simplified = simplified,
             // A Yellow that only means "no data" must not freeze a beginner (no wearable, no effort tap yet).
             hasRealSignal = assessment?.hasData ?: false,
-            daysSinceLast = daysSinceLast
+            daysSinceLast = daysSinceLast,
+            stepKg = stepKg
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {
@@ -776,7 +782,8 @@ class WorkoutViewModel(
             stepsAlreadyApplied = exerciseState.adjustSteps,
             loadable = if (Equipment.BARBELL in exerciseState.exercise.requiredEquipment) {
                 LoadableSettings(settings.barWeightKg, settings.availablePlatesKg)
-            } else null
+            } else null,
+            stepKg = weightStepFor(exerciseState.exercise, settings)
         )
 
         updateExercise(exerciseIndex) { ex ->
