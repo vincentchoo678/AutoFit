@@ -40,3 +40,28 @@ Cold-boot the emulator if it is black (Device Manager -> Cold Boot Now keeps dat
 ## 5. Don't
 - Don't finish or save any workout during the demo. Don't set the generated routine as active. Don't leave Demo mode on.
 - Don't open Settings -> Debug in front of the supervisor except Demo mode.
+
+## 6. Two-profile demo (fresh user + real user)
+Two emulators: **emulator-5554 = real profile** (Strong history, never wipe); **second emulator = fresh install** (safe to wipe).
+
+Setup (once):
+1. Android Studio -> Device Manager -> + -> Pixel 8, API 35-37 -> name it `AutoFit_Fresh`. Start it.
+2. `adb devices` -> note its serial (usually `emulator-5556`).
+3. `.\gradlew.bat assembleDebug` (debug build: Demo mode exists only in debug).
+4. `adb -s emulator-5556 install app\build\outputs\apk\debug\app-debug.apk`
+5. Rehearse the fresh flow once, then reset it: `adb -s emulator-5556 shell pm clear com.autofit`
+   (**always with `-s emulator-5556`**; never run pm clear without the serial.)
+If the laptop struggles with two emulators, run the fresh one first, close it, then start emulator-5554.
+
+Part A, fresh user (about 4 min, on emulator-5556):
+| # | Do | Say |
+|---|---|---|
+| A1 | Profile setup: e.g. SOME experience, hypertrophy, 3 days, Gym | "A brand-new user: no history, no wearable." |
+| A2 | Generate with AI -> open the routine | "The AI only had the profile. It still gives exercises, sets, rep ranges and RIR, never weights." |
+| A3 | Readiness | "No heart rate, no effort yet: the app says it has no data and does not hold the user back." |
+| A4 | Start day 1 -> bench shows "First time: enter a starting weight" | "The AI never guesses a first weight: a wrong guess could injure someone. The user picks it once." |
+| A5 | Enter a weight, log all sets, tap Easy/Good/Hard, **Finish** (allowed here) | |
+| A6 | Start the same day again -> the phone now prescribes the weight | "From session two, the phone's maths takes over from what they logged." Discard it. |
+
+Part B, real user (on emulator-5554): sections 3 steps 1-10 as written.
+Bridge line: "Same app, a user with 462 imported workouts: now readiness and history drive every number."
