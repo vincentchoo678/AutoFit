@@ -727,7 +727,11 @@ class WorkoutViewModel(
         }
 
         val allowBlankWeight = exerciseState.exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
-        val parsed = parseSetInput(row.kgText, row.repsText, row.rirText, allowBlankWeight, rirRequired = !simplified)
+        // A blank weight with a grey ghost above it logs the ghost, exactly like a typed value. Bodyweight keeps
+        // "blank = bodyweight only", so it never takes a ghost.
+        val ghostKg = if (!allowBlankWeight && row.kgText.isBlank()) ghostWeightFor(exerciseState.rows, setNumber) else null
+        val effectiveKgText = ghostKg ?: row.kgText
+        val parsed = parseSetInput(effectiveKgText, row.repsText, row.rirText, allowBlankWeight, rirRequired = !simplified)
         if (parsed is SetInputResult.Invalid) {
             updateRow(exerciseIndex, setNumber) { it.copy(errorField = parsed.field) }
             return
@@ -739,7 +743,7 @@ class WorkoutViewModel(
             ex.copy(
                 rows = ex.rows.map { r ->
                     when {
-                        r.setNumber == setNumber -> r.copy(isDone = true, errorField = null)
+                        r.setNumber == setNumber -> r.copy(isDone = true, errorField = null, kgText = effectiveKgText)
                         // Carry the weight forward so the user types it once per exercise.
                         r.setNumber > setNumber && !r.isDone && r.kgText.isBlank() ->
                             r.copy(kgText = formatNumber(parsed.weightKg))

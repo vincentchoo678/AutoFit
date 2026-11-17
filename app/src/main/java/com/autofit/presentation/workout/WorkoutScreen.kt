@@ -84,6 +84,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -720,6 +722,8 @@ private fun ExerciseBlock(
                         canDelete = state.rows.size > 1,
                         showRir = !simplified,
                         editable = editMode,
+                        // Live session, weighted exercises only: edit mode and bodyweight keep their blank weights.
+                        ghostSource = if (editMode || isBodyweight) null else ghostSourceFor(state.rows, row.setNumber),
                         onDelete = { onDeleteSet(row.setNumber) },
                         onFieldChanged = { field, text -> onFieldChanged(row.setNumber, field, text) },
                         onToggle = { onToggle(row.setNumber) }
@@ -922,6 +926,7 @@ private fun SwipeableSetRow(
     canDelete: Boolean,
     showRir: Boolean,
     editable: Boolean,
+    ghostSource: SetRowUiState?,
     onDelete: () -> Unit,
     onFieldChanged: (SetField, String) -> Unit,
     onToggle: () -> Unit
@@ -952,7 +957,10 @@ private fun SwipeableSetRow(
         }
     ) {
         Box(Modifier.background(AutoFitTheme.colors.Surface)) {
-            SetRow(row = row, isNext = isNext, showRir = showRir, editable = editable, onFieldChanged = onFieldChanged, onToggle = onToggle)
+            SetRow(
+                row = row, isNext = isNext, showRir = showRir, editable = editable, ghostSource = ghostSource,
+                onFieldChanged = onFieldChanged, onToggle = onToggle
+            )
         }
     }
 }
@@ -963,6 +971,7 @@ private fun SetRow(
     isNext: Boolean,
     showRir: Boolean,
     editable: Boolean,
+    ghostSource: SetRowUiState?,
     onFieldChanged: (SetField, String) -> Unit,
     onToggle: () -> Unit
 ) {
@@ -994,7 +1003,9 @@ private fun SetRow(
             isError = row.errorField == SetField.WEIGHT,
             keyboardType = KeyboardType.Decimal,
             onValueChange = { onFieldChanged(SetField.WEIGHT, it) },
-            modifier = Modifier.weight(W_FIELD)
+            modifier = Modifier.weight(W_FIELD),
+            ghost = ghostSource?.kgText,
+            ghostDescription = ghostSource?.let { "Weight, ${it.kgText} kilograms, from set ${it.setNumber}" }
         )
         CompactField(
             value = row.repsText,
@@ -1049,7 +1060,10 @@ internal fun CompactField(
     isError: Boolean,
     keyboardType: KeyboardType,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Grey hint shown only while [value] is blank; ticking the row logs it (see ghostWeightFor). */
+    ghost: String? = null,
+    ghostDescription: String? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     val textColor = if (enabled) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextSecondary
@@ -1071,9 +1085,24 @@ internal fun CompactField(
             .height(38.dp)
             .onFocusChanged { focused = it.isFocused }
             .background(AutoFitTheme.colors.Fill, FieldShape)
-            .then(if (border != null) Modifier.border(border, FieldShape) else Modifier),
+            .then(if (border != null) Modifier.border(border, FieldShape) else Modifier)
+            .then(
+                if (value.isBlank() && ghostDescription != null) Modifier.semantics { contentDescription = ghostDescription }
+                else Modifier
+            ),
         decorationBox = { inner ->
-            Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { inner() }
+            Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                if (value.isBlank() && ghost != null) {
+                    Text(
+                        ghost,
+                        style = TextStyle(
+                            color = AutoFitTheme.colors.TextDisabled, fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+                        )
+                    )
+                }
+                inner()
+            }
         }
     )
 }

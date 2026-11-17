@@ -13,6 +13,20 @@ fun SetRowUiState.withField(field: SetField, text: String): SetRowUiState =
         SetField.RIR -> copy(rirText = text)
     }.copy(errorField = null)
 
+/**
+ * The grey "ghost" weight of a not-yet-ticked row: the weight of the nearest EARLIER row (ticked or not) that has one,
+ * shown only while this row's own weight is blank. Typing into a later row makes the rows below follow it; clearing the
+ * source removes the ghosts under it. Null when there is nothing to show.
+ */
+fun ghostWeightFor(rows: List<SetRowUiState>, setNumber: Int): String? = ghostSourceFor(rows, setNumber)?.kgText
+
+/** The row [ghostWeightFor] copies from (the screen reads its set number for the TalkBack text). */
+fun ghostSourceFor(rows: List<SetRowUiState>, setNumber: Int): SetRowUiState? {
+    val row = rows.firstOrNull { it.setNumber == setNumber } ?: return null
+    if (row.isDone || row.kgText.isNotBlank()) return null
+    return rows.filter { it.setNumber < setNumber && it.kgText.isNotBlank() }.maxByOrNull { it.setNumber }
+}
+
 /** "+ Add set": a new unticked row that copies the last row's texts (or the exercise defaults when there is none). */
 fun ActiveExerciseUiState.withAddedSet(rowId: Long): ActiveExerciseUiState {
     val last = rows.lastOrNull()

@@ -302,6 +302,49 @@ class WorkoutViewModelTest {
         assertTrue(ex.rows.all { it.kgText.isBlank() })
     }
 
+    // ---------------------------------------------------------------- set-weight-fill (ghost weight)
+
+    @Test fun ghost_tickingABlankLaterRowLogsTheEarlierWeight_andShowsItAsText() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "12")
+        // Still blank in state: the screen draws the grey ghost, nothing is logged yet.
+        assertEquals("", vm.uiState.value.exercises[0].rows[1].kgText)
+        assertTrue(rig.workouts.logSetCalls.isEmpty())
+        vm.onToggleSet(0, 2) // tick set 2 without typing and without ticking set 1
+        assertEquals(12f, rig.workouts.logSetCalls.single { it.setNumber == 2 }.weightKg, 0f)
+        assertEquals("12", vm.uiState.value.exercises[0].rows[1].kgText)
+        assertTrue(vm.uiState.value.exercises[0].rows[1].isDone)
+    }
+
+    @Test fun ghost_tickingSetThreeBeforeSetTwoLogsSetOnesWeight() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "12")
+        vm.onToggleSet(0, 3) // set 2 is skipped; the nearest earlier weight is set 1's
+        assertEquals(12f, rig.workouts.logSetCalls.single { it.setNumber == 3 }.weightKg, 0f)
+        assertEquals("12", vm.uiState.value.exercises[0].rows[2].kgText)
+    }
+
+    @Test fun ghost_blankRowWithNothingAbove_stillGivesAWeightError() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        vm.onToggleSet(0, 1)
+        assertEquals(SetField.WEIGHT, vm.uiState.value.exercises[0].rows[0].errorField)
+        assertTrue(rig.workouts.logSetCalls.isEmpty())
+    }
+
+    @Test fun ghost_bodyweightNeverUsesAGhost() = runTest(main.dispatcher) {
+        val rig = Rig()
+        rig.workouts.performanceLogs[3] = log("Push-Up", 0f, reps = 10)
+        rig.workouts.previousSets[3] = listOf(PreviousSet(1, 0f, 10, 2f))
+        val vm = viewModel(rig, listOf(plan(pushUp)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "10") // +10 kg on set 1
+        vm.onToggleSet(0, 2) // blank "+kg" on set 2 still means bodyweight only
+        assertEquals(0f, rig.workouts.logSetCalls.single { it.setNumber == 2 }.weightKg, 0f)
+        assertEquals("", vm.uiState.value.exercises[0].rows[1].kgText)
+    }
+
     // ---------------------------------------------------------------- swap
 
     private fun swapRig() = Rig().also { it.library.all = listOf(bench, dumbbellPress, inclineDb) }
