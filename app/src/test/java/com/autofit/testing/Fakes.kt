@@ -81,7 +81,12 @@ class FakeReadiness(var streak: Int = 0) : ReadinessRepository {
     override suspend fun getAssessmentForDate(date: LocalDate): DailyReadinessRecord? = null
     override suspend fun getLatestAssessment(): DailyReadinessRecord? = null
     override suspend fun getConsecutiveRedFlagsStreak(): Int = streak
-    override fun observeRecentHistory(limit: Int): Flow<List<DailyReadinessRecord>> = flowOf(emptyList())
+    var history: List<DailyReadinessRecord> = emptyList()
+    var lastHistoryLimit = -1
+    override fun observeRecentHistory(limit: Int): Flow<List<DailyReadinessRecord>> {
+        lastHistoryLimit = limit
+        return flowOf(history)
+    }
 }
 
 /** In-memory WorkoutRepository that records what the ViewModels write. */

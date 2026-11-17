@@ -76,7 +76,7 @@ class SmokeTest {
                 ReadinessContent(
                     state = ReadinessUiState(isLoading = false, assessment = assessment, healthConnectAvailability = HealthConnectAvailability.Available),
                     today = LocalDate.of(2026, 11, 4),
-                    onConnectClick = {}, onSkipHealthConnect = {}, onUseHealthConnectAgain = {}, onOpenProfile = {}, onChooseWorkout = {}
+                    onConnectClick = {}, onSkipHealthConnect = {}, onUseHealthConnectAgain = {}, onBack = {}, onChooseWorkout = {}
                 )
             }
         }

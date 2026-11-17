@@ -65,7 +65,11 @@ import com.autofit.domain.model.RoutineExercise
 import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.routine.formatRelativeDay
 import com.autofit.presentation.common.flagColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.autofit.presentation.common.ui.AppCard
+import com.autofit.presentation.common.ui.CardShape
 import com.autofit.presentation.common.ui.FlagCard
 import com.autofit.presentation.common.ui.InkCard
 import com.autofit.presentation.common.ui.ScreenHeader
@@ -271,8 +275,17 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
         AppCard { Text("Checking readiness...", style = MaterialTheme.typography.bodyMedium) }
         return
     }
+    val prescription = prescriptionHeadline(a.level, a.consecutiveReds)
+    val cardDescription = "${stateHeadline(a.level)}, $prescription. Opens readiness details."
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FlagCard(a.level) {
+        // The whole card opens Readiness; "Connect heart rate" below is its own, separate click target.
+        FlagCard(
+            a.level,
+            Modifier
+                .clip(CardShape)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .semantics(mergeDescendants = true) { contentDescription = cardDescription }
+        ) {
             Text(stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor())
             Text(
                 prescriptionHeadline(a.level, a.consecutiveReds),
@@ -281,7 +294,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
             )
             Text(readinessSignalsCaption(a, LocalSimplifiedMode.current), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction("Details", onClick = onOpen)
+                TextAction("See details", onClick = onOpen)
                 if (state.healthConnect == HealthConnectAvailability.PermissionsNotGranted) {
                     TextAction("Connect heart rate", onClick = onConnect)
                 }

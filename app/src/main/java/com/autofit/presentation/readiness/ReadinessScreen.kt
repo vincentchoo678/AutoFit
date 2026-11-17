@@ -1,4 +1,4 @@
-package com.autofit.presentation.readiness
+﻿package com.autofit.presentation.readiness
 
 import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +45,9 @@ import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.workout.classifyRhrDeviation
 import com.autofit.domain.workout.classifyRirDelta
+import com.autofit.presentation.common.BackTopAppBar
 import com.autofit.presentation.common.EffortWording
+import com.autofit.presentation.common.LocalDemoLabel
 import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.flagColor
 import com.autofit.presentation.common.format.formatSignedDelta
@@ -71,7 +75,7 @@ private val OverlineFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 @Composable
 fun ReadinessScreen(
     viewModel: ReadinessViewModel,
-    onOpenProfile: () -> Unit,
+    onBack: () -> Unit,
     onChooseWorkout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -95,7 +99,7 @@ fun ReadinessScreen(
         onConnectClick = { permissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS) },
         onSkipHealthConnect = { viewModel.enableFallbackMode(true) },
         onUseHealthConnectAgain = { viewModel.enableFallbackMode(false) },
-        onOpenProfile = onOpenProfile,
+        onBack = onBack,
         onChooseWorkout = onChooseWorkout,
         // Debug builds only: the Health Connect test-data card. Null in release, so nothing is composed.
         debugContent = if (BuildConfig.DEBUG) {
@@ -115,27 +119,23 @@ fun ReadinessContent(
     onConnectClick: () -> Unit,
     onSkipHealthConnect: () -> Unit,
     onUseHealthConnectAgain: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onBack: () -> Unit,
     onChooseWorkout: () -> Unit,
     modifier: Modifier = Modifier,
     debugContent: (@Composable () -> Unit)? = null
 ) {
+    Column(modifier.fillMaxSize()) {
+    BackTopAppBar(title = "Readiness", onBack = onBack)
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         com.autofit.presentation.common.DemoBanner()
-        Row(verticalAlignment = Alignment.Top) {
-            ScreenHeader(
-                title = "Readiness",
-                overline = today.format(OverlineFormat),
-                modifier = Modifier.weight(1f)
-            )
-            TextAction("Profile", onClick = onOpenProfile)
-        }
+        // The date sits under the bar as a small caption (the old header's overline).
+        Text(today.format(OverlineFormat), style = MaterialTheme.typography.labelMedium)
 
         if (state.showPermissionRequestBanner) {
             HealthConnectCard(
@@ -153,8 +153,6 @@ fun ReadinessContent(
         } else {
             val level = assessment.level
             StateCard(level, assessment)
-            StatsRow(assessment)
-            PrescriptionCard(level, assessment.consecutiveReds)
             if (assessment.isDeload) {
                 AppCard {
                     Text(deloadVolumeTitle(), style = MaterialTheme.typography.titleMedium)
@@ -183,8 +181,51 @@ fun ReadinessContent(
                 StatusDotLine("Health Connect syncing resting heart rate", AutoFitTheme.colors.Recovered)
             }
 
+            RecentReadinessSection(state.history, today)
+
             debugContent?.invoke()
         }
+    }
+    }
+}
+
+/** The saved days, newest first. Read only; one merged TalkBack description per row. */
+@Composable
+private fun RecentReadinessSection(history: List<com.autofit.domain.model.DailyReadinessRecord>, today: LocalDate) {
+    val simplified = LocalSimplifiedMode.current
+    val rows = remember(history, today, simplified) { readinessHistoryRows(history, today, simplified) }
+    // The same flag DemoBanner reads: demo results are never saved, so say that instead of "after your first workout".
+    val emptyText = readinessHistoryEmptyText(demoActive = LocalDemoLabel.current != null, hasRows = rows.isNotEmpty())
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Recent readiness", style = MaterialTheme.typography.titleMedium)
+        if (emptyText != null) {
+            Text(emptyText, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+        } else {
+            rows.forEach { row -> RecentReadinessRow(row) }
+        }
+    }
+}
+
+@Composable
+private fun RecentReadinessRow(row: ReadinessHistoryRow) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = row.talkBackText() },
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(row.level.flagColor()))
+            Text(row.dateLabel, style = MaterialTheme.typography.titleSmall)
+            Text(row.levelWord, style = MaterialTheme.typography.bodyMedium, color = row.level.flagColor())
+            if (row.isDeload) OutlinedPill("Deload")
+        }
+        Text(
+            "${row.reason}. ${row.effect}",
+            style = MaterialTheme.typography.bodySmall,
+            color = AutoFitTheme.colors.TextBody,
+            modifier = Modifier.padding(start = 18.dp)
+        )
     }
 }
 
@@ -233,6 +274,12 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
             color = level.flagColor(),
             modifier = Modifier.padding(top = 16.dp)
         )
+        // What it means for loads today: the same line Today shows (replaces the separate prescription card).
+        Text(
+            prescriptionHeadline(level, assessment.consecutiveReds),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 4.dp)
+        )
         Text(
             stateBody(level),
             style = MaterialTheme.typography.bodyMedium,
@@ -253,49 +300,6 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
             }
             // No green streak caption: the app does not track one.
             if (assessment.rhrDeviationPct == null && assessment.rirDelta != null) OutlinedPill(if (LocalSimplifiedMode.current) EffortWording.EFFORT_ONLY_PILL else "RIR-only mode")
-        }
-    }
-}
-
-@Composable
-private fun StatsRow(assessment: Assessment) {
-    // A value only takes a flag colour when that signal's OWN classification is Yellow/Red.
-    @Composable
-    fun tint(signal: ReadinessLevel): Color =
-        if (signal == ReadinessLevel.GREEN) AutoFitTheme.colors.Ink else signal.flagColor()
-
-    val simplified = LocalSimplifiedMode.current
-    val rhr = assessment.rhrDeviationPct
-    val rir = assessment.rirDelta
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        StatBlock(
-            value = rhr?.let { formatSignedPercent(it.toDouble()) },
-            label = "Resting HR",
-            valueColor = rhr?.let { tint(classifyRhrDeviation(it)) } ?: AutoFitTheme.colors.Ink
-        )
-        StatBlock(
-            value = if (simplified) EffortWording.effortWord(assessment.lastEffort, rir)?.replaceFirstChar { it.uppercase() } else rir?.let { formatSignedDelta(it.toDouble()) },
-            label = if (simplified) EffortWording.EFFORT_STAT_LABEL else "RIR delta",
-            valueColor = rir?.let { tint(classifyRirDelta(it)) } ?: AutoFitTheme.colors.Ink
-        )
-        StatBlock(value = assessment.baselineBpm?.toString(), label = "Baseline bpm")
-    }
-}
-
-@Composable
-private fun PrescriptionCard(level: ReadinessLevel, consecutiveReds: Int) {
-    InkCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Today's prescription", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.InkCardCaption)
-                Text(
-                    prescriptionHeadline(level, consecutiveReds),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
-                    color = AutoFitTheme.colors.OnInkCard,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            Box(Modifier.size(8.dp).clip(CircleShape).background(level.flagColor()))
         }
     }
 }
@@ -339,7 +343,7 @@ private fun PreviewHost(state: ReadinessUiState) {
     AutoFitTheme {
         ReadinessContent(
             state = state, today = PreviewDay, onConnectClick = {}, onSkipHealthConnect = {},
-            onUseHealthConnectAgain = {}, onOpenProfile = {}, onChooseWorkout = {}
+            onUseHealthConnectAgain = {}, onBack = {}, onChooseWorkout = {}
         )
     }
 }

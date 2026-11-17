@@ -63,6 +63,9 @@ object AutoFitConstants {
     /** Consecutive red flags required before a single reduction escalates to a full deload. */
     const val CONSECUTIVE_RED_FLAGS_FOR_DELOAD = 2
 
+    /** Rows shown in the Readiness screen's "Recent readiness" list (one saved row per training day). */
+    const val READINESS_HISTORY_ROWS = 14
+
     // ---- Progressive Overload: bodyweight (rep-based) ----
     /** Reps added per step on a Green/Yellow-met day. */
     const val BW_REP_STEP = 1

@@ -3,7 +3,10 @@ package com.autofit.presentation.readiness
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.DailyReadinessRecord
 import com.autofit.domain.model.HealthConnectAvailability
+import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.readiness.Assessment
 import com.autofit.domain.repository.RhrDataSource
@@ -22,7 +25,9 @@ data class ReadinessUiState(
     /** True whenever HC isn't fully available/granted AND the user hasn't manually opted into RIR-only. */
     val showPermissionRequestBanner: Boolean = false,
     /** User-controlled switch: ignore Health Connect even if it is available. */
-    val isFallbackModeEnabled: Boolean = false
+    val isFallbackModeEnabled: Boolean = false,
+    /** Saved readiness days, newest first (read only; demo values are never saved so they never show here). */
+    val history: List<DailyReadinessRecord> = emptyList()
 )
 
 /**
@@ -32,13 +37,22 @@ data class ReadinessUiState(
  */
 class ReadinessViewModel(
     private val rhrDataSource: RhrDataSource,
-    private val assessReadiness: AssessReadinessUseCase
+    private val assessReadiness: AssessReadinessUseCase,
+    /** Null = no history list (older call sites). */
+    private val readinessRepository: ReadinessRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReadinessUiState())
     val uiState: StateFlow<ReadinessUiState> = _uiState.asStateFlow()
 
     init {
+        readinessRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.observeRecentHistory(AutoFitConstants.READINESS_HISTORY_ROWS).collect { rows ->
+                    _uiState.update { it.copy(history = rows) }
+                }
+            }
+        }
         viewModelScope.launch {
             refreshAvailability()
             assess()
@@ -87,9 +101,11 @@ class ReadinessViewModel(
 
     class Factory(
         private val rhrDataSource: RhrDataSource,
-        private val assessReadiness: AssessReadinessUseCase
+        private val assessReadiness: AssessReadinessUseCase,
+        private val readinessRepository: ReadinessRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = ReadinessViewModel(rhrDataSource, assessReadiness) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            ReadinessViewModel(rhrDataSource, assessReadiness, readinessRepository) as T
     }
 }

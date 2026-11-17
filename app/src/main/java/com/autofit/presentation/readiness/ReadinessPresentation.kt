@@ -2,6 +2,7 @@ package com.autofit.presentation.readiness
 
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.ReadinessLevel
+import com.autofit.presentation.common.EffortWording
 import com.autofit.presentation.common.format.formatSignedDelta
 import com.autofit.presentation.common.format.formatSignedPercent
 import java.util.Locale
@@ -54,6 +55,80 @@ fun stateBody(level: ReadinessLevel): String = when (level) {
 }
 
 const val NOT_ENOUGH_DATA_TEXT = "Not enough data yet, so loads are held (Yellow). Finish a workout or connect Health Connect."
+
+// ---------------------------------------------------------------- recent readiness (saved history)
+
+const val NO_READINESS_HISTORY_TEXT = "Your readiness results will appear here after your first workout."
+
+const val DEMO_READINESS_HISTORY_TEXT = "Demo mode results are not saved, so they do not appear here."
+
+/** The sentence for an empty "Recent readiness" list; null when there are rows to show. */
+fun readinessHistoryEmptyText(demoActive: Boolean, hasRows: Boolean): String? = when {
+    hasRows -> null
+    demoActive -> DEMO_READINESS_HISTORY_TEXT
+    else -> NO_READINESS_HISTORY_TEXT
+}
+
+/** One saved day, ready to draw. [level] picks the colour token in the screen; the words come from here. */
+data class ReadinessHistoryRow(
+    val dateLabel: String,
+    val level: ReadinessLevel,
+    val levelWord: String,
+    val isDeload: Boolean,
+    val reason: String,
+    val effect: String
+)
+
+/** What the rule did that day, built from the constants so the text follows them. */
+fun historyEffectText(level: ReadinessLevel, deload: Boolean): String = when {
+    level == ReadinessLevel.GREEN -> "Loads went up"
+    level == ReadinessLevel.YELLOW -> "Loads held, one more rep where possible"
+    deload -> "Deload: loads cut ${percentText(AutoFitConstants.DELOAD_REDUCTION_PERCENT)}, fewer reps"
+    else -> "Loads cut ${percentText(AutoFitConstants.SINGLE_RED_REDUCTION_PERCENT)}"
+}
+
+private val HistoryDateFormat = "EEE d MMM"
+
+/** "Today", "Yesterday", otherwise e.g. "Mon 3 Nov" in [locale]. */
+fun historyDateLabel(date: java.time.LocalDate, today: java.time.LocalDate, locale: Locale): String = when (date) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    else -> date.format(java.time.format.DateTimeFormatter.ofPattern(HistoryDateFormat, locale))
+}
+
+/**
+ * Saved rows -> display rows, order kept (the repository returns newest first). The reason is the FIRST "Based on"
+ * signal: resting heart rate when it was recorded, otherwise the last-session effort. The stored baseline bpm is not
+ * kept per day, so the "(60 bpm)" part is left out. [simplified] never shows "RIR".
+ */
+fun readinessHistoryRows(
+    records: List<com.autofit.domain.model.DailyReadinessRecord>,
+    today: java.time.LocalDate,
+    simplified: Boolean,
+    locale: Locale = Locale.getDefault()
+): List<ReadinessHistoryRow> = records.map { r ->
+    val level = r.assessment.level
+    val deload = isDeload(level, r.consecutiveRedFlags)
+    val deviation = r.assessment.rhrDeviationPercent
+    val reason = when {
+        deviation != null -> "Resting heart rate: ${formatSignedPercent(deviation.toDouble())} vs your 7-day average"
+        simplified -> EffortWording.effortWord(null, r.assessment.rirDelta)
+            ?.let { "Last session effort: $it" } ?: "Not enough data"
+        else -> "Last session effort: RIR ${formatSignedDelta(r.assessment.rirDelta.toDouble())} vs target"
+    }
+    ReadinessHistoryRow(
+        dateLabel = historyDateLabel(r.date, today, locale),
+        level = level,
+        levelWord = stateHeadline(level),
+        isDeload = deload,
+        reason = reason,
+        effect = historyEffectText(level, deload)
+    )
+}
+
+/** One merged TalkBack sentence per row: "Mon 3 Nov, Fatigued, deload. Resting heart rate: ... Loads cut 15%." */
+fun ReadinessHistoryRow.talkBackText(): String =
+    "$dateLabel, $levelWord${if (isDeload) ", deload" else ""}. $reason. $effect."
 
 private val DayFormat: java.time.format.DateTimeFormatter =
     java.time.format.DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)

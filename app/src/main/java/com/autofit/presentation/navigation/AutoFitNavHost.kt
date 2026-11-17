@@ -546,13 +546,14 @@ fun AutoFitNavHost(
             val viewModel: ReadinessViewModel = viewModel(
                 factory = ReadinessViewModel.Factory(
                     rhrDataSource = application.rhrDataSource,
-                    assessReadiness = application.assessReadiness
+                    assessReadiness = application.assessReadiness,
+                    readinessRepository = application.readinessRepository
                 )
             )
 
             ReadinessScreen(
                 viewModel = viewModel,
-                onOpenProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
+                onBack = { navController.popBackStack() },
                 onChooseWorkout = { navigateToTab(MainTab.ROUTINE) }
             )
         }
