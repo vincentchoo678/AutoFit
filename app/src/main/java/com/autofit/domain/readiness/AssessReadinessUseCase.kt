@@ -31,7 +31,9 @@ data class Assessment(
     val isDeload: Boolean,
     val reasons: List<String>,
     /** The most common beginner tap of the last session (null when none). Simplified mode words the signal with it. */
-    val lastEffort: EffortTap? = null
+    val lastEffort: EffortTap? = null,
+    /** True only for a Demo-mode assessment (debug builds). The long-break rule is skipped then, so the demo shows readiness alone. */
+    val isDemo: Boolean = false
 ) {
     /** False only when neither signal existed (so the Yellow is a default, not evidence). */
     val hasData: Boolean get() = rhrDeviationPct != null || rirDelta != null
@@ -154,7 +156,8 @@ class AssessReadinessUseCase(
             lastSessionName = null,
             consecutiveReds = consecutiveReds,
             isDeload = consecutiveReds >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD,
-            reasons = reasonsFor(fused.rhrDeviationPercent, baseline, demo.rirDelta).map { "$it (demo values)" }
+            reasons = reasonsFor(fused.rhrDeviationPercent, baseline, demo.rirDelta).map { "$it (demo values)" },
+            isDemo = true
         )
     }
 

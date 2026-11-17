@@ -76,6 +76,20 @@ abstract class ExercisePerformanceDao {
     )
     abstract suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
 
+    /** When the session [getPreviousSessionSets] selects was completed (same subquery); null = no previous session. Read only. */
+    @Query(
+        """
+        SELECT w.completedAtMillis FROM exercise_performances q
+        JOIN workout_logs w ON w.id = q.workoutLogId
+        WHERE q.exerciseId = :exerciseId
+          AND q.workoutLogId != :excludeWorkoutId
+          AND w.completedAtMillis IS NOT NULL
+        ORDER BY w.completedAtMillis DESC
+        LIMIT 1
+        """
+    )
+    abstract suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long?
+
     /**
      * Edit mode: the session BEFORE the workout being edited. Same as [getPreviousSessionSets] but only workouts that
      * finished before [beforeMillis] (the edited workout's start), so a newer workout never shows up as "Previous".

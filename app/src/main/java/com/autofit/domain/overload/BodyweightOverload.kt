@@ -121,9 +121,11 @@ class PrescribeOverloadUseCase(
         readiness: ReadinessLevel,
         loadable: LoadableSettings? = null,
         simplified: Boolean = false,
-        hasRealSignal: Boolean = true
+        hasRealSignal: Boolean = true,
+        /** Whole days since the previous COMPLETED session of this exercise; null = long-break rule off (first time, unknown, demo). */
+        daysSinceLast: Int? = null
     ): OverloadRecommendation? {
-        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal)
+        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast)
         // Simplified mode never shows "RIR", whichever rule produced the sentence.
         return if (simplified && result != null) result.copy(rationale = plainRationale(result.rationale)) else result
     }
@@ -138,12 +140,26 @@ class PrescribeOverloadUseCase(
         readiness: ReadinessLevel,
         loadable: LoadableSettings?,
         simplified: Boolean,
-        hasRealSignal: Boolean
+        hasRealSignal: Boolean,
+        daysSinceLast: Int?
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
-            return prescribeBodyweightReps(
+            val reps = prescribeBodyweightReps(
                 previousSets, repMin, repMax, targetRir, readiness, log?.consecutiveRedFlags ?: 0
             )
+            // Long break, reps path: hold the last reps from 14 days on, never a reduction (reps ARE the load; Red keeps its cut).
+            if (reps != null && daysSinceLast != null && readiness != ReadinessLevel.RED &&
+                daysSinceLast >= AutoFitConstants.LAYOFF_HOLD_DAYS
+            ) {
+                return reps.copy(
+                    actionType = OverloadActionType.MAINTAIN,
+                    recommendedReps = previousSets.maxOf { it.reps },
+                    percentChange = 0f,
+                    rationale = longBreakHoldText(daysSinceLast),
+                    topOfRange = false
+                )
+            }
+            return reps
         }
         // Simplified mode: rep completion for weighted exercises. Null (Red, no history) falls through to the
         // unchanged weighted path, so Red and deload keep their existing rules.
@@ -173,11 +189,19 @@ class PrescribeOverloadUseCase(
         val rebased = if (beginner == null && source.lastWeightKg > 0f && (source.lastReps < repMin || source.lastReps > rangeTop)) {
             rebaseIntoRange(source, repMin, rangeTop, targetRir)
         } else null
-        val result = when {
+        val readinessResult = when {
             beginner != null -> beginner
             rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness)
             else -> capYellowAtRangeTop(weighted(base, readiness), base, readiness, repMax)
         }
+        // Long break comes AFTER the readiness rule and BEFORE rounding / the barbell snap (reductions snap down).
+        val topSets = previousSets.filter { it.weightKg == (previousSets.maxOfOrNull { s -> s.weightKg } ?: 0f) }
+        val held = when {
+            beginner != null -> HeldSet(topSets.firstOrNull()?.weightKg ?: base.lastWeightKg, (topSets.minOfOrNull { it.reps } ?: base.lastReps).coerceIn(repMin, rangeTop))
+            rebased != null -> HeldSet(rebased.lastWeightKg, rebased.lastReps)
+            else -> HeldSet(base.lastWeightKg, base.lastReps)
+        }
+        val result = applyLongBreak(readinessResult, held, readiness, daysSinceLast, rebased != null)
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
         // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the
@@ -210,6 +234,45 @@ class PrescribeOverloadUseCase(
         val checked = if (beginner == null && rebased == null) greenNeverStalls(finished, base, readiness, repMin, rangeTop) else finished
         // Only when it differs from the last set, so results that match the old behaviour stay byte-identical.
         return if (reference.weightKg != log.lastWeightKg) checked.copy(referenceKg = reference.weightKg) else checked
+    }
+
+    /** The weight and reps the rule worked from (reference set, re-based set, or a beginner's top sets). */
+    private class HeldSet(val weightKg: Float, val reps: Int)
+
+    /**
+     * Long break (weighted path). Green/Yellow only: Red and deload already cut load by more, and the two are never stacked.
+     * 14-27 days: hold [held] (no increase, no extra rep). 28+ days: take 10% off it, same reps. A re-based result is
+     * already a hold, so at 14-27 days it is kept as is; at 28+ the 10% comes off the RE-BASED weight.
+     */
+    private fun applyLongBreak(
+        result: OverloadRecommendation,
+        held: HeldSet,
+        readiness: ReadinessLevel,
+        days: Int?,
+        wasRebased: Boolean
+    ): OverloadRecommendation {
+        if (days == null || readiness == ReadinessLevel.RED || days < AutoFitConstants.LAYOFF_HOLD_DAYS || held.weightKg <= 0f) return result
+        if (days < AutoFitConstants.LAYOFF_REDUCE_DAYS) {
+            if (wasRebased) return result
+            return result.copy(
+                actionType = OverloadActionType.MAINTAIN,
+                recommendedWeightKg = held.weightKg,
+                recommendedReps = held.reps,
+                percentChange = 0f,
+                rationale = longBreakHoldText(days)
+            )
+        }
+        val step = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+        val reduced = Math.round(held.weightKg * (1f + AutoFitConstants.LAYOFF_REDUCTION_PERCENT / 100f) / step) * step
+        return result.copy(
+            actionType = OverloadActionType.REDUCE_LOAD,
+            recommendedWeightKg = reduced,
+            recommendedReps = held.reps,
+            // The REAL change after rounding (40 -> 36.25 is -9.4%), like the barbell path, so the card never overstates it.
+            percentChange = actualPercentChange(reduced, held.weightKg),
+            // A re-based sentence stays (the card says why the weight is an estimate); the break sentence follows it.
+            rationale = if (wasRebased) "${result.rationale} ${longBreakReduceText(days)}" else longBreakReduceText(days)
+        )
     }
 
     /**

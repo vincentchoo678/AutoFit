@@ -6,6 +6,7 @@ import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
@@ -80,7 +81,8 @@ class WorkoutViewModelTest {
         planned: List<PlannedExercise>,
         resumeId: Long? = null,
         workoutRepo: WorkoutRepository = rig.workouts,
-        readinessRepo: ReadinessRepository = rig.readiness
+        readinessRepo: ReadinessRepository = rig.readiness,
+        signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None
     ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
@@ -90,7 +92,7 @@ class WorkoutViewModelTest {
             plannedExercises = planned,
             experienceLevel = ExperienceLevel.CONSISTENT,
             workoutRepository = workoutRepo,
-            assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo),
+            assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo, override = signalOverride),
             finishWorkout = FinishWorkoutUseCase(workoutRepo, readinessRepo),
             suggestSwap = SuggestExerciseSwapUseCase(rig.cache, rig.ai),
             masterExerciseRepository = rig.library,
@@ -343,6 +345,43 @@ class WorkoutViewModelTest {
         vm.onToggleSet(0, 2) // blank "+kg" on set 2 still means bodyweight only
         assertEquals(0f, rig.workouts.logSetCalls.single { it.setNumber == 2 }.weightKg, 0f)
         assertEquals("", vm.uiState.value.exercises[0].rows[1].kgText)
+    }
+
+    // ---------------------------------------------------------------- long break
+
+    private val dayMillis = 24L * 60 * 60 * 1000
+
+    private fun longBreakRig(daysAgo: Int?): Rig {
+        val rig = Rig()
+        rig.workouts.performanceLogs[2] = log("Dumbbell Bench Press", 40f, reps = 10)
+        rig.workouts.previousSets[2] = (1..3).map { PreviousSet(it, 40f, 10, 2f) }
+        if (daysAgo != null) rig.workouts.previousCompletedAt[2] = System.currentTimeMillis() - daysAgo * dayMillis
+        return rig
+    }
+
+    private fun greenAssessment() = object : com.autofit.domain.readiness.ReadinessSignalOverride {
+        override fun current() = com.autofit.domain.readiness.demoSignalsFor(com.autofit.domain.readiness.DemoScenario.GREEN)
+    }
+
+    @Test fun longBreak_workoutHoldsAfter15Days_andReducesAfter30() = runTest(main.dispatcher) {
+        val held = viewModel(longBreakRig(15), listOf(plan(dumbbellPress))).uiState.value.exercises[0]
+        assertEquals(OverloadActionType.MAINTAIN, held.prescription!!.actionType)
+        assertEquals(40f, held.recommendedWeightKg!!, 0f)
+        val cut = viewModel(longBreakRig(30), listOf(plan(dumbbellPress))).uiState.value.exercises[0]
+        assertEquals(OverloadActionType.REDUCE_LOAD, cut.prescription!!.actionType)
+        assertTrue(cut.recommendedWeightKg!! < 40f)
+    }
+
+    @Test fun longBreak_noPreviousSessionDate_ruleStaysOff() = runTest(main.dispatcher) {
+        val ex = viewModel(longBreakRig(null), listOf(plan(dumbbellPress))).uiState.value.exercises[0]
+        assertTrue(ex.prescription!!.actionType != OverloadActionType.REDUCE_LOAD)
+    }
+
+    @Test fun longBreak_skippedWhileADemoScenarioIsActive() = runTest(main.dispatcher) {
+        val rig = longBreakRig(45)
+        val ex = viewModel(rig, listOf(plan(dumbbellPress)), signalOverride = greenAssessment()).uiState.value.exercises[0]
+        // Demo Green: the readiness rule alone (an increase), not the 45-day reduction.
+        assertEquals(OverloadActionType.INCREASE_LOAD, ex.prescription!!.actionType)
     }
 
     // ---------------------------------------------------------------- swap

@@ -74,6 +74,12 @@ interface WorkoutRepository {
     suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet>
 
     /**
+     * When the previous COMPLETED session of this exercise (the one [getPreviousSessionSets] returns) finished, in epoch
+     * millis; null when there is none. Feeds the long-break rule. Default null keeps older implementations valid.
+     */
+    suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long? = null
+
+    /**
      * Edit workout: like [getPreviousSessionSets] but only workouts that finished before [beforeMillis] (the edited
      * workout's start), so the "Previous" column shows the session BEFORE it, never a newer one.
      */

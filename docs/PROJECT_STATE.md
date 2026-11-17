@@ -127,6 +127,10 @@ workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tes
 - Backup rules exclude the database and preferences from cloud backup (NFR-04). Release build with R8: 2.5 MB (debug 22.6 MB).
 - UI: tab re-tap returns to the tab root; green "done" tokens (Today circles, weekly bars, calendar); generation progress bar with stages
   (an estimate); day sheet footer pinned; reminders card only in the editor.
+- Long break (17 Nov, `long-break` spec): `PrescribeOverloadUseCase(daysSinceLast)`, whole calendar days since the previous COMPLETED session of that
+  exercise. Green/Yellow: under 14 days unchanged; 14-27 hold weight and reps; 28+ reduce 10 % (constants `LAYOFF_*`). Red/deload unchanged (never
+  stacked). Bodyweight reps hold from 14 days, never reduce. **Demo mode skips this rule** (`Assessment.isDemo`; the scenario preview never passes
+  it), so demos show the readiness rules alone. Edit mode is not affected.
 
 ## 8. Known gaps and limitations (for the report)
 1. Bodyweight progression is rep-based only; no progression to harder variations.

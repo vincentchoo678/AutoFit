@@ -147,6 +147,9 @@ class FakeWorkoutRepo : WorkoutRepository {
     override suspend fun getLastCardioResult(exerciseId: Long) = lastCardio[exerciseId]
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) { unlogCalls += Triple(workoutId, exerciseId, setNumber) }
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long) = previousSets[exerciseId].orEmpty()
+    /** When the previous session of an exercise finished (epoch millis); absent = none (long-break rule off). */
+    val previousCompletedAt = mutableMapOf<Long, Long>()
+    override suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long? = previousCompletedAt[exerciseId]
     override suspend fun buildPerformanceLogForExercise(exerciseId: Long, exerciseName: String, targetRir: Float, experienceLevel: ExperienceLevel) =
         performanceLogs[exerciseId]
     var recentReads = 0

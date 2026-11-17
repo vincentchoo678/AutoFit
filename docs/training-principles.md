@@ -96,6 +96,12 @@ inside the rep range, only in-range sets count, so a heavy single followed by in
 median of the reps at that weight, and the lowest RIR logged there (unknown RIR counts as on target). Example: 40x10, 40x10,
 30x12 with Green gives 41.25 kg x 10, not a step up from 30 kg. The Workout card's "from" weight is the reference weight.
 
+**On the phone: after a long break the first session back does not go up (local maths).** Strength is roughly kept for two to three
+weeks and falls after that. If the previous completed session of THIS exercise was 14-27 days ago, Green and Yellow hold last time's
+weight and reps (no increase, no extra rep). At 28 days or more they take 10% off the weight (same reps). Red and deload are unchanged
+(their cut is already larger; the two are never stacked), and bodyweight rep exercises only hold their reps, never lose them.
+Example: 3 x 40 kg x 10 comes back as 40 x 10 after 15 days and about 36.25 x 10 after 30 days. Demo mode skips this rule.
+
 **On the phone: Green never prescribes "no progress".** Weights round to 1.25 kg, so on light loads (about 25 kg and under for
 the Consistent tier) a +2.5% step can round back to the same weight. When that happens: below the top of the rep range the
 phone keeps the weight and adds one rep (20 kg x 10 becomes 20 kg x 11); at the top of the range it adds one 1.25 kg step and

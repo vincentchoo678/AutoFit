@@ -178,6 +178,9 @@ class WorkoutRepositoryImpl(
             PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
         }
 
+    override suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long? =
+        exercisePerformanceDao.getPreviousSessionCompletedAt(exerciseId, excludeWorkoutId)
+
     override suspend fun getPreviousSessionSetsBefore(exerciseId: Long, excludeWorkoutId: Long, beforeMillis: Long): List<PreviousSet> =
         exercisePerformanceDao.getPreviousSessionSetsBefore(exerciseId, excludeWorkoutId, beforeMillis).map {
             PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))

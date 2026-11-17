@@ -18,6 +18,7 @@ import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.overload.LoadableSettings
+import com.autofit.domain.overload.daysBetween
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
@@ -509,7 +510,13 @@ class WorkoutViewModel(
         } else {
             null
         }
-        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable)
+        // Long break: days since the previous completed session of THIS exercise. Skipped in Demo mode (the demo shows the
+        // readiness rules alone) and when there is no previous session.
+        val daysSinceLast = if (assessment?.isDemo == true) null else {
+            workoutRepository.getPreviousSessionCompletedAt(exercise.id, workoutId)
+                ?.let { daysBetween(it, System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
+        }
+        val prescription = resolvePrescription(streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast)
         val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
 
         return ActiveExerciseUiState(
@@ -592,13 +599,15 @@ class WorkoutViewModel(
         repRangeLow: Int,
         repRangeHigh: Int,
         targetRir: Float,
-        loadable: LoadableSettings?
+        loadable: LoadableSettings?,
+        daysSinceLast: Int?
     ): Prescription {
         val recommendation: OverloadRecommendation = prescribeOverload(
             log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable,
             simplified = simplified,
             // A Yellow that only means "no data" must not freeze a beginner (no wearable, no effort tap yet).
-            hasRealSignal = assessment?.hasData ?: false
+            hasRealSignal = assessment?.hasData ?: false,
+            daysSinceLast = daysSinceLast
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {

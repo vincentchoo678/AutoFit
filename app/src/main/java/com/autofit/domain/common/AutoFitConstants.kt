@@ -109,6 +109,14 @@ object AutoFitConstants {
     /** "It has been N days" insight threshold. */
     const val INSIGHT_GAP_DAYS = 7
 
+    // ---- Long break (days since the previous session of THIS exercise) ----
+    /** From this many days away, Green/Yellow hold last time's weight and reps (strength is roughly kept for 2-3 weeks). */
+    const val LAYOFF_HOLD_DAYS = 14
+
+    /** From this many days away, Green/Yellow take [LAYOFF_REDUCTION_PERCENT] off the weight. */
+    const val LAYOFF_REDUCE_DAYS = 28
+    const val LAYOFF_REDUCTION_PERCENT = -10.0f
+
     /** Streak insight needs at least this many weeks. */
     const val INSIGHT_MIN_STREAK_WEEKS = 2
 
