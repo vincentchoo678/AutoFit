@@ -23,6 +23,20 @@ class PrescriptionCalloutTest {
         )
     }
 
+    @Test fun progressionFix_b1_greenOnLightWeight_saysAddOneRep() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 20.0 kg, add one rep", reason),
+            callout(info(OverloadActionType.INCREASE_REPS, 0f, 20f, 20f))
+        )
+    }
+
+    @Test fun progressionFix_b2_greenAtTopOfRange_showsTheRealPercent() {
+        assertEquals(
+            PrescriptionCallout.Flagged("Up 6.3% from 20.0 kg", reason),
+            callout(info(OverloadActionType.INCREASE_LOAD, 6.25f, 20f, 21.25f))
+        )
+    }
+
     @Test fun yellow_targetMet_addsOneRep() {
         assertEquals(
             PrescriptionCallout.Flagged("Same as last time: 80.0 kg, add one rep", reason),

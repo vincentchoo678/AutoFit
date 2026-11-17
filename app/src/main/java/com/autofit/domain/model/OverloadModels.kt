@@ -83,7 +83,9 @@ data class OverloadRecommendation(
      * Set only when the last set was outside the routine's rep range and was re-based into it: the real set the
      * estimate came from. The UI must then not present the prescription as "same as / down from last time".
      */
-    val rebasedFrom: RebasedFrom? = null
+    val rebasedFrom: RebasedFrom? = null,
+    /** Weighted path only: the reference set's weight the rule worked from (the card's "previous"). Null = last set. */
+    val referenceKg: Float? = null
 )
 
 /** The real last set (outside the rep range) that a re-based prescription was estimated from. */

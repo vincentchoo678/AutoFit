@@ -621,7 +621,7 @@ class WorkoutViewModel(
         val info = PrescriptionInfo(
             actionType = recommendation.actionType,
             percentChange = recommendation.percentChange,
-            previousWeightKg = log.lastWeightKg,
+            previousWeightKg = recommendation.referenceKg ?: log.lastWeightKg,
             recommendedWeightKg = recommendation.recommendedWeightKg,
             computedWeightKg = recommendation.computedWeightKg,
             rebasedRange = if (recommendation.rebasedFrom != null) repRangeLow..repRangeHigh else null

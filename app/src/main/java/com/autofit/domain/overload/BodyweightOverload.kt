@@ -155,44 +155,94 @@ class PrescribeOverloadUseCase(
         // single, an imported set, a changed routine) would be prescribed again as-is (110 kg x 1 for a 6-10 range),
         // so it is first re-based into the range. The beginner rule already works from the range, so it is left alone.
         val rangeTop = repMax.coerceAtLeast(repMin)
+        // WHY: the last logged set is a poor stand-in for the session (a lighter back-off set, a fatigue drop). The
+        // reference set (top weight, lower-median reps, lowest RIR) is applied HERE, the one place the weighted rule
+        // is fed, so Workout, the demo preview and the card all agree. A beginner result already works from the top sets.
+        val reference = if (beginner == null) referenceSet(previousSets, repMin, rangeTop) else null
+        val base = reference?.let {
+            // Unknown RIR means "on target" (existing rule), so no surplus bonus.
+            log.copy(lastWeightKg = it.weightKg, lastReps = it.reps, lastRirAchieved = it.rirAchieved ?: log.targetRir)
+        } ?: log
         // Simplified mode judges the TOP-weight sets, so when the beginner rule stepped aside because every one of
         // them was below the range, the re-base starts from that set too (a lighter back-off set logged last must
         // not hide it). Red keeps the last logged set, exactly as before.
         val missedTop = if (simplified && beginner == null && readiness != ReadinessLevel.RED) {
             topSetBelowRange(previousSets, repMin)
         } else null
-        val source = if (missedTop != null) log.copy(lastWeightKg = missedTop.weightKg, lastReps = missedTop.reps) else log
+        val source = if (missedTop != null) base.copy(lastWeightKg = missedTop.weightKg, lastReps = missedTop.reps) else base
         val rebased = if (beginner == null && source.lastWeightKg > 0f && (source.lastReps < repMin || source.lastReps > rangeTop)) {
             rebaseIntoRange(source, repMin, rangeTop, targetRir)
         } else null
         val result = when {
             beginner != null -> beginner
             rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness)
-            else -> capYellowAtRangeTop(weighted(log, readiness), log, readiness, repMax)
+            else -> capYellowAtRangeTop(weighted(base, readiness), base, readiness, repMax)
         }
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
         // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the
         // same history on a dumbbell lift (review M3).
         val baseKg = when {
-            beginner != null -> previousSets.maxOfOrNull { it.weightKg } ?: log.lastWeightKg
+            beginner != null -> previousSets.maxOfOrNull { it.weightKg } ?: base.lastWeightKg
             rebased != null -> rebased.lastWeightKg
-            else -> log.lastWeightKg
+            else -> base.lastWeightKg
         }
-        if (loadable == null || result.basis != OverloadBasis.WEIGHT || baseKg <= 0f) return result
-        // Runs AFTER the unchanged overload maths; action type and rationale are kept.
-        // Snap from the UNROUNDED target (base x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
-        // 1.25 rounding cannot push a value onto the wrong side of a loadable midpoint (80 kg deload: raw 64, not 63.75).
-        val rawTarget = baseKg * (1f + result.percentChange / 100f)
-        // A re-based hold is an estimate, so it snaps DOWN (largest loadable weight not above it), never up.
-        val heldEstimateKg = if (rebased != null && result.actionType == OverloadActionType.MAINTAIN) {
-            loadableWeights(loadable.barKg, loadable.platesKg, baseKg + 1e-3).lastOrNull()?.toFloat()
-        } else null
-        val kg = heldEstimateKg ?: toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
+        val finished = if (loadable == null || result.basis != OverloadBasis.WEIGHT || baseKg <= 0f) {
+            result
+        } else {
+            // Runs AFTER the unchanged overload maths; action type and rationale are kept.
+            // Snap from the UNROUNDED target (base x (1 + algorithm percent)), not from the 1.25-rounded weight, so the
+            // 1.25 rounding cannot push a value onto the wrong side of a loadable midpoint (80 kg deload: raw 64, not 63.75).
+            val rawTarget = baseKg * (1f + result.percentChange / 100f)
+            // A re-based hold is an estimate, so it snaps DOWN (largest loadable weight not above it), never up.
+            val heldEstimateKg = if (rebased != null && result.actionType == OverloadActionType.MAINTAIN) {
+                loadableWeights(loadable.barKg, loadable.platesKg, baseKg + 1e-3).lastOrNull()?.toFloat()
+            } else null
+            val kg = heldEstimateKg ?: toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
+            result.copy(
+                recommendedWeightKg = kg,
+                percentChange = actualPercentChange(kg, baseKg),
+                computedWeightKg = result.recommendedWeightKg
+            )
+        }
+        if (reference == null) return finished
+        // referenceKg lets the card say "from <reference weight>" instead of the last logged set's weight.
+        val checked = if (beginner == null && rebased == null) greenNeverStalls(finished, base, readiness, repMin, rangeTop) else finished
+        // Only when it differs from the last set, so results that match the old behaviour stay byte-identical.
+        return if (reference.weightKg != log.lastWeightKg) checked.copy(referenceKg = reference.weightKg) else checked
+    }
+
+    /**
+     * Green must never prescribe "no progress" while saying it increased load: on light weights the 1.25 kg rounding
+     * can return the reference weight itself. Then one rep is added first, or, at the top of the rep range, the weight
+     * goes up one step with reps back to [repMin]. Runs after rounding and any barbell snap; a result that already
+     * moved up is left alone.
+     */
+    private fun greenNeverStalls(
+        result: OverloadRecommendation,
+        base: PerformanceLog,
+        readiness: ReadinessLevel,
+        repMin: Int,
+        repMax: Int
+    ): OverloadRecommendation {
+        if (readiness != ReadinessLevel.GREEN || result.basis != OverloadBasis.WEIGHT ||
+            result.actionType != OverloadActionType.INCREASE_LOAD || result.recommendedWeightKg > base.lastWeightKg
+        ) return result
+        if (base.lastReps < repMax) {
+            return result.copy(
+                actionType = OverloadActionType.INCREASE_REPS,
+                recommendedWeightKg = base.lastWeightKg,
+                recommendedReps = base.lastReps + 1,
+                percentChange = 0f,
+                rationale = "Fully recovered. The next weight step is too big a jump, so add one rep first."
+            )
+        }
+        val kg = base.lastWeightKg + AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
         return result.copy(
             recommendedWeightKg = kg,
-            percentChange = actualPercentChange(kg, baseKg),
-            computedWeightKg = result.recommendedWeightKg
+            recommendedReps = repMin,
+            percentChange = actualPercentChange(kg, base.lastWeightKg),
+            rationale = "Fully recovered and at the top of the rep range: one weight step up, reps back to $repMin."
         )
     }
 
