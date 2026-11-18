@@ -83,7 +83,8 @@ class WorkoutViewModelTest {
         workoutRepo: WorkoutRepository = rig.workouts,
         readinessRepo: ReadinessRepository = rig.readiness,
         signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None,
-        level: ExperienceLevel = ExperienceLevel.CONSISTENT
+        level: ExperienceLevel = ExperienceLevel.CONSISTENT,
+        clock: java.time.Clock = java.time.Clock.systemDefaultZone()
     ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
@@ -101,7 +102,8 @@ class WorkoutViewModelTest {
             customExercises = CustomExerciseManager(rig.library, FakeRoutines()),
             settingsRepository = rig.settings,
             restAlert = rig.alert,
-            restNotifier = rig.notifier
+            restNotifier = rig.notifier,
+            clock = clock
         )
     }
 
@@ -201,12 +203,13 @@ class WorkoutViewModelTest {
 
     @Test fun finish_manualTimes_today_savesOneReadinessRow() = runTest(main.dispatcher) {
         val rig = Rig()
-        val vm = viewModel(rig, listOf(plan(bench)))
+        // Fixed noon UTC: no dependence on the real clock, so it cannot flake around midnight.
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-11-17T12:00:00Z"), ZoneId.of("UTC"))
+        val vm = viewModel(rig, listOf(plan(bench)), clock = clock)
         vm.tick(0, 1)
         vm.onFinishClicked()
-        val now = System.currentTimeMillis()
-        val start = maxOf(startOfToday(), now - 30 * 60_000L)
-        vm.onConfirmFinish(WorkoutTimes(start, now))
+        val now = clock.millis()
+        vm.onConfirmFinish(WorkoutTimes(now - 30 * 60_000L, now))
 
         assertEquals(1, rig.readiness.saves)
         assertEquals(1, rig.workouts.completedBetween.size)

@@ -269,7 +269,9 @@ class WorkoutViewModel(
     private val restNotifier: RestNotifier = NoRestNotifier,
     /** Persists the session's exercise list (remove / add / swap) for Resume. Default: nothing stored. */
     private val sessionStore: SessionFlexStore = NoSessionFlexStore,
-    private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase()
+    private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase(),
+    /** Source of "now", today's date and the zone for finishing a workout. Tests pass a fixed clock. */
+    private val clock: java.time.Clock = java.time.Clock.systemDefaultZone()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkoutUiState())
@@ -1318,7 +1320,7 @@ class WorkoutViewModel(
     /** [times] null = automatic (started when the session did, ended now). */
     fun onConfirmFinish(times: WorkoutTimes?) {
         if (finishing || _uiState.value.isCompleted) return
-        if (times != null && validateWorkoutTimes(times.startMillis, times.endMillis, System.currentTimeMillis()) != null) return
+        if (times != null && validateWorkoutTimes(times.startMillis, times.endMillis, clock.millis()) != null) return
         _uiState.update { it.copy(finishSheetUnticked = null) }
         completeWorkout(times)
     }
@@ -1349,7 +1351,7 @@ class WorkoutViewModel(
         viewModelScope.launch {
             // Wait for any in-flight tick/untick writes so they are not lost.
             // Completes the workout and saves the assessment used for it (one row per finished workout).
-            writeMutex.withLock { finishWorkout(workoutId, assessment, times = times) }
+            writeMutex.withLock { finishWorkout(workoutId, assessment, java.time.LocalDate.now(clock), times, clock.zone) }
             cancelRest()
             _uiState.update { it.copy(isCompleted = true) }
         }
