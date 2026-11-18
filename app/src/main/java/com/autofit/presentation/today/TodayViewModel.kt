@@ -11,6 +11,7 @@ import com.autofit.domain.dashboard.RecentPr
 import com.autofit.domain.dashboard.WeekProgress
 import com.autofit.domain.dashboard.bestImprover
 import com.autofit.domain.dashboard.buildInsights
+import com.autofit.domain.dashboard.stalledExercise
 import com.autofit.domain.dashboard.goalStreakWeeks
 import com.autofit.domain.dashboard.nextRoutineDay
 import com.autofit.domain.dashboard.recentPersonalBests
@@ -129,7 +130,9 @@ class TodayViewModel(
     /** Null = no check-in chips (older call sites and tests). */
     private val checkInStore: CheckInStore? = null,
     /** Only used to see whether today's row already exists (the chips then lock). */
-    private val readinessRepository: ReadinessRepository? = null
+    private val readinessRepository: ReadinessRepository? = null,
+    /** "Not now" snoozes of the plateau note; the stalled insight respects them. */
+    private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -208,7 +211,8 @@ class TodayViewModel(
         val goal: Int,
         val improver: com.autofit.domain.dashboard.Improver?,
         val streakWeeks: Int,
-        val daysSinceLastWorkout: Int?
+        val daysSinceLastWorkout: Int?,
+        val stalled: com.autofit.domain.dashboard.StalledExercise?
     )
 
     private var insightBase: InsightBase? = null
@@ -222,11 +226,12 @@ class TodayViewModel(
             goalPerWeek = b.goal,
             improver = b.improver,
             streakWeeks = b.streakWeeks,
-            daysSinceLastWorkout = b.daysSinceLastWorkout
+            daysSinceLastWorkout = b.daysSinceLastWorkout,
+            stalled = b.stalled
         )
     }
 
-    private fun build(
+    private suspend fun build(
         workouts: List<com.autofit.domain.history.CompletedWorkout>,
         savedRoutine: SavedRoutine?,
         profile: UserProfile?,
@@ -251,7 +256,9 @@ class TodayViewModel(
         val streak = goalStreakWeeks(dates, today, goal)
         val prs = detectPersonalRecords(workouts.sortedBy { it.finishedAt })
         val daysSince = dates.maxOrNull()?.let { ChronoUnit.DAYS.between(it, today).toInt() }
-        insightBase = InsightBase(week.count, goal, bestImprover(workouts, now), streak, daysSince)
+        val snoozes = workouts.flatMap { w -> w.exercises.map { it.exerciseId } }.distinct()
+            .mapNotNull { id -> plateauSnoozeStore.snoozedOn(id)?.let { id to it } }.toMap()
+        insightBase = InsightBase(week.count, goal, bestImprover(workouts, now), streak, daysSince, stalledExercise(workouts, now, today, snoozes))
 
         return TodayUiState(
             isLoading = false,
@@ -353,13 +360,14 @@ class TodayViewModel(
         private val resolveUnfinished: ResolveUnfinishedWorkoutUseCase,
         private val saveUnfinished: SaveUnfinishedWorkoutUseCase,
         private val checkInStore: CheckInStore? = null,
-        private val readinessRepository: ReadinessRepository? = null
+        private val readinessRepository: ReadinessRepository? = null,
+        private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(
             assessReadiness, rhrDataSource, historyRepository, routineRepository,
             profileRepository, measurementRepository, masterExerciseRepository,
-            workoutRepository, resolveUnfinished, saveUnfinished, checkInStore, readinessRepository
+            workoutRepository, resolveUnfinished, saveUnfinished, checkInStore, readinessRepository, plateauSnoozeStore
         ) as T
     }
 }

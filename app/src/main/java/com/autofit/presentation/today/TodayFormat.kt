@@ -51,6 +51,7 @@ fun insightText(insight: Insight): String = when (insight) {
     Insight.DeloadDue -> "Two red flags in a row: your next session is a deload."
     is Insight.WeeklyGoal -> "Weekly goal reached: ${insight.count} of ${plural(insight.goal, "workout", "workouts")}."
     is Insight.BestImprover -> "${insight.exerciseName} is up ${insight.percent.roundToInt()}% in 4 weeks."
+    is Insight.Stalled -> "${insight.exerciseName} has stalled for ${insight.sessions} sessions"
     is Insight.Streak -> "${plural(insight.weeks, "week", "weeks")} in a row on target."
     is Insight.Gap -> "It's been ${plural(insight.days, "day", "days")}. A lighter session still counts."
 }

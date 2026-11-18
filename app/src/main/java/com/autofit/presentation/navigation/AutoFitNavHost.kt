@@ -307,7 +307,8 @@ fun AutoFitNavHost(
                     resolveUnfinished = application.resolveUnfinishedWorkout,
                     saveUnfinished = application.saveUnfinishedWorkout,
                     checkInStore = application.checkInStore,
-                    readinessRepository = application.readinessRepository
+                    readinessRepository = application.readinessRepository,
+                    plateauSnoozeStore = application.plateauSnoozeStore
                 )
             )
             val experience = (profileState as? ProfileLoadState.Loaded)?.profile?.experienceLevel
@@ -778,7 +779,9 @@ fun AutoFitNavHost(
                         restAlert = VibratorRestAlert(application),
                         restNotifier = application.restNotifier,
                         sessionStore = application.sessionFlexStore,
-                        checkInStore = application.checkInStore
+                        checkInStore = application.checkInStore,
+                        historyRepository = application.historyRepository,
+                        plateauSnoozeStore = application.plateauSnoozeStore
                     )
                 )
 

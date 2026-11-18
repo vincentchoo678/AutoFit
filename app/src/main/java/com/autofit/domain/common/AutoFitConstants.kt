@@ -155,6 +155,23 @@ object AutoFitConstants {
     const val LAYOFF_REDUCE_DAYS = 28
     const val LAYOFF_REDUCTION_PERCENT = -10.0f
 
+    // ---- Plateau note (a note only; it never changes a prescription) ----
+
+    /** The newest N scored sessions are compared with everything earlier. */
+    const val PLATEAU_SESSIONS = 4
+
+    /** Scored sessions (inside the look-back) needed before a plateau can be called. */
+    const val PLATEAU_MIN_HISTORY = 6
+
+    /** The newest sessions must beat the earlier best by at least this much (percent), or it is a plateau. */
+    const val PLATEAU_MIN_GAIN_PERCENT = 1.0f
+
+    /** Only sessions this recent count. */
+    const val PLATEAU_LOOKBACK_DAYS = 120
+
+    /** "Not now" hides the Workout note for that exercise this long. */
+    const val PLATEAU_SNOOZE_DAYS = 28
+
     /** Streak insight needs at least this many weeks. */
     const val INSIGHT_MIN_STREAK_WEEKS = 2
 

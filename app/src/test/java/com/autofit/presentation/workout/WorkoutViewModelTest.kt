@@ -85,7 +85,9 @@ class WorkoutViewModelTest {
         signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None,
         level: ExperienceLevel = ExperienceLevel.CONSISTENT,
         clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
-        checkInStore: com.autofit.domain.readiness.CheckInStore = com.autofit.domain.readiness.NoCheckInStore
+        checkInStore: com.autofit.domain.readiness.CheckInStore = com.autofit.domain.readiness.NoCheckInStore,
+        history: com.autofit.domain.history.HistoryRepository? = null,
+        snooze: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore
     ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
@@ -105,7 +107,9 @@ class WorkoutViewModelTest {
             restAlert = rig.alert,
             restNotifier = rig.notifier,
             clock = clock,
-            checkInStore = checkInStore
+            checkInStore = checkInStore,
+            historyRepository = history,
+            plateauSnoozeStore = snooze
         )
     }
 
@@ -473,6 +477,88 @@ class WorkoutViewModelTest {
     }
 
     private fun WorkoutViewModel.ex(i: Int = 0) = uiState.value.exercises[i]
+
+    // ---------------------------------------------------------------- plateau note
+
+    private val plateauNow = java.time.Instant.parse("2026-11-18T12:00:00Z")
+    private val plateauClock = java.time.Clock.fixed(plateauNow, ZoneId.of("UTC"))
+
+    /** Six sessions of [ex]: 90 kg once, then 100 kg five times (a stall of the last four). */
+    private fun stalledHistory(ex: MasterExercise = dumbbellPress) = com.autofit.testing.FakePlateauHistory(
+        listOf(17L to 90f, 14L to 100f, 11L to 100f, 8L to 100f, 5L to 100f, 2L to 100f).map { (daysAgo, kg) ->
+            com.autofit.domain.history.ExerciseSession(
+                daysAgo, plateauNow.minus(daysAgo, java.time.temporal.ChronoUnit.DAYS),
+                com.autofit.domain.history.CompletedExercise(
+                    ex.id, ex.name, false, listOf(com.autofit.domain.history.LoggedSet(1, kg, 1, null))
+                )
+            )
+        }
+    )
+
+    @Test fun plateau_noteShowsBeforeTheFirstTick_andGoesAwayAfterIt() = runTest(main.dispatcher) {
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory())
+        assertTrue(vm.uiState.value.exercises[0].showPlateauNote)
+        assertEquals(4, vm.uiState.value.exercises[0].plateau?.flatSessions)
+        vm.tick(0, 1, "100")
+        assertFalse(vm.uiState.value.exercises[0].showPlateauNote)
+    }
+
+    @Test fun plateau_noteIsShownInDemoMode_andDoesNotChangeTheDemoPrescription() = runTest(main.dispatcher) {
+        val demo = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, signalOverride = greenAssessment(), history = stalledHistory())
+            .uiState.value.exercises[0]
+        assertTrue(demo.showPlateauNote)
+        val demoPlain = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, signalOverride = greenAssessment())
+            .uiState.value.exercises[0]
+        assertEquals(demoPlain.recommendedWeightKg, demo.recommendedWeightKg)
+        assertEquals(demoPlain.recommendedReps, demo.recommendedReps)
+    }
+
+    @Test fun plateau_neverShownTogetherWithASetAdjustPrompt() {
+        val ex = ActiveExerciseUiState(
+            dumbbellPress, 3, 6, 10, 2f, 100f, 6, false, "", emptyList(), 90,
+            setAdjust = PendingSetAdjust(1, com.autofit.domain.overload.SetAdjustment(com.autofit.domain.overload.AdjustDirection.DOWN, 95f, "harder than planned")),
+            plateau = com.autofit.domain.history.Plateau(4, 100.0, 100.0)
+        )
+        assertFalse(ex.showPlateauNote)
+        assertTrue(ex.copy(setAdjust = null).showPlateauNote)
+    }
+
+    @Test fun plateau_noHistoryOrNoStall_noNote() = runTest(main.dispatcher) {
+        assertNull(viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock).uiState.value.exercises[0].plateau)
+        val other = viewModel(Rig(), listOf(plan(bench)), clock = plateauClock, history = stalledHistory(dumbbellPress))
+        assertNull(other.uiState.value.exercises[0].plateau)
+    }
+
+    @Test fun plateau_notNow_hidesItAndItStaysHiddenNextSession() = runTest(main.dispatcher) {
+        val store = com.autofit.testing.FakePlateauSnoozeStore()
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory(), snooze = store)
+        vm.onSnoozePlateau(0)
+        assertNull(vm.uiState.value.exercises[0].plateau)
+        assertEquals(LocalDate.of(2026, 11, 18), store.days[dumbbellPress.id])
+
+        val next = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory(), snooze = store)
+        assertNull(next.uiState.value.exercises[0].plateau)
+    }
+
+    @Test fun plateau_snoozeEndsAfter28Days() = runTest(main.dispatcher) {
+        val store = com.autofit.testing.FakePlateauSnoozeStore()
+        store.days[dumbbellPress.id] = LocalDate.of(2026, 11, 18).minusDays(27)
+        val still = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory(), snooze = store)
+        assertNull(still.uiState.value.exercises[0].plateau)
+
+        store.days[dumbbellPress.id] = LocalDate.of(2026, 11, 18).minusDays(28)
+        val back = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory(), snooze = store)
+        assertNotNull(back.uiState.value.exercises[0].plateau)
+    }
+
+    @Test fun plateau_doesNotChangeThePrescription() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val plain = viewModel(rig, listOf(plan(dumbbellPress)), clock = plateauClock).uiState.value.exercises[0]
+        val withNote = viewModel(Rig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = stalledHistory()).uiState.value.exercises[0]
+        assertEquals(plain.recommendedWeightKg, withNote.recommendedWeightKg)
+        assertEquals(plain.recommendedReps, withNote.recommendedReps)
+        assertEquals(plain.overloadRationale, withNote.overloadRationale)
+    }
 
     @Test fun setAdjust_hardSet_suggestsLower_andApplyChangesOnlyTheNotDoneSets() = runTest(main.dispatcher) {
         val rig = Rig()

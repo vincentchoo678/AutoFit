@@ -70,6 +70,12 @@ import com.autofit.domain.workout.remapTimerExerciseIndex
 import com.autofit.domain.workout.remapTimerSetNumber
 import kotlinx.coroutines.flow.first
 import com.autofit.domain.workout.CardioField
+import com.autofit.domain.history.HistoryRepository
+import com.autofit.domain.history.Plateau
+import com.autofit.domain.history.detectExercisePlateau
+import com.autofit.domain.history.isPlateauSnoozed
+import com.autofit.domain.workout.NoPlateauSnoozeStore
+import com.autofit.domain.workout.PlateauSnoozeStore
 import com.autofit.domain.workout.NoSessionFlexStore
 import com.autofit.domain.workout.SessionEntry
 import com.autofit.domain.workout.SessionFlexState
@@ -163,10 +169,15 @@ data class ActiveExerciseUiState(
     /** Accepted suggestions so far (max [AutoFitConstants.SET_ADJUST_MAX_STEPS] per exercise per workout). */
     val adjustSteps: Int = 0,
     /** The user tapped Dismiss: no more suggestions for this exercise in this workout. */
-    val adjustDismissed: Boolean = false
+    val adjustDismissed: Boolean = false,
+    /** Set when this exercise has stopped progressing and is not snoozed. A note only: the prescription is unchanged. */
+    val plateau: Plateau? = null
 ) {
     /** True once something of this exercise is ticked (a working set, or the cardio card). */
     val anyDone: Boolean get() = cardio?.isDone ?: rows.any { it.isDone }
+
+    /** A before-you-start decision: gone once a set is ticked, and never shown together with a set-adjust prompt. */
+    val showPlateauNote: Boolean get() = plateau != null && !anyDone && setAdjust == null
 }
 
 /**
@@ -279,7 +290,10 @@ class WorkoutViewModel(
     /** Source of "now", today's date and the zone for finishing a workout. Tests pass a fixed clock. */
     private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
     /** Today's check-in answer. Default: none, so no sheet is ever shown. */
-    private val checkInStore: CheckInStore = NoCheckInStore
+    private val checkInStore: CheckInStore = NoCheckInStore,
+    /** Local history for the plateau note. Null = no note. */
+    private val historyRepository: HistoryRepository? = null,
+    private val plateauSnoozeStore: PlateauSnoozeStore = NoPlateauSnoozeStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkoutUiState())
@@ -586,6 +600,7 @@ class WorkoutViewModel(
             isFirstTimeExercise = prescription.isFirstTime,
             overloadRationale = prescription.rationale,
             prescription = prescription.info,
+            plateau = plateauFor(exercise),
             rows = buildInitialRows(
                 targetSets = targetSets,
                 recommendedWeightKg = prescription.weightKg,
@@ -601,6 +616,24 @@ class WorkoutViewModel(
             },
             restSeconds = restSeconds
         )
+    }
+
+    /**
+     * Plateau note for [exercise]: none for cardio, without history, or while snoozed. Shown in Demo mode too: it reads
+     * real history and changes no weight. Local reads only.
+     */
+    private suspend fun plateauFor(exercise: MasterExercise): Plateau? {
+        val history = historyRepository ?: return null
+        if (exercise.isCardio) return null
+        val plateau = detectExercisePlateau(history.observeExerciseHistory(exercise.id).first(), clock.instant()) ?: return null
+        return if (isPlateauSnoozed(plateauSnoozeStore.snoozedOn(exercise.id), LocalDate.now(clock))) null else plateau
+    }
+
+    /** "Not now": hide the plateau note for this exercise for [AutoFitConstants.PLATEAU_SNOOZE_DAYS] days. */
+    fun onSnoozePlateau(exerciseIndex: Int) {
+        val exercise = _uiState.value.exercises.getOrNull(exerciseIndex)?.exercise ?: return
+        updateExercise(exerciseIndex) { it.copy(plateau = null) }
+        viewModelScope.launch { plateauSnoozeStore.snooze(exercise.id, LocalDate.now(clock)) }
     }
 
     /**
@@ -1440,7 +1473,9 @@ class WorkoutViewModel(
         private val restAlert: RestAlert,
         private val restNotifier: RestNotifier,
         private val sessionStore: SessionFlexStore = NoSessionFlexStore,
-        private val checkInStore: CheckInStore = NoCheckInStore
+        private val checkInStore: CheckInStore = NoCheckInStore,
+        private val historyRepository: HistoryRepository? = null,
+        private val plateauSnoozeStore: PlateauSnoozeStore = NoPlateauSnoozeStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1461,7 +1496,9 @@ class WorkoutViewModel(
                 restAlert = restAlert,
                 restNotifier = restNotifier,
                 sessionStore = sessionStore,
-                checkInStore = checkInStore
+                checkInStore = checkInStore,
+                historyRepository = historyRepository,
+                plateauSnoozeStore = plateauSnoozeStore
             ) as T
         }
     }

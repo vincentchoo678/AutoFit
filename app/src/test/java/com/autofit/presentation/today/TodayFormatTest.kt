@@ -37,6 +37,7 @@ class TodayFormatTest {
         assertEquals("Weekly goal reached: 3 of 3 workouts.", insightText(Insight.WeeklyGoal(3, 3)))
         assertEquals("Squat is up 12% in 4 weeks.", insightText(Insight.BestImprover("Squat", 12.4)))
         assertEquals("3 weeks in a row on target.", insightText(Insight.Streak(3)))
+        assertEquals("Bench Press has stalled for 4 sessions", insightText(Insight.Stalled("Bench Press", 4)))
         assertEquals("It's been 9 days. A lighter session still counts.", insightText(Insight.Gap(9)))
     }
 

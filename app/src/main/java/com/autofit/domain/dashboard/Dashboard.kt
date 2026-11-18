@@ -3,7 +3,10 @@ package com.autofit.domain.dashboard
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.history.CompletedExercise
 import com.autofit.domain.history.CompletedWorkout
+import com.autofit.domain.history.ExerciseSession
 import com.autofit.domain.history.LoggedSet
+import com.autofit.domain.history.detectExercisePlateau
+import com.autofit.domain.history.isPlateauSnoozed
 import com.autofit.domain.history.PrKey
 import com.autofit.domain.history.bestSet
 import com.autofit.domain.history.setScore
@@ -96,20 +99,47 @@ sealed interface Insight {
     data class BestImprover(val exerciseName: String, val percent: Double) : Insight
     data class Streak(val weeks: Int) : Insight
     data class Gap(val days: Int) : Insight
+    data class Stalled(val exerciseName: String, val sessions: Int) : Insight
 }
 
-/** At most two insights, in this priority order: deload due, weekly goal, best improver, streak, gap. */
+/** The most stalled exercise (see [stalledExercise]). */
+data class StalledExercise(val exerciseName: String, val sessions: Int)
+
+/**
+ * The exercise that has stalled for the most sessions (ties: the one trained most recently), using the same plateau rule
+ * as the Workout note. An exercise whose "Not now" snooze is still running is skipped ([snoozedOn] gives its snooze day).
+ */
+fun stalledExercise(
+    workouts: List<CompletedWorkout>,
+    now: Instant,
+    today: LocalDate,
+    snoozedOn: Map<Long, LocalDate> = emptyMap()
+): StalledExercise? {
+    val sessions = workouts.flatMap { w -> w.exercises.map { ExerciseSession(w.id, w.finishedAt, it) } }
+    return sessions.groupBy { it.exercise.exerciseId }.entries
+        .filterNot { (id, _) -> isPlateauSnoozed(snoozedOn[id], today) }
+        .map { it.value }
+        .mapNotNull { list ->
+            detectExercisePlateau(list, now)?.let { p -> Triple(list.maxBy { it.finishedAt }, p.flatSessions, list.maxOf { it.finishedAt }) }
+        }
+        .maxWithOrNull(compareBy<Triple<ExerciseSession, Int, Instant>> { it.second }.thenBy { it.third })
+        ?.let { StalledExercise(it.first.exercise.name, it.second) }
+}
+
+/** At most two insights, in this priority order: deload due, weekly goal, best improver, stalled, streak, gap. */
 fun buildInsights(
     deloadDue: Boolean,
     weekCount: Int,
     goalPerWeek: Int,
     improver: Improver?,
     streakWeeks: Int,
-    daysSinceLastWorkout: Int?
+    daysSinceLastWorkout: Int?,
+    stalled: StalledExercise? = null
 ): List<Insight> = buildList {
     if (deloadDue) add(Insight.DeloadDue)
     if (goalPerWeek > 0 && weekCount >= goalPerWeek) add(Insight.WeeklyGoal(weekCount, goalPerWeek))
     if (improver != null) add(Insight.BestImprover(improver.exerciseName, improver.percent))
+    if (stalled != null) add(Insight.Stalled(stalled.exerciseName, stalled.sessions))
     if (streakWeeks >= AutoFitConstants.INSIGHT_MIN_STREAK_WEEKS) add(Insight.Streak(streakWeeks))
     if (daysSinceLastWorkout != null && daysSinceLastWorkout >= AutoFitConstants.INSIGHT_GAP_DAYS) {
         add(Insight.Gap(daysSinceLastWorkout))

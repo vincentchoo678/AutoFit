@@ -152,6 +152,12 @@ class AutoFitApplication : Application() {
         )
     }
 
+    val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore by lazy {
+        com.autofit.data.settings.SharedPreferencesPlateauSnoozeStore(
+            getSharedPreferences(com.autofit.data.settings.SharedPreferencesPlateauSnoozeStore.FILE_NAME, MODE_PRIVATE)
+        )
+    }
+
     // --- Rest-timer notification: one shared timer state, a foreground tracker, and the notifier the ViewModel uses ---
     val restTimerHolder = com.autofit.domain.workout.RestTimerHolder()
 

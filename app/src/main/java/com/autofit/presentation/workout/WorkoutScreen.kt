@@ -179,7 +179,9 @@ class WorkoutActions(
     val onEditTimes: () -> Unit = {},
     /** Live session only: accept or dismiss the "lower / raise the remaining sets" suggestion of one exercise. */
     val onApplySetAdjust: (exercise: Int) -> Unit = {},
-    val onDismissSetAdjust: (exercise: Int) -> Unit = {}
+    val onDismissSetAdjust: (exercise: Int) -> Unit = {},
+    /** "Not now" on the plateau note. */
+    val onSnoozePlateau: (exercise: Int) -> Unit = {}
 )
 
 @Composable
@@ -349,7 +351,8 @@ fun WorkoutScreen(
             onRemoveExercise = viewModel::onRemoveExercise,
             onUndoRemove = viewModel::onUndoRemove,
             onApplySetAdjust = viewModel::onApplySetAdjust,
-            onDismissSetAdjust = viewModel::onDismissSetAdjust
+            onDismissSetAdjust = viewModel::onDismissSetAdjust,
+            onSnoozePlateau = viewModel::onSnoozePlateau
         ),
         modifier = modifier
     )
@@ -500,7 +503,8 @@ fun WorkoutBody(
                         onAdjustRest = actions.onAdjustRest,
                         onSkipRest = actions.onSkipRest,
                         onApplySetAdjust = { actions.onApplySetAdjust(index) },
-                        onDismissSetAdjust = { actions.onDismissSetAdjust(index) }
+                        onDismissSetAdjust = { actions.onDismissSetAdjust(index) },
+                        onSnoozePlateau = { actions.onSnoozePlateau(index) }
                     )
                 }
                 if (state.exercises.isEmpty()) {
@@ -611,7 +615,8 @@ private fun ExerciseBlock(
     onAdjustRest: (Int) -> Unit,
     onSkipRest: () -> Unit,
     onApplySetAdjust: () -> Unit,
-    onDismissSetAdjust: () -> Unit
+    onDismissSetAdjust: () -> Unit,
+    onSnoozePlateau: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var restDialogSet by remember { mutableStateOf<Int?>(null) }
@@ -717,6 +722,9 @@ private fun ExerciseBlock(
             // Set-adjust: nothing changes without a tap on Apply.
             state.setAdjust?.let { SetAdjustPrompt(it.adjustment, onApplySetAdjust, onDismissSetAdjust) }
 
+            // Plateau note: before the first tick only, never together with a set-adjust prompt.
+            if (state.showPlateauNote) PlateauNote(onSwap, onSnoozePlateau)
+
             Text(
                 // Simplified mode: "3 sets of 10-12 reps", no RIR.
                 targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, if (simplified) null else state.targetRir),
@@ -780,6 +788,23 @@ private fun SetAdjustPrompt(adjustment: SetAdjustment, onApply: () -> Unit, onDi
             // 48 dp minimum touch targets.
             TextAction("Apply", onClick = onApply, modifier = Modifier.heightIn(min = 48.dp))
             TextAction("Dismiss", onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp))
+        }
+    }
+}
+
+private const val PLATEAU_NOTE = "No progress on this exercise in 4 sessions."
+
+/** Neutral note under the prescription card; the prescription itself is unchanged. One TalkBack description. */
+@Composable
+private fun PlateauNote(onSwap: () -> Unit, onNotNow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$PLATEAU_NOTE Actions: Swap exercise, Not now." },
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(PLATEAU_NOTE, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextAction("Swap exercise", onClick = onSwap, modifier = Modifier.heightIn(min = 48.dp))
+            TextAction("Not now", onClick = onNotNow, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
 }

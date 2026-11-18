@@ -424,3 +424,19 @@ class FakeCheckInStore(var answer: com.autofit.domain.model.CheckIn? = null, var
     override fun isAsked(date: LocalDate): Boolean = asked
     override fun set(date: LocalDate, answer: com.autofit.domain.model.CheckIn?) { sets++; this.answer = answer; asked = true }
 }
+
+/** History whose per-exercise sessions are given directly (plateau tests). Everything else is empty. */
+class FakePlateauHistory(var sessions: List<ExerciseSession> = emptyList()) : HistoryRepository {
+    override fun observeCompletedWorkouts(): Flow<List<CompletedWorkout>> = flowOf(emptyList())
+    override fun observeCompletedWorkout(id: Long): Flow<CompletedWorkout?> = flowOf(null)
+    override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseSession>> =
+        flowOf(sessions.filter { it.exercise.exerciseId == exerciseId }.sortedByDescending { it.finishedAt })
+    override suspend fun deleteWorkout(id: Long) = Unit
+    override suspend fun updateWorkoutTimes(id: Long, startedAtMillis: Long, completedAtMillis: Long) = Unit
+}
+
+class FakePlateauSnoozeStore : com.autofit.domain.workout.PlateauSnoozeStore {
+    val days = mutableMapOf<Long, LocalDate>()
+    override suspend fun snoozedOn(exerciseId: Long): LocalDate? = days[exerciseId]
+    override suspend fun snooze(exerciseId: Long, date: LocalDate) { days[exerciseId] = date }
+}
