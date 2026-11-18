@@ -19,6 +19,14 @@ fun estimatedOneRepMax(weightKg: Float, reps: Int): Double? = when {
 }
 
 /**
+ * The inverse of [estimatedOneRepMax] (same Epley formula): the weight that gives [oneRepMax] at [reps]. [reps] is a
+ * Double because the starting-weight estimate uses reps + target RIR (for example 8 + 1.5). One rep or less is the
+ * e1RM itself. Kept next to the forward formula so a suggestion and an e1RM can never disagree.
+ */
+fun weightForReps(oneRepMax: Double, reps: Double): Double =
+    if (reps <= 1.0) oneRepMax else oneRepMax / (1.0 + reps / 30.0)
+
+/**
  * The single place a set is turned into a comparable number:
  *  - weighted exercise: e1RM;
  *  - bodyweight with 0 added kg: reps;

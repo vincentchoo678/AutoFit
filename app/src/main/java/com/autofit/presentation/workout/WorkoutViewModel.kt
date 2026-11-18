@@ -22,6 +22,9 @@ import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.overload.daysBetween
 import com.autofit.domain.overload.suggestSetAdjustment
 import com.autofit.domain.overload.weightStepFor
+import com.autofit.domain.overload.StartingSuggestion
+import com.autofit.domain.overload.relatedLifts
+import com.autofit.domain.overload.suggestStartingWeight
 import com.autofit.domain.overload.Calibration
 import com.autofit.domain.overload.PrescribeOverloadUseCase
 import com.autofit.domain.overload.calibrationFor
@@ -171,7 +174,9 @@ data class ActiveExerciseUiState(
     /** The user tapped Dismiss: no more suggestions for this exercise in this workout. */
     val adjustDismissed: Boolean = false,
     /** Set when this exercise has stopped progressing and is not snoozed. A note only: the prescription is unchanged. */
-    val plateau: Plateau? = null
+    val plateau: Plateau? = null,
+    /** First-time exercises only: an estimated first weight from related lifts. Offered, never prefilled. */
+    val startingSuggestion: StartingSuggestion? = null
 ) {
     /** True once something of this exercise is ticked (a working set, or the cardio card). */
     val anyDone: Boolean get() = cardio?.isDone ?: rows.any { it.isDone }
@@ -601,6 +606,12 @@ class WorkoutViewModel(
             overloadRationale = prescription.rationale,
             prescription = prescription.info,
             plateau = plateauFor(exercise),
+            // First-time exercises only. prescribedKg/Reps stay null (set below): it is the user's choice, not a prescription.
+            startingSuggestion = if (prescription.isFirstTime && !isBodyweight) {
+                startingSuggestionFor(exercise, repRangeLow, targetRir, loadable)
+            } else {
+                null
+            },
             rows = buildInitialRows(
                 targetSets = targetSets,
                 recommendedWeightKg = prescription.weightKg,
@@ -627,6 +638,34 @@ class WorkoutViewModel(
         if (exercise.isCardio) return null
         val plateau = detectExercisePlateau(history.observeExerciseHistory(exercise.id).first(), clock.instant()) ?: return null
         return if (isPlateauSnoozed(plateauSnoozeStore.snoozedOn(exercise.id), LocalDate.now(clock))) null else plateau
+    }
+
+    /** Estimate for a never-logged lift from the user's own related lifts (local reads only, nothing goes to the AI). */
+    private suspend fun startingSuggestionFor(
+        exercise: MasterExercise,
+        repMin: Int,
+        targetRir: Float,
+        loadable: LoadableSettings?
+    ): StartingSuggestion? {
+        val history = historyRepository ?: return null
+        if (exercise.isCardio) return null
+        val related = relatedLifts(exercise, masterExerciseRepository.getAll(), history.observeCompletedWorkouts().first(), clock.instant())
+        return suggestStartingWeight(exercise, related, repMin, targetRir, weightStepFor(exercise, settings), loadable)
+    }
+
+    /**
+     * Use: every NOT-done set of this exercise gets the suggested kg and reps as real text (blank rows included, so no
+     * grey ghost is involved). Nothing is saved until a set is ticked, and prescribedKg/Reps stay null.
+     */
+    fun onUseStartingWeight(exerciseIndex: Int) {
+        if (discarded) return
+        updateExercise(exerciseIndex) { ex ->
+            val s = ex.startingSuggestion ?: return@updateExercise ex
+            val kg = formatNumber(s.weightKg)
+            val reps = s.reps.toString()
+            ex.copy(rows = ex.rows.map { if (it.isDone) it else it.withField(SetField.WEIGHT, kg).withField(SetField.REPS, reps) })
+        }
+        refreshWarmups()
     }
 
     /** "Not now": hide the plateau note for this exercise for [AutoFitConstants.PLATEAU_SNOOZE_DAYS] days. */

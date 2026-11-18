@@ -172,6 +172,14 @@ object AutoFitConstants {
     /** "Not now" hides the Workout note for that exercise this long. */
     const val PLATEAU_SNOOZE_DAYS = 28
 
+    // ---- Starting weight (a suggestion for an exercise never done; the user still taps Use) ----
+
+    /** Related lifts must have been trained inside this many days. */
+    const val STARTING_LOOKBACK_DAYS = 90
+
+    /** Conservative: the lowest related e1RM is scaled by this before turning it into a working weight. */
+    const val STARTING_ESTIMATE_FACTOR = 0.8f
+
     /** Streak insight needs at least this many weeks. */
     const val INSIGHT_MIN_STREAK_WEEKS = 2
 

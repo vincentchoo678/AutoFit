@@ -181,7 +181,9 @@ class WorkoutActions(
     val onApplySetAdjust: (exercise: Int) -> Unit = {},
     val onDismissSetAdjust: (exercise: Int) -> Unit = {},
     /** "Not now" on the plateau note. */
-    val onSnoozePlateau: (exercise: Int) -> Unit = {}
+    val onSnoozePlateau: (exercise: Int) -> Unit = {},
+    /** "Use" on the first-time starting-weight suggestion. */
+    val onUseStartingWeight: (exercise: Int) -> Unit = {}
 )
 
 @Composable
@@ -352,7 +354,8 @@ fun WorkoutScreen(
             onUndoRemove = viewModel::onUndoRemove,
             onApplySetAdjust = viewModel::onApplySetAdjust,
             onDismissSetAdjust = viewModel::onDismissSetAdjust,
-            onSnoozePlateau = viewModel::onSnoozePlateau
+            onSnoozePlateau = viewModel::onSnoozePlateau,
+            onUseStartingWeight = viewModel::onUseStartingWeight
         ),
         modifier = modifier
     )
@@ -504,7 +507,8 @@ fun WorkoutBody(
                         onSkipRest = actions.onSkipRest,
                         onApplySetAdjust = { actions.onApplySetAdjust(index) },
                         onDismissSetAdjust = { actions.onDismissSetAdjust(index) },
-                        onSnoozePlateau = { actions.onSnoozePlateau(index) }
+                        onSnoozePlateau = { actions.onSnoozePlateau(index) },
+                        onUseStartingWeight = { actions.onUseStartingWeight(index) }
                     )
                 }
                 if (state.exercises.isEmpty()) {
@@ -616,7 +620,8 @@ private fun ExerciseBlock(
     onSkipRest: () -> Unit,
     onApplySetAdjust: () -> Unit,
     onDismissSetAdjust: () -> Unit,
-    onSnoozePlateau: () -> Unit
+    onSnoozePlateau: () -> Unit,
+    onUseStartingWeight: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var restDialogSet by remember { mutableStateOf<Int?>(null) }
@@ -717,7 +722,7 @@ private fun ExerciseBlock(
 
         // Prescription and target belong to a live session; a finished workout being edited has neither.
         if (!editMode) {
-            PrescriptionBox(state, isBodyweight, readiness)
+            PrescriptionBox(state, isBodyweight, readiness, onUseStartingWeight)
 
             // Set-adjust: nothing changes without a tap on Apply.
             state.setAdjust?.let { SetAdjustPrompt(it.adjustment, onApplySetAdjust, onDismissSetAdjust) }
@@ -811,10 +816,23 @@ private fun PlateauNote(onSwap: () -> Unit, onNotNow: () -> Unit) {
 
 /** The tinted prescription callout (or a neutral card for first-time and bodyweight exercises). */
 @Composable
-private fun PrescriptionBox(state: ActiveExerciseUiState, isBodyweight: Boolean, readiness: ReadinessLevel) {
-    when (val callout = buildPrescriptionCallout(state.prescription, state.overloadRationale, state.isFirstTimeExercise, isBodyweight)) {
+private fun PrescriptionBox(
+    state: ActiveExerciseUiState,
+    isBodyweight: Boolean,
+    readiness: ReadinessLevel,
+    onUseStartingWeight: () -> Unit
+) {
+    val callout = buildPrescriptionCallout(
+        state.prescription, state.overloadRationale, state.isFirstTimeExercise, isBodyweight,
+        suggestion = state.startingSuggestion, repMax = state.repRangeHigh
+    )
+    when (callout) {
         is PrescriptionCallout.Neutral -> AppCard {
             Text(callout.text, style = MaterialTheme.typography.titleSmall)
+            // Nothing is prefilled without this tap.
+            if (callout.hasSuggestion) {
+                TextAction("Use", onClick = onUseStartingWeight, modifier = Modifier.heightIn(min = 48.dp))
+            }
         }
 
         is PrescriptionCallout.Flagged -> {

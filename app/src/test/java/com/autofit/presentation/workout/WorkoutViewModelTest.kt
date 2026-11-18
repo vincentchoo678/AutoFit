@@ -513,6 +513,86 @@ class WorkoutViewModelTest {
         assertEquals(demoPlain.recommendedReps, demo.recommendedReps)
     }
 
+    // ---------------------------------------------------------------- starting weight
+
+    /** An Incline Dumbbell Press session [daysAgo] days before the fixed clock: one rep at [kg], so e1RM = kg. */
+    private fun inclineHistory(kg: Float, daysAgo: Long = 10, imported: Boolean = false): com.autofit.testing.FakeHistory {
+        val end = plateauNow.minus(daysAgo, java.time.temporal.ChronoUnit.DAYS)
+        val ex = com.autofit.domain.history.CompletedExercise(
+            inclineDb.id, inclineDb.name, false, listOf(com.autofit.domain.history.LoggedSet(1, kg, 1, 2f))
+        )
+        return com.autofit.testing.FakeHistory(
+            listOf(com.autofit.domain.history.CompletedWorkout(1, "Push", end.minusSeconds(3600), end, 60, listOf(ex), isImported = imported))
+        )
+    }
+
+    private fun startingRig() = Rig().also { it.library.all = listOf(inclineDb) }
+
+    @Test fun startingWeight_isSuggestedFromARelatedLift_andNothingIsPrefilled() = runTest(main.dispatcher) {
+        // e1RM 50 -> 40 -> 40 / (1 + (6 + 2) / 30) = 31.58 -> down to the 1.25 step = 31.25 x 6 (range 6-10, RIR 2).
+        val vm = viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f))
+        val ex = vm.ex()
+        assertTrue(ex.isFirstTimeExercise)
+        assertEquals(31.25f, ex.startingSuggestion!!.weightKg, 0f)
+        assertEquals(6, ex.startingSuggestion!!.reps)
+        assertEquals("Incline Dumbbell Press", ex.startingSuggestion!!.basedOn)
+        assertTrue("nothing is prefilled without the tap", ex.rows.all { it.kgText.isEmpty() })
+    }
+
+    @Test fun startingWeight_importedSessionsCount() = runTest(main.dispatcher) {
+        val vm = viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f, imported = true))
+        assertNotNull(vm.ex().startingSuggestion)
+    }
+
+    @Test fun startingWeight_use_fillsEveryNotDoneRow_keepsTickedOnes_andPrescribedStaysNull() = runTest(main.dispatcher) {
+        val vm = viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f))
+        vm.tick(0, 1, "20") // set 1 is ticked with the user's own weight
+        vm.onUseStartingWeight(0)
+        val rows = vm.ex().rows
+        assertEquals("a ticked set is untouched", "20", rows[0].kgText)
+        assertTrue(rows[0].isDone)
+        assertEquals(listOf("31.25", "31.25"), rows.drop(1).map { it.kgText })
+        assertEquals(listOf("6", "6"), rows.drop(1).map { it.repsText })
+        assertTrue("an estimate is not a prescription", rows.all { it.prescribedKg == null && it.prescribedReps == null })
+    }
+
+    @Test fun startingWeight_use_fillsBlankRows() = runTest(main.dispatcher) {
+        val vm = viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f))
+        vm.onUseStartingWeight(0)
+        assertEquals(listOf("31.25", "31.25", "31.25"), vm.ex().rows.map { it.kgText })
+        assertTrue(vm.ex().rows.all { it.prescribedKg == null && it.prescribedReps == null })
+    }
+
+    @Test fun startingWeight_noneWithoutRelatedHistory_withoutAHistoryRepo_orBeyond90Days() = runTest(main.dispatcher) {
+        assertNull(viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock).ex().startingSuggestion)
+        assertNull(viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = com.autofit.testing.FakeHistory()).ex().startingSuggestion)
+        assertNull(viewModel(startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f, daysAgo = 91)).ex().startingSuggestion)
+    }
+
+    @Test fun startingWeight_neverForAnExerciseWithItsOwnHistory() = runTest(main.dispatcher) {
+        val rig = startingRig()
+        rig.workouts.performanceLogs[dumbbellPress.id] = log("Dumbbell Bench Press", 40f, reps = 10)
+        rig.workouts.previousSets[dumbbellPress.id] = listOf(PreviousSet(1, 40f, 10, 2f))
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), clock = plateauClock, history = inclineHistory(50f))
+        assertFalse(vm.ex().isFirstTimeExercise)
+        assertNull(vm.ex().startingSuggestion)
+    }
+
+    @Test fun startingWeight_neverForBodyweight() = runTest(main.dispatcher) {
+        val pushUpRig = Rig().also { it.library.all = listOf(dumbbellPress) }
+        val vm = viewModel(pushUpRig, listOf(plan(pushUp)), clock = plateauClock, history = inclineHistory(50f))
+        assertNull(vm.ex().startingSuggestion)
+    }
+
+    @Test fun startingWeight_isShownInDemoMode_andChangesNothingUntilTapped() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            startingRig(), listOf(plan(dumbbellPress)), clock = plateauClock, signalOverride = greenAssessment(),
+            history = inclineHistory(50f)
+        )
+        assertNotNull(vm.ex().startingSuggestion)
+        assertTrue(vm.ex().rows.all { it.kgText.isEmpty() })
+    }
+
     @Test fun plateau_neverShownTogetherWithASetAdjustPrompt() {
         val ex = ActiveExerciseUiState(
             dumbbellPress, 3, 6, 10, 2f, 100f, 6, false, "", emptyList(), 90,

@@ -2,6 +2,7 @@ package com.autofit.presentation.workout
 
 import com.autofit.presentation.common.format.plural
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.overload.StartingSuggestion
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.ReadinessLevel
@@ -35,8 +36,8 @@ data class PrescriptionInfo(
 enum class ExerciseOrigin { PLANNED, SWAPPED, ADDED }
 
 sealed interface PrescriptionCallout {
-    /** Neutral Fill card (no readiness colour). */
-    data class Neutral(val text: String) : PrescriptionCallout
+    /** Neutral Fill card (no readiness colour). [hasSuggestion]: the card also offers a "Use" button (starting weight). */
+    data class Neutral(val text: String, val hasSuggestion: Boolean = false) : PrescriptionCallout
 
     /** Flag-tinted card: SemiBold [title] and a [detail] reason line. */
     data class Flagged(val title: String, val detail: String, val note: String? = null) : PrescriptionCallout
@@ -46,7 +47,11 @@ fun buildPrescriptionCallout(
     info: PrescriptionInfo?,
     rationale: String,
     isFirstTime: Boolean,
-    isBodyweight: Boolean
+    isBodyweight: Boolean,
+    /** First-time only: an estimate from related lifts, or null. */
+    suggestion: StartingSuggestion? = null,
+    /** Top of the planned rep range, for the "about N reps" sentence (the ViewModel always passes the real one). */
+    repMax: Int = 12
 ): PrescriptionCallout {
     if (info != null && info.basis == OverloadBasis.REPS && !isFirstTime) {
         return PrescriptionCallout.Flagged(repsTitle(info), rationale)
@@ -56,7 +61,15 @@ fun buildPrescriptionCallout(
         return PrescriptionCallout.Neutral("Bodyweight: log reps, +kg optional")
     }
     if (isFirstTime || info == null) {
-        return PrescriptionCallout.Neutral("First time: enter a starting weight")
+        // The estimate is labelled as one; without it, a plain way to pick a first weight (same in simplified mode).
+        if (suggestion != null) {
+            return PrescriptionCallout.Neutral(
+                "First time. Suggested start: ${formatNumber(suggestion.weightKg)} kg x ${suggestion.reps}, " +
+                    "estimated from your ${suggestion.basedOn}.",
+                hasSuggestion = true
+            )
+        }
+        return PrescriptionCallout.Neutral("First time: pick a weight you could lift for about ${repMax + 2} reps.")
     }
     // A re-based prescription is an estimate for the rep range, not a change from the last set, so the title must
     // not compare it with the pre-re-base weight. The reason line carries the detail (and any Red reduction).

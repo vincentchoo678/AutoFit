@@ -98,8 +98,44 @@ class PrescriptionCalloutTest {
         )
     }
 
+    // starting-weight: the old text "First time: enter a starting weight" is replaced on purpose (owner decision).
     @Test fun firstTime_isNeutral() {
-        assertEquals(PrescriptionCallout.Neutral("First time: enter a starting weight"), callout(null, firstTime = true))
+        assertEquals(
+            PrescriptionCallout.Neutral("First time: pick a weight you could lift for about 14 reps."),
+            callout(null, firstTime = true)
+        )
+    }
+
+    @Test fun firstTime_withoutSuggestion_usesRepMaxPlusTwo() {
+        assertEquals(
+            PrescriptionCallout.Neutral("First time: pick a weight you could lift for about 10 reps."),
+            buildPrescriptionCallout(null, reason, isFirstTime = true, isBodyweight = false, repMax = 8)
+        )
+    }
+
+    @Test fun firstTime_withSuggestion_saysEstimate_andOffersUse() {
+        val s = com.autofit.domain.overload.StartingSuggestion(30f, 8, "Dumbbell Curl")
+        assertEquals(
+            PrescriptionCallout.Neutral("First time. Suggested start: 30 kg x 8, estimated from your Dumbbell Curl.", hasSuggestion = true),
+            buildPrescriptionCallout(null, reason, isFirstTime = true, isBodyweight = false, suggestion = s, repMax = 12)
+        )
+        val decimal = com.autofit.domain.overload.StartingSuggestion(27.5f, 10, "Cable Curl")
+        assertEquals(
+            "First time. Suggested start: 27.5 kg x 10, estimated from your Cable Curl.",
+            (buildPrescriptionCallout(null, reason, true, false, decimal) as PrescriptionCallout.Neutral).text
+        )
+    }
+
+    @Test fun suggestion_isIgnoredForBodyweight_andForExercisesWithHistory() {
+        val s = com.autofit.domain.overload.StartingSuggestion(30f, 8, "Dumbbell Curl")
+        assertEquals(
+            PrescriptionCallout.Neutral("Bodyweight: log reps, +kg optional"),
+            buildPrescriptionCallout(null, reason, isFirstTime = true, isBodyweight = true, suggestion = s)
+        )
+        assertEquals(
+            PrescriptionCallout.Flagged("Same as last time: 80.0 kg", reason),
+            buildPrescriptionCallout(info(OverloadActionType.MAINTAIN, 0f, 80f, 80f), reason, false, false, suggestion = s)
+        )
     }
 
     @Test fun bodyweight_isNeutral() {
