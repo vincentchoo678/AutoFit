@@ -30,6 +30,16 @@ is no `docs/meetings.md`), so every "yes" below is still open.
 | 15 | NFR-05 API level corrected | No (text correction) |
 | 16 | No free text in any AI payload | No |
 | 17 | Supporting features outside the listed functions | Tell the supervisor |
+| 18 | Reference set and "Green never stalls" (progression maths) | Tell the supervisor |
+| 19 | Long break: hold after 14 days, -10 % after 28 | Tell the supervisor |
+| 20 | In-session set adjustment (suggest, never automatic) | Tell the supervisor |
+| 21 | Overshoot hold: a too-hard last session is not increased | Tell the supervisor |
+| 22 | Weight steps per equipment type | No (extends 12) |
+| 23 | Daily check-in as a third readiness signal | **Yes** (changes the readiness inputs) |
+| 24 | Prescription accuracy and Green calibration | **Yes** (the maths adapts to the user) |
+| 25 | Plateau note | Tell the supervisor |
+| 26 | Starting-weight suggestion for first-time exercises | Tell the supervisor |
+| 27 | Usability changes from owner testing (17-18 Nov) | No |
 
 ---
 
@@ -312,3 +322,116 @@ is no `docs/meetings.md`), so every "yes" below is still open.
 - **Evidence:** Table B, with code, tests and report per feature.
 - **Supervisor approval:** tell the supervisor and list them as enhancements. Body measurements are not calorie tracking, which stays
   out of scope.
+
+---
+
+Sections 18 to 27 were added on 18 Nov 2026 against commit `e5e893e`. They cover the specs run on 17 and 18 Nov. Each was written
+in `docs/<name>-spec.md`, implemented by Claude Code (`docs/reports/<name>-report.md`), tested by the owner on the test emulator and
+committed separately. Thresholds marked "design default" are conservative values chosen by the developer, not taken from a cited
+study; the report must justify each one or cite a source.
+
+## 18. Reference set and "Green never stalls"
+
+- **Proposal said:** Algorithm 1 prescribes from "the last session". The portfolio does not say which set of the session.
+- **Built:** the rule works from a reference set: the heaviest weight done inside the rep range, its lower-median reps and the lowest
+  RIR, instead of the last logged set (a back-off or fatigue set no longer drives the next session). On a Green day a rounding result
+  equal to the old weight (e.g. 20 kg x 1.025 = 20) adds one rep instead, or at the top of the range one weight step with reps back
+  to the bottom.
+- **Why:** both faults were predicted from the code and reproduced by failing tests before the fix (10 of 16 cases).
+- **Evidence:** `domain/overload/ReferenceSet.kt`, `BodyweightOverload.kt`; `ProgressionFixTest`; `docs/reports/progression-fix-report.md`;
+  commits `ebdaf6b`, `b5de42b` (two old tests updated with the owner's approval, reasons in the report).
+- **Supervisor approval:** tell the supervisor. It is a correction of Algorithm 1's input, not a new rule.
+
+## 19. Long break
+
+- **Proposal said:** nothing on time away from an exercise.
+- **Built:** 14-27 days since the exercise was last done: the weight is held; 28 days or more: -10 % (rounded to the step; the card
+  shows the real percent). Red and deload are not cut twice; bodyweight reps are only held. Off while a Demo scenario is active.
+- **Why:** after a break the last logged performance overstates what the user can do today.
+- **Evidence:** `domain/overload/LongBreak.kt`; `LongBreakTest`; `docs/reports/long-break-report.md`; commit `7a0df5c`.
+- **Supervisor approval:** tell the supervisor. 14 / 28 days and 10 % are design defaults.
+
+## 20. In-session set adjustment
+
+- **Proposal said:** prescriptions are fixed before the workout.
+- **Built:** after a working set the app may suggest lowering the remaining sets by 5 % (reps below the range or RIR more than 1 under
+  target) or raising them by 2.5 % (Green only, RIR at least 2 over target). Apply / Dismiss; never automatic; at most 2 steps per
+  exercise per workout. Nothing new is stored.
+- **Why:** the set just logged is the most direct readiness signal; this is RIR-based autoregulation within the session.
+- **Evidence:** `domain/overload/SetAdjustment.kt`; `SetAdjustmentTest`, `WorkoutViewModelTest`; `docs/reports/set-adjust-report.md`;
+  commit `e02cb29`.
+- **Supervisor approval:** tell the supervisor. Gaps 1.0 / 2.0 RIR and -5 / +2.5 % are design defaults.
+
+## 21. Overshoot hold
+
+- **Proposal said:** Green increases the load.
+- **Built:** on a Green day, if the reference set's RIR was more than 1.0 under target, the weight is held ("Last time was harder than
+  planned: same weight today."). Found by the set-adjust report: without it, the set the app itself called too hard drove an increase.
+- **Evidence:** `BodyweightOverload.kt`; `OvershootHoldTest`; `docs/reports/overshoot-hold-report.md`; commit `d071836` (one old test
+  fixture changed with the owner's approval: RIR 0.5, exactly on the boundary).
+- **Supervisor approval:** tell the supervisor. Gap 1.0 is a design default, the same value as section 20.
+
+## 22. Weight steps per equipment type
+
+- **Proposal said:** section 12 (1.25 kg rounding, barbells to loadable weights).
+- **Built:** Settings for a dumbbell step and a machine/cable step (default 1.25, so behaviour is unchanged until set). All rounding
+  uses the exercise's step. Also fixed: a barbell "hold" that the user's plates cannot make now rounds down, not up (88.75 -> 85, not 90).
+- **Evidence:** `domain/overload/WeightStep.kt`, `LoadableWeight.kt`; `WeightStepsTest`, `WeightStepForTest`, `LoadableWeightTest`;
+  `docs/reports/weight-steps-report.md`; commit `cc801f0`.
+- **Supervisor approval:** no. Extends section 12.
+
+## 23. Daily check-in
+
+- **Proposal said:** readiness from resting heart rate and RIR.
+- **Built:** an optional one-tap answer, "Fresh / A bit tired / Run down", mapped to Green / Yellow / Red and fused with the other
+  signals (worst wins; skipped = no signal). Asked once a day before a workout (Settings switch to stop asking), or answered from the
+  Today card or the Readiness screen. Stored with the day's readiness row (Room v14). Never in an AI payload (test).
+- **Why:** without a wearable, readiness rests on the last session's effort, which can be days old.
+- **Evidence:** `domain/readiness/EvaluateReadinessUseCase.kt`, `CheckInStore.kt`; `CheckInAssessTest`, `CanEditCheckInTodayTest`,
+  `RoutinePayloadProfileTest.payload_json_neverContainsTheCheckIn`, `MigrationTest.migrate13To14`; reports `check-in`, `check-in-access`;
+  commits `c2a5448`, `e5d920d`. An end-of-workout check-in was considered and rejected (cannot change today's weights; duplicates RIR).
+- **Supervisor approval:** **yes**. It adds a self-reported input to the readiness model. The mapping is a design default.
+
+## 24. Prescription accuracy and Green calibration
+
+- **Proposal said:** nothing on measuring the prescriptions.
+- **Built:** each working set stores what was prescribed (Room v15). Sets are scored HIT / EASY / MISS; a History card shows the
+  30-day split after 20 scored sets; a debug CSV export feeds the evaluation chapter. On Green days only: two sessions of all-easy sets
+  give +1 % on the step; two sessions with at least half the sets missed hold the weight. Accepting a set-adjust "lower" makes the
+  remaining sets MISS against the original prescription (correct: the prescription was too heavy).
+- **Why:** a measured accuracy figure for the report, and a way for the maths to adapt to the user.
+- **Evidence:** `domain/history/PrescriptionAccuracy.kt`, `domain/overload/Calibration.kt`; `PrescriptionAccuracyTest`, `CalibrationTest`,
+  `MigrationTest.migrate14To15`; `docs/reports/prescription-accuracy-report.md`; commit `d7cf3bd`.
+- **Supervisor approval:** **yes**. Calibration changes the prescription rule per user. 30 days, 20 sets, +1 % and the half-miss share
+  are design defaults.
+
+## 25. Plateau note
+
+- **Proposal said:** nothing on stalls.
+- **Built:** when the best estimated 1RM of the last 4 sessions is less than 1 % above the best of the earlier sessions (at least 6
+  sessions in 120 days, last one within 14 days), the Workout screen shows a note with Swap exercise / Not now (28-day snooze, also on
+  Today) and Today may show one "stalled" insight. Prescriptions are not changed. Limitation: Red and deload sessions are not excluded.
+- **Evidence:** `domain/history/Plateau.kt`; `PlateauTest`, androidTest `PlateauFlowTest` (end to end, passed on the test emulator);
+  `docs/reports/plateau-report.md`; commit `f9ab2f1`.
+- **Supervisor approval:** tell the supervisor. 4 sessions, 1 %, 120 days and 28 days are design defaults.
+
+## 26. Starting-weight suggestion
+
+- **Proposal said:** a first-time exercise asks for a starting weight (the AI never gives weights).
+- **Built:** a local estimate from related lifts (same muscle group, equipment class and compound flag, last 90 days): the lowest
+  related e1RM x 0.8, inverted with the same Epley formula at the bottom of the rep range, rounded down to the step. Shown as
+  "Suggested start: ... estimated from your <exercise>" with a Use button; never prefilled without a tap. Without related history:
+  "pick a weight you could lift for about N reps". Not counted as a prescription in section 24.
+- **Evidence:** `domain/overload/StartingWeight.kt`; `StartingWeightTest`, androidTest `StartingWeightFlowTest`;
+  `docs/reports/starting-weight-report.md`; commit `e5e893e`.
+- **Supervisor approval:** tell the supervisor. The AI still never gives a weight. 0.8 and 90 days are design defaults.
+
+## 27. Usability changes from owner testing (17-18 Nov)
+
+- **Built:** routine builder titled "New routine" vs "Edit routine", picker defaults, day drag-to-reorder and a day menu
+  (`routine-editor-polish`, `5794f7b`); later sets show the earlier set's weight in grey and a tick logs it (`set-weight-fill`,
+  `c430602`); a "Recent readiness" list and a Readiness screen with a back bar and one result card (`readiness-history`,
+  `readiness-screen-refresh`, `a1cad64`).
+- **Why:** found by the owner while testing a fresh profile on the test emulator; screenshots and reasons in the chat of 17 Nov.
+- **Supervisor approval:** no. No change to scope or maths.
+
