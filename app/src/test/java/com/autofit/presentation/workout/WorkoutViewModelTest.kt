@@ -84,7 +84,8 @@ class WorkoutViewModelTest {
         readinessRepo: ReadinessRepository = rig.readiness,
         signalOverride: com.autofit.domain.readiness.ReadinessSignalOverride = com.autofit.domain.readiness.ReadinessSignalOverride.None,
         level: ExperienceLevel = ExperienceLevel.CONSISTENT,
-        clock: java.time.Clock = java.time.Clock.systemDefaultZone()
+        clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+        checkInStore: com.autofit.domain.readiness.CheckInStore = com.autofit.domain.readiness.NoCheckInStore
     ): WorkoutViewModel {
         rig.library.all = (rig.library.all + planned.map { it.exercise }).distinctBy { it.id }
         return WorkoutViewModel(
@@ -94,7 +95,7 @@ class WorkoutViewModelTest {
             plannedExercises = planned,
             experienceLevel = level,
             workoutRepository = workoutRepo,
-            assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo, override = signalOverride),
+            assessReadiness = AssessReadinessUseCase(rig.rhr, workoutRepo, readinessRepo, override = signalOverride, checkInStore = checkInStore),
             finishWorkout = FinishWorkoutUseCase(workoutRepo, readinessRepo),
             suggestSwap = SuggestExerciseSwapUseCase(rig.cache, rig.ai),
             masterExerciseRepository = rig.library,
@@ -103,7 +104,8 @@ class WorkoutViewModelTest {
             settingsRepository = rig.settings,
             restAlert = rig.alert,
             restNotifier = rig.notifier,
-            clock = clock
+            clock = clock,
+            checkInStore = checkInStore
         )
     }
 
@@ -386,6 +388,52 @@ class WorkoutViewModelTest {
         val ex = viewModel(rig, listOf(plan(dumbbellPress)), signalOverride = greenAssessment()).uiState.value.exercises[0]
         // Demo Green: the readiness rule alone (an increase), not the 45-day reduction.
         assertEquals(OverloadActionType.INCREASE_LOAD, ex.prescription!!.actionType)
+    }
+
+    // ---------------------------------------------------------------- check-in
+
+    @Test fun checkIn_sheetShowsOnce_workoutWaitsForTheTap_thenUsesTheAnswer() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val store = com.autofit.testing.FakeCheckInStore()
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), checkInStore = store)
+        assertTrue(vm.uiState.value.showCheckInSheet)
+        assertTrue(vm.uiState.value.isLoading)
+        assertEquals(0, rig.rhr.snapshotReads)
+        vm.onCheckIn(com.autofit.domain.model.CheckIn.RUN_DOWN)
+        val s = vm.uiState.value
+        assertFalse(s.showCheckInSheet)
+        assertFalse(s.isLoading)
+        assertEquals(ReadinessLevel.RED, s.readinessLevel)
+        assertTrue(s.readinessHasData)
+        assertEquals(1, rig.rhr.snapshotReads)
+        // Same day again (e.g. after a discard): never asked twice.
+        val again = viewModel(rig, listOf(plan(dumbbellPress)), checkInStore = store)
+        assertFalse(again.uiState.value.showCheckInSheet)
+        assertEquals(ReadinessLevel.RED, again.uiState.value.readinessLevel)
+    }
+
+    @Test fun checkIn_skip_behavesAsBefore_andIsNotAskedAgain() = runTest(main.dispatcher) {
+        val store = com.autofit.testing.FakeCheckInStore()
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)), checkInStore = store)
+        vm.onCheckIn(null)
+        assertFalse(vm.uiState.value.readinessHasData)
+        assertEquals(ReadinessLevel.YELLOW, vm.uiState.value.readinessLevel)
+        assertTrue(store.isAsked(java.time.LocalDate.now()))
+    }
+
+    @Test fun checkIn_notAskedOnResume() = runTest(main.dispatcher) {
+        val rig = Rig()
+        val id = rig.workouts.startWorkout("Push", 1L)
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), resumeId = id, checkInStore = com.autofit.testing.FakeCheckInStore())
+        assertFalse(vm.uiState.value.showCheckInSheet)
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test fun checkIn_notAskedInDemoMode_andIgnored() = runTest(main.dispatcher) {
+        val store = com.autofit.testing.FakeCheckInStore(com.autofit.domain.model.CheckIn.RUN_DOWN, asked = false)
+        val vm = viewModel(Rig(), listOf(plan(dumbbellPress)), signalOverride = greenAssessment(), checkInStore = store)
+        assertFalse(vm.uiState.value.showCheckInSheet)
+        assertEquals(ReadinessLevel.GREEN, vm.uiState.value.readinessLevel)
     }
 
     // ---------------------------------------------------------------- set-adjust

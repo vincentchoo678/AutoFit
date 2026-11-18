@@ -2,6 +2,7 @@ package com.autofit.data.mapper
 
 import com.autofit.data.local.entity.ReadinessFlagDb
 import com.autofit.data.local.entity.ReadinessHistoryEntity
+import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.DailyReadinessRecord
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessLevel
@@ -23,6 +24,20 @@ fun ReadinessLevel.toDb(): ReadinessFlagDb = when (this) {
     ReadinessLevel.GREEN -> ReadinessFlagDb.GREEN
     ReadinessLevel.YELLOW -> ReadinessFlagDb.YELLOW
     ReadinessLevel.RED -> ReadinessFlagDb.RED
+}
+
+fun CheckIn.toDb(): String = when (this) {
+    CheckIn.FRESH -> "FRESH"
+    CheckIn.TIRED -> "TIRED"
+    CheckIn.RUN_DOWN -> "RUN_DOWN"
+}
+
+/** Unknown or null stored text means no check-in (never crash on old or odd data). */
+fun checkInFromDb(stored: String?): CheckIn? = when (stored) {
+    "FRESH" -> CheckIn.FRESH
+    "TIRED" -> CheckIn.TIRED
+    "RUN_DOWN" -> CheckIn.RUN_DOWN
+    else -> null
 }
 
 /**
@@ -48,7 +63,8 @@ fun ReadinessHistoryEntity.toDomain(): DailyReadinessRecord {
         rirDelta = actualRir - targetRir,
         usedFallback = usedFallback,
         reasoning = "Restored from history: ${evaluatedFlag.name} " +
-            "(RIR ${"%.1f".format(Locale.US, actualRir)} vs target ${"%.1f".format(Locale.US, targetRir)})."
+            "(RIR ${"%.1f".format(Locale.US, actualRir)} vs target ${"%.1f".format(Locale.US, targetRir)}).",
+        checkIn = checkInFromDb(checkIn)
     )
 
     return DailyReadinessRecord(

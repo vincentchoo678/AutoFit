@@ -547,7 +547,8 @@ fun AutoFitNavHost(
                 factory = ReadinessViewModel.Factory(
                     rhrDataSource = application.rhrDataSource,
                     assessReadiness = application.assessReadiness,
-                    readinessRepository = application.readinessRepository
+                    readinessRepository = application.readinessRepository,
+                    checkInStore = application.checkInStore
                 )
             )
 
@@ -774,7 +775,8 @@ fun AutoFitNavHost(
                         settingsRepository = application.settingsRepository,
                         restAlert = VibratorRestAlert(application),
                         restNotifier = application.restNotifier,
-                        sessionStore = application.sessionFlexStore
+                        sessionStore = application.sessionFlexStore,
+                        checkInStore = application.checkInStore
                     )
                 )
 

@@ -36,6 +36,8 @@ import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.routine.defaultRoutineExercise
 import com.autofit.domain.readiness.AssessReadinessUseCase
 import com.autofit.domain.readiness.Assessment
+import com.autofit.domain.readiness.CheckInStore
+import com.autofit.domain.readiness.NoCheckInStore
 import com.autofit.domain.settings.AppSettings
 import com.autofit.domain.settings.SettingsRepository
 import com.autofit.domain.workout.FinishWorkoutUseCase
@@ -195,6 +197,8 @@ data class WorkoutUiState(
     val restTimer: RestTimerState? = null,
     /** Non-null while the Finish sheet is showing; the value is how many sets are still unticked (0 = none). */
     val finishSheetUnticked: Int? = null,
+    /** True while the "How do you feel today?" sheet is waiting for a tap (the workout opens after it). */
+    val showCheckInSheet: Boolean = false,
     /** Red AND a consecutive-red deload: the readiness line says "Red, deload" then. */
     val readinessIsDeload: Boolean = false,
     /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
@@ -271,7 +275,9 @@ class WorkoutViewModel(
     private val sessionStore: SessionFlexStore = NoSessionFlexStore,
     private val calculateOverload: CalculateProgressiveOverloadUseCase = CalculateProgressiveOverloadUseCase(),
     /** Source of "now", today's date and the zone for finishing a workout. Tests pass a fixed clock. */
-    private val clock: java.time.Clock = java.time.Clock.systemDefaultZone()
+    private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+    /** Today's check-in answer. Default: none, so no sheet is ever shown. */
+    private val checkInStore: CheckInStore = NoCheckInStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkoutUiState())
@@ -327,10 +333,27 @@ class WorkoutViewModel(
 
     private var removalCounter = 0L
 
+    /** Completed by [onCheckIn]; the init coroutine waits on it before assessing readiness. */
+    private val checkInAnswer = kotlinx.coroutines.CompletableDeferred<com.autofit.domain.model.CheckIn?>()
+
+    /** Skip = null. Stored for today (so it is never asked twice) and releases the waiting workout start. */
+    fun onCheckIn(answer: com.autofit.domain.model.CheckIn?) {
+        if (checkInAnswer.isCompleted) return
+        checkInStore.set(java.time.LocalDate.now(clock), answer)
+        _uiState.update { it.copy(showCheckInSheet = false) }
+        checkInAnswer.complete(answer)
+    }
+
     init {
         // +15s / Skip pressed on the notification (or the service ending the rest) come back through the shared holder.
         viewModelScope.launch { restNotifier.snapshots.collect { adoptExternalRest(it) } }
         viewModelScope.launch {
+            // Ask once a day, before prescriptions exist. Never on resume, never in Demo mode.
+            val today = java.time.LocalDate.now(clock)
+            if (resumeWorkoutId == null && !assessReadiness.isDemoActive() && !checkInStore.isAsked(today)) {
+                _uiState.update { it.copy(showCheckInSheet = true) }
+                checkInAnswer.await()
+            }
             // Fresh automatic assessment (RHR + last session's RIR). No evidence at all -> YELLOW, never GREEN.
             val assessed = assessReadiness()
             assessment = assessed
@@ -1394,7 +1417,8 @@ class WorkoutViewModel(
         private val settingsRepository: SettingsRepository,
         private val restAlert: RestAlert,
         private val restNotifier: RestNotifier,
-        private val sessionStore: SessionFlexStore = NoSessionFlexStore
+        private val sessionStore: SessionFlexStore = NoSessionFlexStore,
+        private val checkInStore: CheckInStore = NoCheckInStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1414,7 +1438,8 @@ class WorkoutViewModel(
                 settingsRepository = settingsRepository,
                 restAlert = restAlert,
                 restNotifier = restNotifier,
-                sessionStore = sessionStore
+                sessionStore = sessionStore,
+                checkInStore = checkInStore
             ) as T
         }
     }

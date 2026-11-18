@@ -105,7 +105,15 @@ class AutoFitApplication : Application() {
     /** Automatic readiness: gathers RHR + last-session RIR itself and never saves (see FinishWorkoutUseCase). */
     val assessReadiness: com.autofit.domain.readiness.AssessReadinessUseCase by lazy {
         com.autofit.domain.readiness.AssessReadinessUseCase(
-            rhrDataSource, workoutRepository, readinessRepository, override = readinessOverride
+            rhrDataSource, workoutRepository, readinessRepository, override = readinessOverride,
+            checkInStore = checkInStore
+        )
+    }
+
+    /** Today's check-in answer (date + value); copied into readiness_history when a workout finishes. */
+    val checkInStore: com.autofit.domain.readiness.CheckInStore by lazy {
+        com.autofit.data.settings.SharedPreferencesCheckInStore(
+            getSharedPreferences(com.autofit.data.settings.SharedPreferencesCheckInStore.FILE_NAME, MODE_PRIVATE)
         )
     }
 

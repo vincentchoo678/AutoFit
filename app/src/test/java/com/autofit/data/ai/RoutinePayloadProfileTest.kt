@@ -60,4 +60,12 @@ class RoutinePayloadProfileTest {
         assertTrue("\"age\":29" in json)
         assertTrue("\"dailyactivity\":\"on_feet\"" in json)
     }
+
+    @Test fun payload_json_neverContainsTheCheckIn() {
+        // The check-in is health data: it is not an input of the payload builder, so no key or value can appear.
+        val json = Json { encodeDefaults = true }.encodeToString(payload(full)).lowercase()
+        listOf("checkin", "check_in", "check-in", "run_down", "run down", "a bit tired", "how do you feel").forEach {
+            assertFalse("payload must not contain '$it'", it in json)
+        }
+    }
 }

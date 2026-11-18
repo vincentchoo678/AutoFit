@@ -27,7 +27,9 @@ data class ReadinessUiState(
     /** User-controlled switch: ignore Health Connect even if it is available. */
     val isFallbackModeEnabled: Boolean = false,
     /** Saved readiness days, newest first (read only; demo values are never saved so they never show here). */
-    val history: List<DailyReadinessRecord> = emptyList()
+    val history: List<DailyReadinessRecord> = emptyList(),
+    /** True while today's answer may be changed: no finished workout today, no Demo scenario, a store exists. */
+    val canEditCheckIn: Boolean = false
 )
 
 /**
@@ -39,7 +41,10 @@ class ReadinessViewModel(
     private val rhrDataSource: RhrDataSource,
     private val assessReadiness: AssessReadinessUseCase,
     /** Null = no history list (older call sites). */
-    private val readinessRepository: ReadinessRepository? = null
+    private val readinessRepository: ReadinessRepository? = null,
+    /** Null = no check-in control (older call sites). */
+    private val checkInStore: com.autofit.domain.readiness.CheckInStore? = null,
+    private val today: () -> java.time.LocalDate = { java.time.LocalDate.now() }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReadinessUiState())
@@ -83,10 +88,25 @@ class ReadinessViewModel(
         refresh()
     }
 
+    /** Changes today's answer (kept in the settings-style store; copied into the day's row when the workout finishes). */
+    fun onCheckIn(answer: com.autofit.domain.model.CheckIn) {
+        val store = checkInStore ?: return
+        if (!_uiState.value.canEditCheckIn) return
+        store.set(today(), answer)
+        refresh()
+    }
+
     private suspend fun assess() {
         val useRhr = !_uiState.value.isFallbackModeEnabled
         val result = assessReadiness(useRhr)
-        _uiState.update { it.copy(isLoading = false, assessment = result) }
+        // Editable only until today's workout is finished (that is when the day's row is written).
+        val finishedToday = try {
+            readinessRepository?.getAssessmentForDate(today()) != null
+        } catch (e: Exception) {
+            true
+        }
+        val canEdit = checkInStore != null && !result.isDemo && !finishedToday
+        _uiState.update { it.copy(isLoading = false, assessment = result, canEditCheckIn = canEdit) }
     }
 
     private suspend fun refreshAvailability() {
@@ -102,10 +122,11 @@ class ReadinessViewModel(
     class Factory(
         private val rhrDataSource: RhrDataSource,
         private val assessReadiness: AssessReadinessUseCase,
-        private val readinessRepository: ReadinessRepository? = null
+        private val readinessRepository: ReadinessRepository? = null,
+        private val checkInStore: com.autofit.domain.readiness.CheckInStore? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ReadinessViewModel(rhrDataSource, assessReadiness, readinessRepository) as T
+            ReadinessViewModel(rhrDataSource, assessReadiness, readinessRepository, checkInStore) as T
     }
 }

@@ -279,6 +279,10 @@ fun WorkoutScreen(
         )
     }
 
+    if (uiState.showCheckInSheet) {
+        com.autofit.presentation.common.ui.CheckInSheet(onAnswer = viewModel::onCheckIn)
+    }
+
     uiState.finishSheetUnticked?.let { unticked ->
         FinishWorkoutSheet(
             unticked = unticked,

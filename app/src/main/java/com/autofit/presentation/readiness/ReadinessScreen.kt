@@ -101,6 +101,7 @@ fun ReadinessScreen(
         onUseHealthConnectAgain = { viewModel.enableFallbackMode(false) },
         onBack = onBack,
         onChooseWorkout = onChooseWorkout,
+        onCheckIn = viewModel::onCheckIn,
         // Debug builds only: the Health Connect test-data card. Null in release, so nothing is composed.
         debugContent = if (BuildConfig.DEBUG) {
             { DebugSeederHost(availability = uiState.healthConnectAvailability, onChanged = viewModel::onPermissionRequestHandled) }
@@ -122,6 +123,7 @@ fun ReadinessContent(
     onBack: () -> Unit,
     onChooseWorkout: () -> Unit,
     modifier: Modifier = Modifier,
+    onCheckIn: (com.autofit.domain.model.CheckIn) -> Unit = {},
     debugContent: (@Composable () -> Unit)? = null
 ) {
     Column(modifier.fillMaxSize()) {
@@ -166,6 +168,24 @@ fun ReadinessContent(
             }
 
             BasedOnCard(state, assessment)
+
+            // Today's answer; changeable until today's workout is finished.
+            if (state.canEditCheckIn || assessment.checkIn != null) {
+                AppCard {
+                    Text("How you feel today", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        assessment.checkIn?.let {
+                            Text(
+                                "You said: ${com.autofit.domain.readiness.checkInWording(it)}",
+                                style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody
+                            )
+                        }
+                        if (state.canEditCheckIn) {
+                            com.autofit.presentation.common.ui.CheckInChips(selected = assessment.checkIn, onSelect = onCheckIn)
+                        }
+                    }
+                }
+            }
 
             PrimaryButton(
                 if (assessment.isDeload) "Start deload session" else "Choose today's workout",

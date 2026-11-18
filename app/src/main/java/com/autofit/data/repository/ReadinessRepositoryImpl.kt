@@ -47,7 +47,8 @@ class ReadinessRepositoryImpl(
             evaluatedFlag = assessment.level.toDb(),
             usedFallback = assessment.usedFallback,
             consecutiveRedFlags = newStreak,
-            createdAtMillis = System.currentTimeMillis()
+            createdAtMillis = System.currentTimeMillis(),
+            checkIn = (assessment.checkIn ?: input.checkIn)?.toDb()
         )
 
         // REPLACE semantics on the DAO mean re-evaluating today overwrites,

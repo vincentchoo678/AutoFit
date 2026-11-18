@@ -9,6 +9,9 @@ enum class ReadinessLevel {
     RED      // Fatigued -> reduce load or deload
 }
 
+/** One-tap answer to "How do you feel today?". Null (skipped) means no signal. Health data: never sent to the AI. */
+enum class CheckIn { FRESH, TIRED, RUN_DOWN }
+
 /**
  * Input to [com.autofit.domain.readiness.EvaluateReadinessUseCase].
  *
@@ -25,7 +28,9 @@ data class ReadinessInput(
     val sevenDayRhrBaseline: List<Int>,
     val todayRhr: Int?,
     val targetRir: Float,
-    val actualRir: Float
+    val actualRir: Float,
+    /** Today's check-in answer, or null when skipped (then behaviour is exactly as before). */
+    val checkIn: CheckIn? = null
 )
 
 /**
@@ -42,5 +47,7 @@ data class ReadinessAssessment(
     /** True if this assessment was computed without wearable RHR data. */
     val usedFallback: Boolean,
     /** Human-readable explanation, safe to surface directly in the UI. */
-    val reasoning: String
+    val reasoning: String,
+    /** The check-in that went into this assessment (saved with the day's row). */
+    val checkIn: CheckIn? = null
 )

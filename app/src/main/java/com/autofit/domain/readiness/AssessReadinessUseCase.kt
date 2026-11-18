@@ -1,6 +1,7 @@
 package com.autofit.domain.readiness
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
@@ -33,17 +34,20 @@ data class Assessment(
     /** The most common beginner tap of the last session (null when none). Simplified mode words the signal with it. */
     val lastEffort: EffortTap? = null,
     /** True only for a Demo-mode assessment (debug builds). The long-break rule is skipped then, so the demo shows readiness alone. */
-    val isDemo: Boolean = false
+    val isDemo: Boolean = false,
+    /** Today's check-in answer (null = skipped). Counts as real data. */
+    val checkIn: CheckIn? = null
 ) {
     /** False only when neither signal existed (so the Yellow is a default, not evidence). */
-    val hasData: Boolean get() = rhrDeviationPct != null || rirDelta != null
+    val hasData: Boolean get() = rhrDeviationPct != null || rirDelta != null || checkIn != null
 
     /** The raw inputs as stored in readiness_history. Delta is kept as actual = delta, target = 0. */
     fun toReadinessInput(): ReadinessInput = ReadinessInput(
         sevenDayRhrBaseline = baselineBpm?.let { listOf(it) } ?: emptyList(),
         todayRhr = todayBpm,
         targetRir = 0f,
-        actualRir = rirDelta ?: 0f
+        actualRir = rirDelta ?: 0f,
+        checkIn = checkIn
     )
 
     fun toReadinessAssessment(): ReadinessAssessment = ReadinessAssessment(
@@ -51,7 +55,8 @@ data class Assessment(
         rhrDeviationPercent = rhrDeviationPct,
         rirDelta = rirDelta ?: 0f,
         usedFallback = rhrDeviationPct == null,
-        reasoning = reasons.joinToString(" ")
+        reasoning = reasons.joinToString(" "),
+        checkIn = checkIn
     )
 }
 
@@ -69,8 +74,13 @@ class AssessReadinessUseCase(
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** Demo mode (debug only). Default: never overrides, so behaviour is exactly the real one. */
-    private val override: ReadinessSignalOverride = ReadinessSignalOverride.None
+    private val override: ReadinessSignalOverride = ReadinessSignalOverride.None,
+    /** Today's one-tap check-in. Default: none, so behaviour is exactly as before. */
+    private val checkInStore: CheckInStore = NoCheckInStore
 ) {
+
+    /** True while a Demo scenario is active: no check-in sheet and the check-in is ignored then. */
+    fun isDemoActive(): Boolean = override.current() != null
 
     /** [useRhr] = false forces RIR-only (the user's "skip Health Connect" choice). */
     suspend operator fun invoke(useRhr: Boolean = true): Assessment {
@@ -105,10 +115,17 @@ class AssessReadinessUseCase(
         // Existing fusion (worst signal wins). A missing signal is neutralised instead of re-implementing the rule:
         //  - RHR only: RIR delta 0 scores GREEN, so the RHR classification decides.
         //  - RIR only: empty baseline triggers the evaluator's own RIR-only path.
+        // The check-in joins the same fusion through ReadinessInput (null = no signal).
+        val checkIn = try {
+            checkInStore.today(LocalDate.now(zone))
+        } catch (e: Exception) {
+            null // a broken prefs read must never block readiness
+        }
         val fused: ReadinessAssessment? = when {
-            hasRhr && rirDelta != null -> evaluate(input(snapshot, rirDelta))
-            hasRhr -> evaluate(input(snapshot, 0f))
-            rirDelta != null -> evaluate(ReadinessInput(emptyList(), null, 0f, rirDelta))
+            hasRhr && rirDelta != null -> evaluate(input(snapshot, rirDelta, checkIn))
+            hasRhr -> evaluate(input(snapshot, 0f, checkIn))
+            rirDelta != null -> evaluate(ReadinessInput(emptyList(), null, 0f, rirDelta, checkIn))
+            checkIn != null -> evaluate(ReadinessInput(emptyList(), null, 0f, 0f, checkIn))
             else -> null
         }
         // No evidence never means Green (CLAUDE.md rule 6).
@@ -136,8 +153,9 @@ class AssessReadinessUseCase(
             lastSessionName = recent?.routineDayName,
             consecutiveReds = consecutiveReds,
             isDeload = consecutiveReds >= AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD,
-            reasons = reasonsFor(deviation, baseline, rirDelta),
-            lastEffort = recent?.mostlyEffort
+            reasons = reasonsFor(deviation, baseline, rirDelta, checkIn),
+            lastEffort = recent?.mostlyEffort,
+            checkIn = checkIn
         )
     }
 
@@ -161,12 +179,13 @@ class AssessReadinessUseCase(
         )
     }
 
-    private fun input(snapshot: RhrReadinessSnapshot, rirDelta: Float) =
-        ReadinessInput(snapshot.sevenDayBaseline, snapshot.todayRhr, targetRir = 0f, actualRir = rirDelta)
+    private fun input(snapshot: RhrReadinessSnapshot, rirDelta: Float, checkIn: CheckIn?) =
+        ReadinessInput(snapshot.sevenDayBaseline, snapshot.todayRhr, targetRir = 0f, actualRir = rirDelta, checkIn = checkIn)
 
-    private fun reasonsFor(deviation: Float?, baseline: Int?, rirDelta: Float?): List<String> {
-        if (deviation == null && rirDelta == null) return listOf("Not enough data yet")
+    private fun reasonsFor(deviation: Float?, baseline: Int?, rirDelta: Float?, checkIn: CheckIn? = null): List<String> {
+        if (deviation == null && rirDelta == null && checkIn == null) return listOf("Not enough data yet")
         return buildList {
+            if (checkIn != null) add("You said: ${checkInWording(checkIn)}")
             if (deviation != null) add("Resting HR ${String.format(java.util.Locale.US, "%+.1f", deviation)}% vs your 7-day average ($baseline bpm).")
             if (rirDelta != null) add("Last session RIR ${String.format(java.util.Locale.US, "%+.1f", rirDelta)} vs target.")
         }
@@ -175,4 +194,11 @@ class AssessReadinessUseCase(
     private companion object {
         const val DAY_MILLIS = 24L * 60 * 60 * 1000
     }
+}
+
+/** Lower-case words used in "You said: ..." (no RIR, fine for simplified mode). */
+fun checkInWording(checkIn: CheckIn): String = when (checkIn) {
+    CheckIn.FRESH -> "fresh"
+    CheckIn.TIRED -> "a bit tired"
+    CheckIn.RUN_DOWN -> "run down"
 }

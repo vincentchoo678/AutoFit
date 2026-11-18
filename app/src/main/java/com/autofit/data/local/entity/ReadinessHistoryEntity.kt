@@ -44,5 +44,7 @@ data class ReadinessHistoryEntity(
      * [com.autofit.domain.model.PerformanceLog.consecutiveRedFlags].
      */
     val consecutiveRedFlags: Int,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    /** Today's check-in (FRESH / TIRED / RUN_DOWN), null when skipped. Mapped with exhaustive `when` in ReadinessMappers. */
+    val checkIn: String? = null
 )

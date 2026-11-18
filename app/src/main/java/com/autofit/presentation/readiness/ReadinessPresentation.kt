@@ -110,12 +110,15 @@ fun readinessHistoryRows(
     val level = r.assessment.level
     val deload = isDeload(level, r.consecutiveRedFlags)
     val deviation = r.assessment.rhrDeviationPercent
-    val reason = when {
+    val baseReason = when {
         deviation != null -> "Resting heart rate: ${formatSignedPercent(deviation.toDouble())} vs your 7-day average"
         simplified -> EffortWording.effortWord(null, r.assessment.rirDelta)
             ?.let { "Last session effort: $it" } ?: "Not enough data"
         else -> "Last session effort: RIR ${formatSignedDelta(r.assessment.rirDelta.toDouble())} vs target"
     }
+    // A check-in is shown first: it is the signal about that day itself.
+    val reason = r.assessment.checkIn
+        ?.let { "You said: ${com.autofit.domain.readiness.checkInWording(it)}. $baseReason" } ?: baseReason
     ReadinessHistoryRow(
         dateLabel = historyDateLabel(r.date, today, locale),
         level = level,

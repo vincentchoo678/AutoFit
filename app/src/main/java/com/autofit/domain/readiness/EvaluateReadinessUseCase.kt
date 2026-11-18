@@ -1,5 +1,6 @@
 package com.autofit.domain.readiness
 
+import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.ReadinessAssessment
 import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
@@ -27,10 +28,16 @@ class EvaluateReadinessUseCase {
     operator fun invoke(input: ReadinessInput): ReadinessAssessment {
         val rirScore = scoreFromRir(input.actualRir, input.targetRir)
         val rirDelta = input.actualRir - input.targetRir
+        // Check-in maps to the same 0-2 scale; null adds no signal (0 never raises the worst score).
+        val checkInScore = when (input.checkIn) {
+            null, CheckIn.FRESH -> 0
+            CheckIn.TIRED -> 1
+            CheckIn.RUN_DOWN -> 2
+        }
 
         // Fallback path: no wearable/RHR data. Must not crash — degrade gracefully.
         if (input.sevenDayRhrBaseline.isEmpty() || input.todayRhr == null) {
-            val level = levelFromScore(rirScore)
+            val level = levelFromScore(maxOf(rirScore, checkInScore))
             return ReadinessAssessment(
                 level = level,
                 rhrDeviationPercent = null,
@@ -38,7 +45,8 @@ class EvaluateReadinessUseCase {
                 usedFallback = true,
                 reasoning = "No Health Connect RHR data available. Readiness based on " +
                     "RIR only: logged ${input.actualRir} vs target ${input.targetRir} " +
-                    "(delta ${"%.1f".format(Locale.US, rirDelta)})."
+                    "(delta ${"%.1f".format(Locale.US, rirDelta)}).",
+                checkIn = input.checkIn
             )
         }
 
@@ -46,10 +54,14 @@ class EvaluateReadinessUseCase {
         val deviationPercent = ((input.todayRhr - baselineAvg) / baselineAvg) * 100f
         val rhrScore = scoreFromRhrDeviation(deviationPercent)
 
-        val combinedScore = maxOf(rhrScore, rirScore)
+        val combinedScore = maxOf(rhrScore, rirScore, checkInScore)
         val level = levelFromScore(combinedScore)
 
-        val drivingSignal = if (rhrScore >= rirScore) "RHR" else "RIR"
+        val drivingSignal = when {
+            checkInScore > rhrScore && checkInScore > rirScore -> "check-in"
+            rhrScore >= rirScore -> "RHR"
+            else -> "RIR"
+        }
         val reasoning = "RHR ${"%.1f".format(Locale.US, deviationPercent)}% vs 7-day baseline " +
             "(${"%.0f".format(Locale.US, baselineAvg)} bpm); RIR delta ${"%.1f".format(Locale.US, rirDelta)}. " +
             "Driving signal: $drivingSignal."
@@ -59,7 +71,8 @@ class EvaluateReadinessUseCase {
             rhrDeviationPercent = deviationPercent,
             rirDelta = rirDelta,
             usedFallback = false,
-            reasoning = reasoning
+            reasoning = reasoning,
+            checkIn = input.checkIn
         )
     }
 

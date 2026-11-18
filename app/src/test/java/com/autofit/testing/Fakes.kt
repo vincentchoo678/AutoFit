@@ -413,3 +413,11 @@ class FakeImportRepository : com.autofit.domain.importing.ImportRepository {
     override suspend fun createdExercises(batchId: String): List<Long> = created[batchId].orEmpty()
     override suspend fun forgetCreatedExercises(batchId: String) { created.remove(batchId) }
 }
+
+/** In-memory check-in store. [asked] = answered or skipped today. */
+class FakeCheckInStore(var answer: com.autofit.domain.model.CheckIn? = null, var asked: Boolean = false) : com.autofit.domain.readiness.CheckInStore {
+    var sets = 0
+    override fun today(date: LocalDate): com.autofit.domain.model.CheckIn? = if (asked) answer else null
+    override fun isAsked(date: LocalDate): Boolean = asked
+    override fun set(date: LocalDate, answer: com.autofit.domain.model.CheckIn?) { sets++; this.answer = answer; asked = true }
+}

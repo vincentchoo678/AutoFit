@@ -414,11 +414,28 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrate13To14_addsNullableCheckIn_existingReadinessRowsKeepEverythingAndHaveNoCheckIn() {
+        helper.createDatabase(dbName, 13).use { db ->
+            db.execSQL("INSERT INTO readiness_history (id, dateEpochDay, todayRhr, sevenDayRhrBaselineAvg, targetRir, actualRir, evaluatedFlag, usedFallback, consecutiveRedFlags, createdAtMillis) VALUES (1, 20000, 66, 60.0, 0.0, -1.5, 'RED', 0, 1, 100)")
+            db.execSQL("INSERT INTO readiness_history (id, dateEpochDay, todayRhr, sevenDayRhrBaselineAvg, targetRir, actualRir, evaluatedFlag, usedFallback, consecutiveRedFlags, createdAtMillis) VALUES (2, 20001, NULL, NULL, 0.0, 0.5, 'GREEN', 1, 0, 200)")
+        }
+        helper.runMigrationsAndValidate(dbName, 14, true, migration(13)).use { db ->
+            assertTrue("checkIn" in db.columnNames("readiness_history"))
+            assertEquals(2, db.count("readiness_history"))
+            db.query("SELECT evaluatedFlag, consecutiveRedFlags, checkIn FROM readiness_history ORDER BY id").use { c ->
+                assertTrue(c.moveToNext()); assertEquals("RED", c.getString(0)); assertEquals(1, c.getInt(1)); assertTrue(c.isNull(2))
+                assertTrue(c.moveToNext()); assertEquals("GREEN", c.getString(0)); assertTrue(c.isNull(2))
+            }
+            db.execSQL("UPDATE readiness_history SET checkIn = 'RUN_DOWN' WHERE id = 1")
+            db.query("SELECT checkIn FROM readiness_history WHERE id = 1").use { c -> assertTrue(c.moveToFirst()); assertEquals("RUN_DOWN", c.getString(0)) }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- full chain
 
     @Test fun everyMigrationIsRegisteredAndContiguous() {
         val starts = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..12).map { it to it + 1 }, starts)
+        assertEquals((1..13).map { it to it + 1 }, starts)
     }
 
     @Test fun fullChain_fromTheOldestSchemaToTheCurrent_thenOpensTheRealDatabase() {
@@ -427,7 +444,7 @@ class MigrationTest {
             db.insertWorkout(1, 1_000, 2_000)
             db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis) VALUES (10, 1, 1, 1, 100.0, 5, 2.0, 1500)")
         }
-        helper.runMigrationsAndValidate(dbName, 13, true, *AppDatabase.MIGRATIONS).close()
+        helper.runMigrationsAndValidate(dbName, 14, true, *AppDatabase.MIGRATIONS).close()
 
         // Now open it through the real database class with the production migration list (what the app does).
         val context = InstrumentationRegistry.getInstrumentation().targetContext

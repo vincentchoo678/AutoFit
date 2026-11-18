@@ -26,9 +26,19 @@ every user a signal about today.
 - UI: when the user starts a workout and has no check-in today, a small bottom sheet "How do you feel today?" with the three
   options and **Skip**. One tap, then the workout opens with prescriptions already computed from it. The Readiness screen shows
   today's answer and lets the user change it until today's workout is finished. Never asked twice a day; never asked when resuming.
+- **Today's answer before the workout is finished (added 18 Nov):** `readiness_history` only gets a row when a workout is FINISHED, so
+  the answer must live somewhere else until then, or a discarded workout would ask again. Keep today's answer in the existing settings
+  store (SharedPreferences: date + value, like the other `AppSettings` keys), read it for today only, and copy it into the day's row
+  when the workout is finished. Yesterday's stored answer is ignored (and may be overwritten). No second table, no extra Room write.
 - Demo mode: while a scenario is active, no sheet and the check-in is ignored. Edit mode: untouched.
 - Privacy: the check-in is health data. It must never enter any AI payload (add it to the payload privacy test).
 - Wording works in simplified mode as is (no "RIR").
+
+## 2b. Running the instrumented MigrationTest (added 18 Nov)
+Installing the test APKs installs the app too, which MIGRATES that device's database on first open. Build only
+(`assembleDebug assembleDebugAndroidTest`); the OWNER runs the instrumented suite on **emulator-5556**, never on emulator-5554:
+`adb -s emulator-5556 install -r` both APKs, then `adb -s emulator-5556 shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`.
+Put these exact commands in the report.
 
 ## 3. Tests
 Fusion table: check-in x {no other signal, RHR Green, RHR Red, effort Yellow} -> worst wins; skipped = old result for every existing

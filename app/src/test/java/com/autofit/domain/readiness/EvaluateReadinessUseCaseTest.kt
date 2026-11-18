@@ -1,5 +1,6 @@
 package com.autofit.domain.readiness
 
+import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.ReadinessInput
 import com.autofit.domain.model.ReadinessLevel
 import org.junit.Assert.assertEquals
@@ -135,5 +136,40 @@ class EvaluateReadinessUseCaseTest {
         val result = useCase(input)
 
         assertEquals(1.5f, result.rirDelta, 0.001f)
+    }
+
+    // ---------- Check-in (worst signal wins) ----------
+
+    private val calm = listOf(60, 60, 60, 60, 60, 60, 60)
+
+    private fun level(checkIn: CheckIn?, todayRhr: Int?, actualRir: Float) = useCase(
+        ReadinessInput(if (todayRhr == null) emptyList() else calm, todayRhr, 0f, actualRir, checkIn)
+    ).level
+
+    @Test
+    fun `check-in fusion table - worst signal wins`() {
+        // no other signal (RIR delta 0 = Green)
+        assertEquals(ReadinessLevel.GREEN, level(CheckIn.FRESH, null, 0f))
+        assertEquals(ReadinessLevel.YELLOW, level(CheckIn.TIRED, null, 0f))
+        assertEquals(ReadinessLevel.RED, level(CheckIn.RUN_DOWN, null, 0f))
+        // RHR Green (61 vs 60)
+        assertEquals(ReadinessLevel.GREEN, level(CheckIn.FRESH, 61, 0f))
+        assertEquals(ReadinessLevel.RED, level(CheckIn.RUN_DOWN, 61, 0f))
+        // RHR Red (65 vs 60): fresh does not rescue it
+        assertEquals(ReadinessLevel.RED, level(CheckIn.FRESH, 65, 0f))
+        assertEquals(ReadinessLevel.RED, level(CheckIn.TIRED, 65, 0f))
+        // effort Yellow
+        val yellowDelta = -0.5f
+        assertEquals(ReadinessLevel.YELLOW, level(CheckIn.FRESH, null, yellowDelta))
+        assertEquals(ReadinessLevel.RED, level(CheckIn.RUN_DOWN, null, yellowDelta))
+    }
+
+    @Test
+    fun `skipped check-in gives the old result for every case`() {
+        listOf(null to 0f, null to -0.5f, null to -2f, 61 to 0f, 63 to 0f, 65 to 0f, 65 to -2f).forEach { (rhr, rir) ->
+            val old = useCase(ReadinessInput(if (rhr == null) emptyList() else calm, rhr, 0f, rir))
+            assertEquals(old.level, level(null, rhr, rir))
+            assertEquals(null, old.checkIn)
+        }
     }
 }
