@@ -350,7 +350,9 @@ class WorkoutViewModel(
         viewModelScope.launch {
             // Ask once a day, before prescriptions exist. Never on resume, never in Demo mode.
             val today = java.time.LocalDate.now(clock)
-            if (resumeWorkoutId == null && !assessReadiness.isDemoActive() && !checkInStore.isAsked(today)) {
+            // Switch off = no sheet, and the day is NOT marked asked, so a later chip tap on Today still works.
+            val askCheckIn = settingsRepository.current().askCheckIn
+            if (askCheckIn && resumeWorkoutId == null && !assessReadiness.isDemoActive() && !checkInStore.isAsked(today)) {
                 _uiState.update { it.copy(showCheckInSheet = true) }
                 checkInAnswer.await()
             }

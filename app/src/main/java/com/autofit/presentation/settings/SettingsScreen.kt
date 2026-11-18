@@ -138,6 +138,10 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setAutoWarmups(enabled) }
     }
 
+    fun setAskCheckIn(enabled: Boolean) {
+        viewModelScope.launch { repository.setAskCheckIn(enabled) }
+    }
+
     fun setShowRirAdvanced(enabled: Boolean) {
         viewModelScope.launch { repository.setShowRirAdvanced(enabled) }
     }
@@ -208,6 +212,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onRestNotifications = viewModel::setRestNotifications,
             onTheme = viewModel::setTheme,
             onShowRirAdvanced = viewModel::setShowRirAdvanced,
+            onAskCheckIn = viewModel::setAskCheckIn,
             onDumbbellStep = viewModel::setDumbbellStep,
             onMachineStep = viewModel::setMachineStep,
             notificationsBlocked = notificationsBlocked,
@@ -243,6 +248,7 @@ fun SettingsContent(
     onRestNotifications: (Boolean) -> Unit = {},
     onTheme: (ThemeChoice) -> Unit = {},
     onShowRirAdvanced: (Boolean) -> Unit = {},
+    onAskCheckIn: (Boolean) -> Unit = {},
     onDumbbellStep: (Float) -> Unit = {},
     onMachineStep: (Float) -> Unit = {},
     notificationsBlocked: Boolean = false,
@@ -281,6 +287,26 @@ fun SettingsContent(
             Switch(
                 checked = settings.autoWarmups,
                 onCheckedChange = onAutoWarmups,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
+                    uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,
+                    uncheckedBorderColor = AutoFitTheme.colors.Outline
+                )
+            )
+        }
+        SectionDivider()
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text("Ask how I feel before workouts", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "A quick tap before you start. Turn off to skip it. You can still answer from Today or Readiness.",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Switch(
+                checked = settings.askCheckIn,
+                onCheckedChange = onAskCheckIn,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
                     uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,

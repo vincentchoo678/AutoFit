@@ -24,7 +24,11 @@ import com.autofit.domain.measurements.MeasurementRepository
 import com.autofit.domain.measurements.MeasurementTrend
 import com.autofit.domain.measurements.MeasurementType
 import com.autofit.domain.measurements.measurementTrend
+import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.DailyActivity
+import com.autofit.domain.readiness.CheckInStore
+import com.autofit.domain.readiness.canEditCheckInToday
+import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.model.HealthConnectAvailability
 import com.autofit.domain.model.RoutineDay
 import com.autofit.domain.model.UserProfile
@@ -100,7 +104,9 @@ data class TodayUiState(
     val unfinished: UnfinishedStatus = UnfinishedStatus.None,
     /** profile-v2: an existing profile saved before age and daily activity existed. Today asks once, inline. */
     val missingAge: Boolean = false,
-    val missingActivity: Boolean = false
+    val missingActivity: Boolean = false,
+    /** Same rule as the Readiness screen (see canEditCheckInToday): the chips on the readiness card are shown. */
+    val canEditCheckIn: Boolean = false
 ) {
     val profileNeedsInfo: Boolean get() = missingAge || missingActivity
 }
@@ -119,7 +125,11 @@ class TodayViewModel(
     private val masterExerciseRepository: MasterExerciseRepository,
     private val workoutRepository: WorkoutRepository,
     private val resolveUnfinished: ResolveUnfinishedWorkoutUseCase,
-    private val saveUnfinished: SaveUnfinishedWorkoutUseCase
+    private val saveUnfinished: SaveUnfinishedWorkoutUseCase,
+    /** Null = no check-in chips (older call sites and tests). */
+    private val checkInStore: CheckInStore? = null,
+    /** Only used to see whether today's row already exists (the chips then lock). */
+    private val readinessRepository: ReadinessRepository? = null
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -144,6 +154,7 @@ class TodayViewModel(
                 _state.update { old ->
                     computed.copy(
                         assessment = old.assessment,
+                        canEditCheckIn = old.canEditCheckIn,
                         healthConnect = old.healthConnect,
                         startPayload = old.startPayload,
                         errorMessage = old.errorMessage,
@@ -162,8 +173,16 @@ class TodayViewModel(
             val availability = rhrDataSource.getAvailability()
             val assessment = assessReadiness()
             val unfinished = resolveUnfinished()
+            // Fail closed: if the row lookup throws, treat today as finished so the chips hide.
+            val finishedToday = try {
+                readinessRepository?.getAssessmentForDate(LocalDate.now(zone)) != null
+            } catch (e: Exception) {
+                true
+            }
+            val canEdit = canEditCheckInToday(checkInStore != null, assessment.isDemo, finishedToday)
             _state.update { old ->
                 old.copy(
+                    canEditCheckIn = canEdit,
                     unfinished = unfinished,
                     assessment = assessment,
                     healthConnect = availability,
@@ -171,6 +190,16 @@ class TodayViewModel(
                 )
             }
         }
+    }
+
+    /** Chip tap on the readiness card: store today's answer, then re-assess so the card updates at once. */
+    fun onCheckIn(answer: CheckIn) {
+        val store = checkInStore ?: return
+        val current = _state.value
+        if (!current.canEditCheckIn) return
+        if (current.assessment?.checkIn == answer) return // no un-answer, no repeat write
+        store.set(LocalDate.now(zone), answer)
+        refresh()
     }
 
     /** Everything buildInsights needs except today's assessment (which arrives separately). */
@@ -322,13 +351,15 @@ class TodayViewModel(
         private val masterExerciseRepository: MasterExerciseRepository,
         private val workoutRepository: WorkoutRepository,
         private val resolveUnfinished: ResolveUnfinishedWorkoutUseCase,
-        private val saveUnfinished: SaveUnfinishedWorkoutUseCase
+        private val saveUnfinished: SaveUnfinishedWorkoutUseCase,
+        private val checkInStore: CheckInStore? = null,
+        private val readinessRepository: ReadinessRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(
             assessReadiness, rhrDataSource, historyRepository, routineRepository,
             profileRepository, measurementRepository, masterExerciseRepository,
-            workoutRepository, resolveUnfinished, saveUnfinished
+            workoutRepository, resolveUnfinished, saveUnfinished, checkInStore, readinessRepository
         ) as T
     }
 }

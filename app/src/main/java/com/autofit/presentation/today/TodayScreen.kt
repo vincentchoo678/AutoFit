@@ -175,6 +175,7 @@ fun TodayScreen(
         onOpenMeasurements = onOpenMeasurements,
         onLogWeight = { logType = MeasurementType.WEIGHT.name },
         onOpenExercise = onOpenExercise,
+        onCheckIn = viewModel::onCheckIn,
         modifier = modifier
     )
 }
@@ -196,7 +197,8 @@ fun TodayContent(
     onResume: () -> Unit = {},
     onDiscardUnfinished: () -> Unit = {},
     onSaveUnfinished: () -> Unit = {},
-    onSaveProfileAnswers: (Int?, com.autofit.domain.model.DailyActivity?) -> Unit = { _, _ -> }
+    onSaveProfileAnswers: (Int?, com.autofit.domain.model.DailyActivity?) -> Unit = { _, _ -> },
+    onCheckIn: (com.autofit.domain.model.CheckIn) -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -214,7 +216,7 @@ fun TodayContent(
 
         UnfinishedSection(state, zone, onResume, onDiscardUnfinished, onSaveUnfinished)
         if (state.profileNeedsInfo) ProfileQuestionCard(state.missingAge, state.missingActivity, onSaveProfileAnswers)
-        ReadinessSection(state, onOpenReadiness, onConnectHeartRate)
+        ReadinessSection(state, onOpenReadiness, onConnectHeartRate, onCheckIn)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
         TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
         state.errorMessage?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
@@ -269,7 +271,7 @@ private fun UnfinishedSection(
 }
 
 @Composable
-private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect: () -> Unit) {
+private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect: () -> Unit, onCheckIn: (com.autofit.domain.model.CheckIn) -> Unit) {
     val a = state.assessment
     if (a == null) {
         AppCard { Text("Checking readiness...", style = MaterialTheme.typography.bodyMedium) }
@@ -293,6 +295,11 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
                 modifier = Modifier.padding(top = 4.dp)
             )
             Text(readinessSignalsCaption(a, LocalSimplifiedMode.current), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+            if (state.canEditCheckIn) {
+                Text("How do you feel today?", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                // Chips are their own click targets: tapping one answers, it does not open Readiness.
+                com.autofit.presentation.common.ui.CheckInChips(selected = a.checkIn, onSelect = onCheckIn)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextAction("See details", onClick = onOpen)
                 if (state.healthConnect == HealthConnectAvailability.PermissionsNotGranted) {

@@ -21,7 +21,9 @@ data class AppSettings(
     /** "Show RIR (advanced)": NEW / SOME users who switch it on see RIR like everyone else. */
     val showRirAdvanced: Boolean = false,
     /** The "My routines" block on the Routine tab is collapsed (it has no table row, so the flag lives here). */
-    val myRoutinesCollapsed: Boolean = false
+    val myRoutinesCollapsed: Boolean = false,
+    /** Show the "How do you feel today?" sheet when a workout starts. Off only hides that sheet; chips stay elsewhere. */
+    val askCheckIn: Boolean = true
 )
 
 interface SettingsRepository {
@@ -55,6 +57,8 @@ interface SettingsRepository {
     suspend fun setShowRirAdvanced(enabled: Boolean)
 
     suspend fun setMyRoutinesCollapsed(collapsed: Boolean)
+
+    suspend fun setAskCheckIn(enabled: Boolean)
 }
 
 /** Selecting or deselecting a plate; at least ONE plate must stay selected, so removing the last one is ignored. */

@@ -305,7 +305,9 @@ fun AutoFitNavHost(
                     masterExerciseRepository = application.masterExerciseRepository,
                     workoutRepository = application.workoutRepository,
                     resolveUnfinished = application.resolveUnfinishedWorkout,
-                    saveUnfinished = application.saveUnfinishedWorkout
+                    saveUnfinished = application.saveUnfinishedWorkout,
+                    checkInStore = application.checkInStore,
+                    readinessRepository = application.readinessRepository
                 )
             )
             val experience = (profileState as? ProfileLoadState.Loaded)?.profile?.experienceLevel

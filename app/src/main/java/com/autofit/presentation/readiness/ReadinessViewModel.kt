@@ -105,7 +105,7 @@ class ReadinessViewModel(
         } catch (e: Exception) {
             true
         }
-        val canEdit = checkInStore != null && !result.isDemo && !finishedToday
+        val canEdit = com.autofit.domain.readiness.canEditCheckInToday(checkInStore != null, result.isDemo, finishedToday)
         _uiState.update { it.copy(isLoading = false, assessment = result, canEditCheckIn = canEdit) }
     }
 

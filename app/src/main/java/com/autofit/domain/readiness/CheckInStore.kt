@@ -17,6 +17,13 @@ interface CheckInStore {
     fun set(date: LocalDate, answer: CheckIn?)
 }
 
+/**
+ * The one rule for "may today's answer still be changed", shared by Today and Readiness: a store exists, no Demo
+ * scenario is active and no finished readiness row exists for today (the answer is copied into that row).
+ */
+fun canEditCheckInToday(storePresent: Boolean, isDemo: Boolean, finishedToday: Boolean): Boolean =
+    storePresent && !isDemo && !finishedToday
+
 /** Default for tests and callers that have no check-in: never answered, never asked. */
 object NoCheckInStore : CheckInStore {
     override fun today(date: LocalDate): CheckIn? = null

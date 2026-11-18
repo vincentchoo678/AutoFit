@@ -60,6 +60,17 @@ class SettingsRepositoryTest {
         assertFalse(SharedPreferencesSettingsRepository(prefs).current().showRirAdvanced)
     }
 
+    @Test fun askCheckIn_defaultsOn_andSurvivesARestart() = runBlocking {
+        val prefs = FakePrefs()
+        val repo = SharedPreferencesSettingsRepository(prefs)
+        assertTrue(repo.current().askCheckIn)
+        repo.setAskCheckIn(false)
+        assertFalse(SharedPreferencesSettingsRepository(prefs).current().askCheckIn)
+        assertFalse(repo.observe().first().askCheckIn)
+        repo.setAskCheckIn(true)
+        assertTrue(SharedPreferencesSettingsRepository(prefs).current().askCheckIn)
+    }
+
     @Test fun roundTrip_survivesANewRepositoryOverTheSamePrefs() = runBlocking {
         val prefs = FakePrefs()
         val repo = SharedPreferencesSettingsRepository(prefs)

@@ -78,7 +78,9 @@ class FakeReadiness(var streak: Int = 0) : ReadinessRepository {
         savedDates += date
         return DailyReadinessRecord(date, assessment, streak)
     }
-    override suspend fun getAssessmentForDate(date: LocalDate): DailyReadinessRecord? = null
+    /** Set to simulate "today's workout is finished" (a saved row exists for the day). */
+    var rowToday: DailyReadinessRecord? = null
+    override suspend fun getAssessmentForDate(date: LocalDate): DailyReadinessRecord? = rowToday
     override suspend fun getLatestAssessment(): DailyReadinessRecord? = null
     override suspend fun getConsecutiveRedFlagsStreak(): Int = streak
     var history: List<DailyReadinessRecord> = emptyList()
@@ -230,6 +232,7 @@ class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepository {
     override suspend fun setTheme(choice: ThemeChoice) { state.value = state.value.copy(theme = choice) }
     override suspend fun setShowRirAdvanced(enabled: Boolean) { state.value = state.value.copy(showRirAdvanced = enabled) }
     override suspend fun setMyRoutinesCollapsed(collapsed: Boolean) { state.value = state.value.copy(myRoutinesCollapsed = collapsed) }
+    override suspend fun setAskCheckIn(enabled: Boolean) { state.value = state.value.copy(askCheckIn = enabled) }
 }
 
 class FakeSwapCache : SwapCacheRepository {

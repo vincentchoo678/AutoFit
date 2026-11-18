@@ -84,6 +84,11 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         state.value = read()
     }
 
+    override suspend fun setAskCheckIn(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ASK_CHECK_IN, enabled).apply()
+        state.value = read()
+    }
+
     // Exhaustive whens (no valueOf): a renamed or new enum entry cannot silently break stored values.
     private fun themeToStored(choice: ThemeChoice): String = when (choice) {
         ThemeChoice.SYSTEM -> "system"
@@ -118,7 +123,8 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
             notificationPermissionAsked = prefs.getBoolean(KEY_NOTIF_ASKED, defaults.notificationPermissionAsked),
             theme = themeFromStored(prefs.getString(KEY_THEME, null)),
             showRirAdvanced = prefs.getBoolean(KEY_SHOW_RIR, defaults.showRirAdvanced),
-            myRoutinesCollapsed = prefs.getBoolean(KEY_MY_ROUTINES_COLLAPSED, defaults.myRoutinesCollapsed)
+            myRoutinesCollapsed = prefs.getBoolean(KEY_MY_ROUTINES_COLLAPSED, defaults.myRoutinesCollapsed),
+            askCheckIn = prefs.getBoolean(KEY_ASK_CHECK_IN, defaults.askCheckIn)
         )
     }
 
@@ -136,5 +142,6 @@ class SharedPreferencesSettingsRepository(private val prefs: SharedPreferences) 
         private const val KEY_THEME = "theme"
         private const val KEY_SHOW_RIR = "show_rir_advanced"
         private const val KEY_MY_ROUTINES_COLLAPSED = "my_routines_collapsed"
+        private const val KEY_ASK_CHECK_IN = "ask_check_in"
     }
 }

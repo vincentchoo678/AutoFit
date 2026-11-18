@@ -436,6 +436,32 @@ class WorkoutViewModelTest {
         assertEquals(ReadinessLevel.GREEN, vm.uiState.value.readinessLevel)
     }
 
+    @Test fun checkIn_switchOff_noSheet_dayNotMarkedAsked_andStoredAnswerIsUsed() = runTest(main.dispatcher) {
+        // An answer given earlier from Today: stored, but the day is not "asked" through the sheet path in this fake.
+        val store = com.autofit.testing.FakeCheckInStore(com.autofit.domain.model.CheckIn.RUN_DOWN, asked = false)
+        val rig = Rig().also { it.settings.setAskCheckIn(false) }
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), checkInStore = store)
+        assertFalse(vm.uiState.value.showCheckInSheet)
+        assertFalse(vm.uiState.value.isLoading)
+        assertFalse("the switch must not mark the day as asked", store.asked)
+        assertEquals(0, store.sets)
+    }
+
+    @Test fun checkIn_switchOff_withAnAnswerFromToday_workoutOpensWithIt() = runTest(main.dispatcher) {
+        val store = com.autofit.testing.FakeCheckInStore()
+        store.set(java.time.LocalDate.now(), com.autofit.domain.model.CheckIn.RUN_DOWN) // answered on Today
+        val rig = Rig().also { it.settings.setAskCheckIn(false) }
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), checkInStore = store)
+        assertFalse(vm.uiState.value.showCheckInSheet)
+        assertEquals(ReadinessLevel.RED, vm.uiState.value.readinessLevel)
+    }
+
+    @Test fun checkIn_switchOn_stillShowsTheSheet() = runTest(main.dispatcher) {
+        val rig = Rig().also { it.settings.setAskCheckIn(true) }
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), checkInStore = com.autofit.testing.FakeCheckInStore())
+        assertTrue(vm.uiState.value.showCheckInSheet)
+    }
+
     // ---------------------------------------------------------------- set-adjust
 
     /** Types weight, reps and RIR into a set and ticks it. Plan: 6-10 reps, target RIR 2. */

@@ -2,7 +2,10 @@ package com.autofit.presentation.common.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +35,20 @@ fun CheckInSheet(onAnswer: (CheckIn?) -> Unit) {
     }
 }
 
-/** The same three answers as chips, for changing today's answer on the Readiness screen. */
+/** The same three answers as chips (Readiness screen and Today card). Wraps to a second line at large font scales. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CheckInChips(selected: CheckIn?, onSelect: (CheckIn) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CheckIn.entries.forEach { option ->
-            ChoiceChip(checkInLabel(option), selected = option == selected, onClick = { onSelect(option) })
+            val isSelected = option == selected
+            ChoiceChip(
+                checkInLabel(option),
+                selected = isSelected,
+                onClick = { onSelect(option) },
+                // TalkBack: "Fresh, selected" / "A bit tired" / "Run down".
+                modifier = Modifier.semantics { this.selected = isSelected }
+            )
         }
     }
 }
