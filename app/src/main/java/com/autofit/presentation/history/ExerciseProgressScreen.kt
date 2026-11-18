@@ -46,6 +46,7 @@ import com.autofit.domain.history.LoggedSet
 import com.autofit.domain.history.NOT_ENOUGH_SESSIONS_CAPTION
 import com.autofit.domain.history.PrKey
 import com.autofit.domain.history.ProgressRange
+import com.autofit.domain.history.accuracySummaryForSessions
 import com.autofit.domain.history.bestSet
 import com.autofit.domain.history.changeTone
 import com.autofit.domain.history.checkCustomRange
@@ -255,6 +256,15 @@ fun ExerciseProgressContent(
         }
         if (!isCardioHistory(state.sessions)) {
             Text("Estimated 1RM uses the Epley formula (sets up to 15 reps).", style = MaterialTheme.typography.labelSmall)
+        }
+
+        val accuracy = remember(state.sessions) { accuracySummaryForSessions(state.sessions, System.currentTimeMillis()) }
+        if (accuracy.scored > 0) {
+            Text(
+                "Prescription accuracy (30 days): ${accuracy.hitPercent}% on target, ${accuracy.easyPercent}% too easy, " +
+                    "${accuracy.missPercent}% too hard (${accuracy.scored} sets)",
+                style = MaterialTheme.typography.labelSmall
+            )
         }
 
         if (state.sessions.isNotEmpty()) {

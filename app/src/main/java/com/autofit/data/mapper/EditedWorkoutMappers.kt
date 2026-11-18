@@ -26,7 +26,8 @@ fun toPerformanceEntities(workoutId: Long, exercises: List<EditedExercise>, base
         exercise.sets.forEachIndexed { i, s ->
             rows += ExercisePerformanceEntity(
                 workoutLogId = workoutId, exerciseId = exercise.exerciseId, setNumber = i + 1, weightKg = s.weightKg, reps = s.reps,
-                rirAchieved = s.rirAchieved, timestampMillis = t++, targetRir = s.targetRir, rirSource = s.rirSource?.toDb()
+                rirAchieved = s.rirAchieved, timestampMillis = t++, targetRir = s.targetRir, rirSource = s.rirSource?.toDb(),
+                prescribedWeightKg = s.prescribedWeightKg, prescribedReps = s.prescribedReps
             )
         }
     }

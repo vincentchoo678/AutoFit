@@ -29,6 +29,8 @@ import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.PreviousSet
 import com.autofit.domain.model.RirSource
 import com.autofit.domain.repository.ReadinessRepository
+import com.autofit.domain.history.SetOutcome
+import com.autofit.domain.history.setOutcome
 import com.autofit.domain.repository.WorkoutRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -80,7 +82,9 @@ class WorkoutRepositoryImpl(
             LoggedSetRecord(
                 it.exerciseId, it.setNumber, it.weightKg, it.reps, it.rirAchieved, it.targetRir, it.timestampMillis,
                 cardio = it.durationSec?.let { sec -> CardioResult(sec, it.distanceMeters, cardioEffortFromDb(it.effort)) },
-                rirSource = rirSourceFromDb(it.rirSource)
+                rirSource = rirSourceFromDb(it.rirSource),
+                prescribedWeightKg = it.prescribedWeightKg,
+                prescribedReps = it.prescribedReps
             )
         }
 
@@ -107,7 +111,9 @@ class WorkoutRepositoryImpl(
         reps: Int,
         rirAchieved: Float?,
         targetRir: Float,
-        rirSource: RirSource?
+        rirSource: RirSource?,
+        prescribedWeightKg: Float?,
+        prescribedReps: Int?
     ) {
         // Delete-then-insert keeps logging idempotent for the same set number.
         exercisePerformanceDao.deleteSet(workoutId, exerciseId, setNumber)
@@ -121,7 +127,9 @@ class WorkoutRepositoryImpl(
                 rirAchieved = rirAchieved,
                 timestampMillis = System.currentTimeMillis(),
                 targetRir = targetRir,
-                rirSource = rirSource?.toDb()
+                rirSource = rirSource?.toDb(),
+                prescribedWeightKg = prescribedWeightKg,
+                prescribedReps = prescribedReps
             )
         )
     }
@@ -177,6 +185,14 @@ class WorkoutRepositoryImpl(
         exercisePerformanceDao.getPreviousSessionSets(exerciseId, excludeWorkoutId).map {
             PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
         }
+
+    override suspend fun getRecentSessionOutcomes(exerciseId: Long, excludeWorkoutId: Long): List<List<SetOutcome>> =
+        exercisePerformanceDao.getLastTwoSessionsSets(exerciseId, excludeWorkoutId)
+            .groupBy { it.workoutLogId } // LinkedHashMap: newest session first, as queried
+            .values
+            .map { sets ->
+                sets.mapNotNull { setOutcome(it.prescribedWeightKg, it.prescribedReps, it.targetRir, it.weightKg, it.reps, it.rirAchieved) }
+            }
 
     override suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long? =
         exercisePerformanceDao.getPreviousSessionCompletedAt(exerciseId, excludeWorkoutId)

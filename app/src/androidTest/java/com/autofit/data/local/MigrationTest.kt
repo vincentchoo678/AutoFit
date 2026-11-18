@@ -431,11 +431,33 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrate14To15_addsNullablePrescribedColumns_existingSetsKeepEverythingAndHaveNoPrescription() {
+        helper.createDatabase(dbName, 14).use { db ->
+            db.insertSquat()
+            db.insertWorkout(1, 1_000, 2_000)
+            db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis) VALUES (10, 1, 1, 1, 100.0, 5, 2.0, 1500)")
+        }
+        helper.runMigrationsAndValidate(dbName, 15, true, migration(14)).use { db ->
+            val cols = db.columnNames("exercise_performances")
+            assertTrue("prescribedWeightKg" in cols)
+            assertTrue("prescribedReps" in cols)
+            db.query("SELECT weightKg, reps, prescribedWeightKg, prescribedReps FROM exercise_performances WHERE id = 10").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(100.0, c.getDouble(0), 0.0); assertEquals(5, c.getInt(1))
+                assertTrue(c.isNull(2)); assertTrue(c.isNull(3))
+            }
+            db.execSQL("UPDATE exercise_performances SET prescribedWeightKg = 102.5, prescribedReps = 5 WHERE id = 10")
+            db.query("SELECT prescribedWeightKg, prescribedReps FROM exercise_performances WHERE id = 10").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(102.5, c.getDouble(0), 0.0); assertEquals(5, c.getInt(1))
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- full chain
 
     @Test fun everyMigrationIsRegisteredAndContiguous() {
         val starts = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..13).map { it to it + 1 }, starts)
+        assertEquals((1..14).map { it to it + 1 }, starts)
     }
 
     @Test fun fullChain_fromTheOldestSchemaToTheCurrent_thenOpensTheRealDatabase() {
@@ -444,7 +466,7 @@ class MigrationTest {
             db.insertWorkout(1, 1_000, 2_000)
             db.execSQL("INSERT INTO exercise_performances (id, workoutLogId, exerciseId, setNumber, weightKg, reps, rirAchieved, timestampMillis) VALUES (10, 1, 1, 1, 100.0, 5, 2.0, 1500)")
         }
-        helper.runMigrationsAndValidate(dbName, 14, true, *AppDatabase.MIGRATIONS).close()
+        helper.runMigrationsAndValidate(dbName, 15, true, *AppDatabase.MIGRATIONS).close()
 
         // Now open it through the real database class with the production migration list (what the app does).
         val context = InstrumentationRegistry.getInstrumentation().targetContext

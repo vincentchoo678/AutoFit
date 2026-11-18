@@ -15,7 +15,13 @@ data class SetRowUiState(
     val previous: PreviousSet? = null,
     val errorField: SetField? = null,
     /** Rest after THIS set; 0 = no rest. */
-    val restSeconds: Int = 0
+    val restSeconds: Int = 0,
+    /**
+     * What the app prefilled when this row was built (before any user edit, set-adjust or ghost). Null = nothing was
+     * prescribed (first-time exercise, blank weight, set added by the user). Saved with the set; never edited.
+     */
+    val prescribedKg: Float? = null,
+    val prescribedReps: Int? = null
 )
 
 /** 40.0 -> "40", 42.5 -> "42.5". */
@@ -37,14 +43,21 @@ fun buildInitialRows(
     previous: List<PreviousSet>
 ): List<SetRowUiState> {
     val previousBySet = previous.associateBy { it.setNumber }
+    // The app only "prescribed" something when the use case recommended a weight or reps; a Previous-only prefill
+    // (first-time exercise) is not a prescription, so accuracy never scores it.
+    val prescribed = recommendedWeightKg != null || recommendedReps != null
     return (1..targetSets).map { setNumber ->
         val prev = previousBySet[setNumber]
+        val kg = recommendedWeightKg ?: prev?.weightKg
+        val reps = recommendedReps ?: prev?.reps ?: repRangeLow
         SetRowUiState(
             setNumber = setNumber,
-            kgText = (recommendedWeightKg ?: prev?.weightKg)?.let(::formatNumber) ?: "",
-            repsText = (recommendedReps ?: prev?.reps ?: repRangeLow).toString(),
+            kgText = kg?.let(::formatNumber) ?: "",
+            repsText = reps.toString(),
             rirText = formatNumber(targetRir),
-            previous = prev
+            previous = prev,
+            prescribedKg = if (prescribed) kg else null,
+            prescribedReps = if (prescribed) reps else null
         )
     }
 }

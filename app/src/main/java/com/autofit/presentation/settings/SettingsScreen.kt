@@ -49,7 +49,10 @@ import com.autofit.presentation.workout.formatPlate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Debug-only AI evaluation row. [message] is the last result ("Saved ai_eval_... (n OK of 36)"). */
@@ -198,6 +201,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
     val demo by viewModel.demo.collectAsStateWithLifecycle()
     val aiEval by viewModel.aiEval.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Re-checked every time the screen comes back (the user may change it in system settings).
     var notificationsBlocked by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
@@ -221,6 +225,22 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onExportAiUsage = (context.applicationContext as? com.autofit.AutoFitApplication)?.aiUsageLog
                 ?.takeIf { com.autofit.BuildConfig.DEBUG }
                 ?.let { log -> { shareAiUsage(context, log.file) } },
+            // Debug only. Built from local History on tap; exercise ids only, no names.
+            onExportAccuracy = (context.applicationContext as? com.autofit.AutoFitApplication)
+                ?.takeIf { com.autofit.BuildConfig.DEBUG }
+                ?.let { app ->
+                    {
+                        scope.launch {
+                            val workouts = app.historyRepository.observeCompletedWorkouts().first()
+                            val file = java.io.File(app.filesDir, "prescription_accuracy.csv")
+                            withContext(Dispatchers.IO) {
+                                file.writeText(com.autofit.domain.history.prescriptionAccuracyCsv(workouts, java.time.ZoneId.systemDefault()))
+                            }
+                            shareAiUsage(context, file, "Export prescription accuracy")
+                        }
+                        Unit
+                    }
+                },
             aiEval = aiEval,
             onRunAiEval = viewModel::startEvaluation,
             onCancelAiEval = viewModel::cancelEvaluation,
@@ -255,6 +275,8 @@ fun SettingsContent(
     onOpenNotificationSettings: () -> Unit = {},
     /** Non-null only in debug builds: shares the AI token log. */
     onExportAiUsage: (() -> Unit)? = null,
+    /** Non-null only in debug builds: shares the prescription accuracy CSV. */
+    onExportAccuracy: (() -> Unit)? = null,
     /** Non-null only in debug builds: the Demo mode section. */
     demo: DemoModeUi? = null,
     /** Non-null only in debug builds: the "Run AI evaluation" row. */
@@ -424,10 +446,11 @@ fun SettingsContent(
                 }
             }
         }
-        if (onExportAiUsage != null || aiEval != null) {
+        if (onExportAiUsage != null || onExportAccuracy != null || aiEval != null) {
             SectionDivider()
             Text("Debug", style = MaterialTheme.typography.labelMedium)
             if (onExportAiUsage != null) TextAction("Export AI usage", onClick = onExportAiUsage)
+            if (onExportAccuracy != null) TextAction("Export prescription accuracy", onClick = onExportAccuracy)
             if (aiEval != null) AiEvaluationRow(aiEval, onRunAiEval, onCancelAiEval)
         }
         if (demo != null) {

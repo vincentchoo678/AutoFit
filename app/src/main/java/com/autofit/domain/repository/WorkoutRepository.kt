@@ -1,5 +1,6 @@
 package com.autofit.domain.repository
 
+import com.autofit.domain.history.SetOutcome
 import com.autofit.domain.model.CardioResult
 import com.autofit.domain.model.CompletedWorkoutSummary
 import com.autofit.domain.model.HistorySession
@@ -49,7 +50,10 @@ interface WorkoutRepository {
         rirAchieved: Float?,
         targetRir: Float,
         /** Where [rirAchieved] came from; null when it is null. */
-        rirSource: RirSource?
+        rirSource: RirSource?,
+        /** What the app prefilled for this set when the exercise was built; null = nothing prescribed. */
+        prescribedWeightKg: Float? = null,
+        prescribedReps: Int? = null
     )
 
     /**
@@ -78,6 +82,13 @@ interface WorkoutRepository {
      * millis; null when there is none. Feeds the long-break rule. Default null keeps older implementations valid.
      */
     suspend fun getPreviousSessionCompletedAt(exerciseId: Long, excludeWorkoutId: Long): Long? = null
+
+    /**
+     * Calibration input: the scored outcomes (HIT / EASY / MISS) of each of the last two COMPLETED sessions of this
+     * exercise, newest first. A session without a prescription (imported, first time) gives an empty list. Local only.
+     * Default empty keeps older implementations valid (= NORMAL calibration).
+     */
+    suspend fun getRecentSessionOutcomes(exerciseId: Long, excludeWorkoutId: Long): List<List<SetOutcome>> = emptyList()
 
     /**
      * Edit workout: like [getPreviousSessionSets] but only workouts that finished before [beforeMillis] (the edited

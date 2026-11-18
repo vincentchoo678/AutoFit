@@ -29,6 +29,16 @@ class EditedWorkoutMappersTest {
         assertTrue(rows.all { it.workoutLogId == 7L })
     }
 
+    @Test fun prescribedColumns_areKept_andANewSetHasNone() {
+        val rows = toPerformanceEntities(7, listOf(
+            EditedExercise(1, listOf(EditedSet(80f, 8, 2f, RirSource.LOGGED, 2f, prescribedWeightKg = 80f, prescribedReps = 8), s(80f, 7)))
+        ), baseMillis = 1_000)
+        assertEquals(80f, rows[0].prescribedWeightKg)
+        assertEquals(8, rows[0].prescribedReps)
+        assertNull(rows[1].prescribedWeightKg)
+        assertNull(rows[1].prescribedReps)
+    }
+
     @Test fun timestamps_followTheScreenOrder_fromTheOriginalBase() {
         val rows = toPerformanceEntities(7, listOf(
             EditedExercise(2, listOf(s(20f, 12))),

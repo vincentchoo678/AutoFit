@@ -37,7 +37,10 @@ data class LoggedSetRecord(
     val timestampMillis: Long,
     /** Cardio row (setNumber 1, weight 0, reps 0, rir 0). Null for strength sets. */
     val cardio: CardioResult? = null,
-    val rirSource: RirSource? = null
+    val rirSource: RirSource? = null,
+    /** What the app prefilled for this set (null = nothing prescribed). Kept so resume and edit mode do not lose it. */
+    val prescribedWeightKg: Float? = null,
+    val prescribedReps: Int? = null
 )
 
 sealed interface UnfinishedStatus {

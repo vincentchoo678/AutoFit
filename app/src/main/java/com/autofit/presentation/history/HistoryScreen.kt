@@ -191,6 +191,11 @@ fun HistoryContent(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                state.accuracy?.let { acc ->
+                    item(key = "accuracy", contentType = "accuracy") {
+                        AppCard { Text(acc.cardText(), style = MaterialTheme.typography.bodyLarge) }
+                    }
+                }
                 // Stable keys + content types let Lazy reuse and skip rows instead of recomposing them on every scroll.
                 items(
                     items,

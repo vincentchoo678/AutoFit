@@ -42,6 +42,23 @@ no names of custom exercises), for the report's evaluation chapter.
   never changed. Order: after the readiness rule, before the long-break rule and rounding. The Demo preview uses the same input.
 - Nothing from this feature enters an AI payload.
 
+## 4b. Fit with specs committed since 17 Nov (added 18 Nov; all are in git log)
+- **Room version:** check-in made it v14, so this is **v15** (`MIGRATION_14_15`); bump the two version assertions in androidTest
+  `MigrationTest` (pre-approved, version numbers only) and add `migrate14To15`.
+- **What "prescribed" means:** the kg/reps the app put in the row when the exercise was built (`buildInitialRows`), stored per row in
+  memory at that moment. A grey ghost from `set-weight-fill` is NOT a prescription (the row's own prescribed kg stays as built; if the
+  row was built blank, prescribed weight is null). A `set-adjust` Apply does not change it. Resume must keep it (it is rebuilt from the
+  same prescription on resume; say in the report if a resumed session can lose it).
+- **overshoot-hold (d071836):** runs first. If it already returned MAINTAIN, calibration does nothing (no PUSH on a hold; the EASE
+  sentence is not added on top). EASE uses the same MAINTAIN shape and runs BEFORE `greenNeverStalls`, like overshoot-hold, so a hold
+  is never turned into +1 rep. PUSH runs before rounding and before `greenNeverStalls`.
+- **weight-steps (cc801f0):** MISS "weight lower by one step" uses the exercise's step (`weightStepFor`), not a fixed 1.25.
+- **check-in:** no interaction (calibration is Green only; a Run down day is Red).
+- **Real data:** the 462 imported Strong workouts have no prescriptions, so the card stays hidden on Pixel_8 until 20 new scored sets.
+  State this in the report; it is correct behaviour.
+- **Owner test order** (replaces "second emulator" below): build only. Owner runs the instrumented suite on AutoFit_Fresh with the
+  find-by-name block, then the checklist there, then backs up Pixel_8's database and `install -r` there (see the queue doc).
+
 ## 5. Tests
 Outcome table (each boundary: RIR gap exactly -1.0 is HIT, exactly +2.0 is EASY, weight lower by one step is MISS, unknown RIR);
 summary maths and the 20-set threshold; calibration PUSH / EASE / NORMAL incl. the cap (CONSISTENT 2.5 + 1.0 = 3.5; with a 1.5

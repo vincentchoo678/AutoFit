@@ -11,7 +11,10 @@ data class EditedSet(
     val reps: Int,
     val rirAchieved: Float?,
     val rirSource: RirSource?,
-    val targetRir: Float?
+    val targetRir: Float?,
+    /** Carried from the original row; edit mode never changes them and a set added in edit mode has null. */
+    val prescribedWeightKg: Float? = null,
+    val prescribedReps: Int? = null
 )
 
 /** One exercise of the edited workout, in screen order. A cardio exercise has [cardio] and no [sets]. */

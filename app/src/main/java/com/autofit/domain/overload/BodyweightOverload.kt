@@ -125,9 +125,11 @@ class PrescribeOverloadUseCase(
         /** Whole days since the previous COMPLETED session of this exercise; null = long-break rule off (first time, unknown, demo). */
         daysSinceLast: Int? = null,
         /** Real weight step for this exercise's equipment (weightStepFor); the default is the old 1.25 kg rounding. */
-        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+        /** What the last two sessions of this exercise said about the prescriptions (Green weighted path only). */
+        calibration: Calibration = Calibration.NORMAL
     ): OverloadRecommendation? {
-        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast, stepKg)
+        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast, stepKg, calibration)
         // Simplified mode never shows "RIR", whichever rule produced the sentence.
         return if (simplified && result != null) result.copy(rationale = plainRationale(result.rationale)) else result
     }
@@ -144,7 +146,8 @@ class PrescribeOverloadUseCase(
         simplified: Boolean,
         hasRealSignal: Boolean,
         daysSinceLast: Int?,
-        stepKg: Float
+        stepKg: Float,
+        calibration: Calibration
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
             val reps = prescribeBodyweightReps(
@@ -192,10 +195,15 @@ class PrescribeOverloadUseCase(
         val rebased = if (beginner == null && source.lastWeightKg > 0f && (source.lastReps < repMin || source.lastReps > rangeTop)) {
             rebaseIntoRange(source, repMin, rangeTop, targetRir)
         } else null
+        // Calibration applies to the plain weighted Green path only (not beginner, re-based, Yellow, Red).
+        val plainGreen = beginner == null && rebased == null && readiness == ReadinessLevel.GREEN
+        val pushBonus = if (plainGreen && calibration == Calibration.PUSH) AutoFitConstants.CALIBRATION_PUSH_BONUS_PERCENT else 0f
         val weightedResult = when {
             beginner != null -> beginner
             rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness, stepKg)
-            else -> capYellowAtRangeTop(weighted(base, readiness, stepKg), base, readiness, repMax)
+            else -> capYellowAtRangeTop(
+                weighted(base, readiness, stepKg, pushBonus), base, readiness, repMax
+            )
         }
         // Overshoot hold: a reference set that was clearly harder than planned must not earn an increase. Yellow already
         // holds on a missed RIR; Green had a bonus for easy sets but no brake for hard ones. Only a KNOWN RIR counts
@@ -215,6 +223,22 @@ class PrescribeOverloadUseCase(
                 rationale = "Last time was harder than planned: same weight today."
             )
         } else weightedResult
+        // Calibration (after the readiness and overshoot rules, before the long break and rounding). Overshoot-hold
+        // wins: a result that is already a hold is no longer INCREASE_LOAD, so neither sentence is added on top of it.
+        val calibrated = when {
+            !plainGreen || readinessResult.actionType != OverloadActionType.INCREASE_LOAD -> readinessResult
+            calibration == Calibration.EASE -> readinessResult.copy(
+                actionType = OverloadActionType.MAINTAIN,
+                recommendedWeightKg = base.lastWeightKg,
+                recommendedReps = base.lastReps,
+                percentChange = 0f,
+                rationale = "Recent targets were missed, so the weight is held today."
+            )
+            calibration == Calibration.PUSH -> readinessResult.copy(
+                rationale = "${readinessResult.rationale} Recent sets were easy, so a slightly bigger step."
+            )
+            else -> readinessResult
+        }
         // Long break comes AFTER the readiness rule and BEFORE rounding / the barbell snap (reductions snap down).
         val topSets = previousSets.filter { it.weightKg == (previousSets.maxOfOrNull { s -> s.weightKg } ?: 0f) }
         val held = when {
@@ -222,7 +246,7 @@ class PrescribeOverloadUseCase(
             rebased != null -> HeldSet(rebased.lastWeightKg, rebased.lastReps)
             else -> HeldSet(base.lastWeightKg, base.lastReps)
         }
-        val result = applyLongBreak(readinessResult, held, readiness, daysSinceLast, rebased != null, stepKg)
+        val result = applyLongBreak(calibrated, held, readiness, daysSinceLast, rebased != null, stepKg)
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
         // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the

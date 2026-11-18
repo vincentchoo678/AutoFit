@@ -512,6 +512,80 @@ class WorkoutViewModelTest {
         assertEquals(82.5f, rig2.workouts.logSetCalls.single { it.setNumber == 3 }.weightKg, 0f)
     }
 
+    // ---------------------------------------------------------------- prescription accuracy (what was prescribed is what is logged)
+
+    private fun Rig.seedDumbbellHistory() {
+        workouts.performanceLogs[2] = log("Dumbbell Bench Press", 40f)
+    }
+
+    @Test fun prescription_tickLogsTheStampedValues_evenAfterTheUserTypedAnotherWeight() = runTest(main.dispatcher) {
+        val rig = Rig().also { it.seedDumbbellHistory() }
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        val row = vm.ex().rows[0]
+        assertNotNull(row.prescribedKg)
+        assertNotNull(row.prescribedReps)
+        assertEquals(vm.ex().recommendedWeightKg, row.prescribedKg)
+        assertEquals(vm.ex().recommendedReps, row.prescribedReps)
+
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "50")
+        vm.onToggleSet(0, 1)
+        val logged = rig.workouts.logSetCalls.single { it.setNumber == 1 }
+        assertEquals(50f, logged.weightKg, 0f)
+        assertEquals(row.prescribedKg, logged.prescribedWeightKg)
+        assertEquals(row.prescribedReps, logged.prescribedReps)
+    }
+
+    @Test fun prescription_setAdjustApply_doesNotChangeWhatALaterTickLogsAsPrescribed() = runTest(main.dispatcher) {
+        val rig = Rig().also { it.seedDumbbellHistory() }
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        val original = vm.ex().rows[1]
+        assertNotNull(original.prescribedKg)
+
+        vm.logSet(1, "87.5", "6", "0") // clearly too hard: a lower weight is suggested
+        assertNotNull(vm.ex().setAdjust)
+        vm.onApplySetAdjust(0)
+        assertEquals("the row now holds the applied weight", "82.5", vm.ex().rows[1].kgText)
+
+        vm.onToggleSet(0, 2)
+        val logged = rig.workouts.logSetCalls.single { it.setNumber == 2 }
+        assertEquals(82.5f, logged.weightKg, 0f)
+        assertEquals("still the ORIGINAL prescription", original.prescribedKg, logged.prescribedWeightKg)
+        assertEquals(original.prescribedReps, logged.prescribedReps)
+    }
+
+    @Test fun prescription_aGhostFilledFirstTimeRowLogsNoPrescription() = runTest(main.dispatcher) {
+        val rig = Rig() // no history: first-time exercise, nothing prescribed
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)))
+        assertNull(vm.ex().rows[1].prescribedKg)
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "12")
+        vm.onToggleSet(0, 2) // set 2 takes the ghost weight
+        val logged = rig.workouts.logSetCalls.single { it.setNumber == 2 }
+        assertEquals(12f, logged.weightKg, 0f)
+        assertNull(logged.prescribedWeightKg)
+        assertNull(logged.prescribedReps)
+    }
+
+    @Test fun prescription_resumeKeepsTheStoredPrescriptionForATickedSet() = runTest(main.dispatcher) {
+        val rig = Rig().also { it.seedDumbbellHistory() }
+        rig.workouts.unfinished = UnfinishedWorkout(id = 7, dayName = "Push", routineId = 1, startedAtMillis = 1_000, setCount = 1, lastSetMillis = 2_000)
+        // Deliberately unlike the rebuilt prescription, so only the stored value can satisfy the asserts.
+        rig.workouts.logged = mutableListOf(
+            LoggedSetRecord(2, 1, 77.5f, 7, 2f, 2f, 2_000, prescribedWeightKg = 82.5f, prescribedReps = 8)
+        )
+        val vm = viewModel(rig, listOf(plan(dumbbellPress)), resumeId = 7)
+
+        val row = vm.ex().rows[0]
+        assertTrue(row.isDone)
+        assertEquals(82.5f, row.prescribedKg)
+        assertEquals(8, row.prescribedReps)
+
+        vm.onToggleSet(0, 1) // untick
+        vm.onToggleSet(0, 1) // tick again
+        val logged = rig.workouts.logSetCalls.single { it.setNumber == 1 }
+        assertEquals(82.5f, logged.prescribedWeightKg)
+        assertEquals(8, logged.prescribedReps)
+    }
+
     @Test fun setAdjust_dismissSilencesTheExerciseForTheWorkout() = runTest(main.dispatcher) {
         val vm = viewModel(Rig(), listOf(plan(dumbbellPress)))
         vm.logSet(1, "87.5", "6", "0")

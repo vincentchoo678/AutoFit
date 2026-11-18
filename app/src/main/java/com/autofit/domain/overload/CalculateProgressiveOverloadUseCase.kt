@@ -33,14 +33,16 @@ class CalculateProgressiveOverloadUseCase {
         log: PerformanceLog,
         readiness: ReadinessLevel,
         /** The real weight step of this exercise's equipment (see weightStepFor); the default keeps the old 1.25 rounding. */
-        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+        stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+        /** Extra Green percent (calibration PUSH). Added BEFORE the OVERLOAD_PERCENT_MAX clamp, so the cap still holds. */
+        greenBonusPercent: Float = 0f
     ): OverloadRecommendation = when (readiness) {
-        ReadinessLevel.GREEN -> handleGreen(log, stepKg)
+        ReadinessLevel.GREEN -> handleGreen(log, stepKg, greenBonusPercent)
         ReadinessLevel.YELLOW -> handleYellow(log)
         ReadinessLevel.RED -> handleRed(log, stepKg)
     }
 
-    private fun handleGreen(log: PerformanceLog, stepKg: Float): OverloadRecommendation {
+    private fun handleGreen(log: PerformanceLog, stepKg: Float, greenBonusPercent: Float): OverloadRecommendation {
         // The tier (not the level) picks the rates, so migrated users keep exactly the old numbers.
         val basePercent = if (log.experienceLevel.progressionTier() == ProgressionTier.BEGINNER) {
             AutoFitConstants.BEGINNER_BASE_PERCENT
@@ -52,7 +54,7 @@ class CalculateProgressiveOverloadUseCase {
             .coerceIn(0f, AutoFitConstants.RIR_SURPLUS_CAP)
         val bonus = rirSurplus * AutoFitConstants.RIR_SURPLUS_BONUS_PER_UNIT
 
-        val percent = (basePercent + bonus).coerceIn(
+        val percent = (basePercent + bonus + greenBonusPercent).coerceIn(
             AutoFitConstants.OVERLOAD_PERCENT_MIN,
             AutoFitConstants.OVERLOAD_PERCENT_MAX
         )

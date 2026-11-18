@@ -22,7 +22,9 @@ import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.overload.daysBetween
 import com.autofit.domain.overload.suggestSetAdjustment
 import com.autofit.domain.overload.weightStepFor
+import com.autofit.domain.overload.Calibration
 import com.autofit.domain.overload.PrescribeOverloadUseCase
+import com.autofit.domain.overload.calibrationFor
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.model.RirSource
@@ -491,7 +493,11 @@ class WorkoutViewModel(
         val rows = state.rows.toMutableList()
         val maxSet = logged.maxOf { it.setNumber }
         while (rows.size < maxSet) {
-            rows += rows.last().copy(setNumber = rows.size + 1, rowId = nextRowId++, isDone = false, errorField = null)
+            // An extra set the user added is not a prescription.
+            rows += rows.last().copy(
+                setNumber = rows.size + 1, rowId = nextRowId++, isDone = false, errorField = null,
+                prescribedKg = null, prescribedReps = null
+            )
         }
         val overlaid = rows.map { row ->
             val saved = logged.firstOrNull { it.setNumber == row.setNumber }
@@ -503,7 +509,10 @@ class WorkoutViewModel(
                     repsText = saved.reps.toString(),
                     rirText = saved.rirAchieved?.let { formatNumber(it) } ?: formatNumber(state.targetRir),
                     isDone = true,
-                    errorField = null
+                    errorField = null,
+                    // The stored prescription is the truth for a ticked row (the rebuilt one may differ after an edit).
+                    prescribedKg = saved.prescribedWeightKg,
+                    prescribedReps = saved.prescribedReps
                 )
             }
         }
@@ -555,9 +564,14 @@ class WorkoutViewModel(
             workoutRepository.getPreviousSessionCompletedAt(exercise.id, workoutId)
                 ?.let { daysBetween(it, System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
         }
+        // What the last two sessions of this exercise said about the prescriptions (Green weighted path only; the Demo
+        // preview reads the same input).
+        val calibration = if (log == null) Calibration.NORMAL else {
+            calibrationFor(workoutRepository.getRecentSessionOutcomes(exercise.id, workoutId))
+        }
         val prescription = resolvePrescription(
             streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast,
-            weightStepFor(exercise, settings)
+            weightStepFor(exercise, settings), calibration
         )
         val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
 
@@ -581,7 +595,8 @@ class WorkoutViewModel(
                 previous = previous
             ).map {
                 // Rep-based exercises leave "+kg" blank: the prescription is in reps.
-                val row = if (prescription.info?.basis == OverloadBasis.REPS) it.copy(kgText = "") else it
+                // Their prescribed weight is null too: reps only.
+                val row = if (prescription.info?.basis == OverloadBasis.REPS) it.copy(kgText = "", prescribedKg = null) else it
                 row.copy(rowId = nextRowId++, restSeconds = restSeconds)
             },
             restSeconds = restSeconds
@@ -643,7 +658,8 @@ class WorkoutViewModel(
         targetRir: Float,
         loadable: LoadableSettings?,
         daysSinceLast: Int?,
-        stepKg: Float
+        stepKg: Float,
+        calibration: Calibration = Calibration.NORMAL
     ): Prescription {
         val recommendation: OverloadRecommendation = prescribeOverload(
             log, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, readinessLevel, loadable,
@@ -651,7 +667,8 @@ class WorkoutViewModel(
             // A Yellow that only means "no data" must not freeze a beginner (no wearable, no effort tap yet).
             hasRealSignal = assessment?.hasData ?: false,
             daysSinceLast = daysSinceLast,
-            stepKg = stepKg
+            stepKg = stepKg,
+            calibration = calibration
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {
@@ -850,7 +867,10 @@ class WorkoutViewModel(
                     reps = parsed.reps,
                     rirAchieved = rirToStore,
                     rirSource = sourceToStore,
-                    targetRir = exerciseState.targetRir
+                    targetRir = exerciseState.targetRir,
+                    // Stamped when the row was built: not what was typed, ghosted or set-adjusted.
+                    prescribedWeightKg = row.prescribedKg,
+                    prescribedReps = row.prescribedReps
                 )
             }
         }

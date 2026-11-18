@@ -86,6 +86,31 @@ class DaoRulesTest {
         assertEquals("b1", log.importBatchId)
     }
 
+    @Test fun replaceWorkoutSets_keepsThePrescribedColumns_andANewSetHasNone() = runBlocking {
+        val bench = exercise("Bench")
+        val w = workout(1_000, 5_000)
+        val prescribed = ExercisePerformanceEntity(
+            workoutLogId = 0, exerciseId = bench, setNumber = 1, weightKg = 100f, reps = 5, rirAchieved = 2f,
+            timestampMillis = 1_100, prescribedWeightKg = 102.5f, prescribedReps = 6
+        )
+        val added = prescribed.copy(setNumber = 2, timestampMillis = 1_101, prescribedWeightKg = null, prescribedReps = null)
+        perf.replaceWorkoutSets(w, listOf(prescribed, added), times = null)
+        val rows = perf.getForWorkout(w)
+        assertEquals(102.5f, rows[0].prescribedWeightKg)
+        assertEquals(6, rows[0].prescribedReps)
+        assertEquals(null, rows[1].prescribedWeightKg)
+        assertEquals(null, rows[1].prescribedReps)
+    }
+
+    @Test fun getLastTwoSessionsSets_returnsOnlyTheTwoNewestCompletedSessions_excludingTheCurrentOne() = runBlocking {
+        val bench = exercise("Bench")
+        val oldest = workout(1_000, 2_000); val mid = workout(3_000, 4_000); val newest = workout(5_000, 6_000)
+        val current = workout(7_000, null)
+        listOf(oldest, mid, newest, current).forEachIndexed { i, id -> set(id, bench, 1, 100f + i, 1_100L + i * 2_000) }
+        val rows = perf.getLastTwoSessionsSets(bench, excludeWorkoutId = current)
+        assertEquals(listOf(newest, mid), rows.map { it.workoutLogId })
+    }
+
     @Test fun replaceWorkoutSets_updatesTheTimes_onlyWhenGiven() = runBlocking {
         val bench = exercise("Bench")
         val w = workout(1_000, 5_000)

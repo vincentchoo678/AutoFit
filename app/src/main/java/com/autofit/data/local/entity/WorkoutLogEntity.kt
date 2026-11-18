@@ -78,7 +78,10 @@ data class ExercisePerformanceEntity(
     /** EASY / MODERATE / HARD as text; null for strength rows and for imported cardio rows without effort. */
     val effort: String? = null,
     /** Where [rirAchieved] came from: LOGGED (typed), EFFORT_TAP (estimated), IMPORTED_RPE; null = unknown (schema v12). */
-    val rirSource: String? = null
+    val rirSource: String? = null,
+    /** What the app prefilled for this set (schema v15). Null = nothing was prescribed. Edit mode never changes these. */
+    val prescribedWeightKg: Float? = null,
+    val prescribedReps: Int? = null
 )
 
 /**

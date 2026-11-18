@@ -76,6 +76,30 @@ abstract class ExercisePerformanceDao {
     )
     abstract suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
 
+    /**
+     * Calibration: every set of the last TWO completed sessions of [exerciseId] (not [excludeWorkoutId]), newest session
+     * first, sets by number. Read only, bounded to two sessions.
+     */
+    @Query(
+        """
+        SELECT p.* FROM exercise_performances p
+        JOIN workout_logs w ON w.id = p.workoutLogId
+        WHERE p.exerciseId = :exerciseId
+          AND p.workoutLogId IN (
+              SELECT q.workoutLogId FROM exercise_performances q
+              JOIN workout_logs w2 ON w2.id = q.workoutLogId
+              WHERE q.exerciseId = :exerciseId
+                AND q.workoutLogId != :excludeWorkoutId
+                AND w2.completedAtMillis IS NOT NULL
+              GROUP BY q.workoutLogId
+              ORDER BY w2.completedAtMillis DESC
+              LIMIT 2
+          )
+        ORDER BY w.completedAtMillis DESC, p.workoutLogId DESC, p.setNumber ASC
+        """
+    )
+    abstract suspend fun getLastTwoSessionsSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
+
     /** When the session [getPreviousSessionSets] selects was completed (same subquery); null = no previous session. Read only. */
     @Query(
         """

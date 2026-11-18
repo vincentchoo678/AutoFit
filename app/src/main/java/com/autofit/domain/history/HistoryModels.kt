@@ -17,7 +17,11 @@ data class LoggedSet(
     val distanceMeters: Int? = null,
     val effort: CardioEffort? = null,
     /** Where [rir] came from (an EFFORT_TAP rir is an estimate and is never shown as a number). */
-    val rirSource: RirSource? = null
+    val rirSource: RirSource? = null,
+    /** Prescription accuracy inputs. Null prescribed = nothing was prescribed (imported, first time, cardio). */
+    val prescribedWeightKg: Float? = null,
+    val prescribedReps: Int? = null,
+    val targetRir: Float? = null
 )
 
 data class CompletedExercise(

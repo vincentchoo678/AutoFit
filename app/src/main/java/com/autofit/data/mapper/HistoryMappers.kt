@@ -31,7 +31,9 @@ fun WorkoutWithPerformances.toCompletedWorkout(exercisesById: Map<Long, MasterEx
                     LoggedSet(
                         it.setNumber, it.weightKg, it.reps, it.rirAchieved,
                         durationSec = it.durationSec, distanceMeters = it.distanceMeters,
-                        effort = cardioEffortFromDb(it.effort), rirSource = rirSourceFromDb(it.rirSource)
+                        effort = cardioEffortFromDb(it.effort), rirSource = rirSourceFromDb(it.rirSource),
+                        prescribedWeightKg = it.prescribedWeightKg, prescribedReps = it.prescribedReps,
+                        targetRir = it.targetRir
                     )
                 },
                 isCardio = master?.trackingType == TrackingTypeDb.CARDIO

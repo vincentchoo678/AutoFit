@@ -128,6 +128,25 @@ object AutoFitConstants {
     /** Accepted suggestions per exercise per workout. */
     const val SET_ADJUST_MAX_STEPS = 2
 
+    // ---- Prescription accuracy (how well the app's own prescriptions matched what the user logged) ----
+    /** A set is a MISS when its RIR is strictly more than this far below target (same gap as the hold and set-adjust rules). */
+    const val ACCURACY_MISS_RIR_GAP = OVERSHOOT_HOLD_RIR_GAP
+
+    /** A set is EASY when its RIR is at least this far above target. */
+    const val ACCURACY_EASY_RIR_GAP = SET_ADJUST_EASY_RIR_GAP
+
+    /** The accuracy card and the calibration look at this many recent days / sessions. */
+    const val ACCURACY_WINDOW_DAYS = 30
+
+    /** The accuracy card stays hidden until this many scored sets exist (a handful of sets is noise). */
+    const val ACCURACY_MIN_SETS = 20
+
+    /** Calibration PUSH: extra Green percent when the last 2 sessions of an exercise were all EASY. Still capped by OVERLOAD_PERCENT_MAX. */
+    const val CALIBRATION_PUSH_BONUS_PERCENT = 1.0f
+
+    /** Calibration EASE: at least this share of scored sets MISS in each of the last 2 sessions holds the weight. */
+    const val CALIBRATION_EASE_MISS_SHARE = 0.5f
+
     // ---- Long break (days since the previous session of THIS exercise) ----
     /** From this many days away, Green/Yellow hold last time's weight and reps (strength is roughly kept for 2-3 weeks). */
     const val LAYOFF_HOLD_DAYS = 14

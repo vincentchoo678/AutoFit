@@ -61,4 +61,22 @@ class BuildInitialRowsTest {
         assertEquals(previous[1], rows[1].previous)
         assertNull(rows[2].previous)
     }
+
+    @Test fun `prescribed values are stamped when the app recommended something`() {
+        val rows = buildInitialRows(2, 45f, 8, 6, 2f, previous)
+        assertEquals(listOf<Float?>(45f, 45f), rows.map { it.prescribedKg })
+        assertEquals(listOf<Int?>(8, 8), rows.map { it.prescribedReps })
+    }
+
+    @Test fun `a Previous-only prefill (first time exercise) is not a prescription`() {
+        val rows = buildInitialRows(2, null, null, 6, 2f, previous)
+        assertEquals(listOf<Float?>(null, null), rows.map { it.prescribedKg })
+        assertEquals(listOf<Int?>(null, null), rows.map { it.prescribedReps })
+    }
+
+    @Test fun `a reps-only recommendation stamps reps and no weight when none is known`() {
+        val rows = buildInitialRows(1, null, 10, 6, 2f, emptyList())
+        assertNull(rows[0].prescribedKg)
+        assertEquals(10, rows[0].prescribedReps)
+    }
 }

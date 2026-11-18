@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
         BodyMeasurementEntity::class,
         RoutineFolderEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(AutoFitTypeConverters::class)
@@ -249,12 +249,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // prescription-accuracy. Two nullable columns; existing sets keep NULL (nothing was recorded).
+                db.execSQL("ALTER TABLE `exercise_performances` ADD COLUMN `prescribedWeightKg` REAL")
+                db.execSQL("ALTER TABLE `exercise_performances` ADD COLUMN `prescribedReps` INTEGER")
+            }
+        }
+
         /**
          * Every registered migration, in order. The builder below uses exactly this list, and the instrumented
          * migration tests use it too, so a migration that exists but is not registered fails the full-chain test.
          */
         val MIGRATIONS: Array<Migration> = arrayOf(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
         )
 
         @Volatile

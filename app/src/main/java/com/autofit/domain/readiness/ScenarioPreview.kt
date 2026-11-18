@@ -32,7 +32,9 @@ class PreviewExercise(
     val targetRir: Float,
     val loadable: LoadableSettings?,
     /** From weightStepFor, so the Demo preview rounds exactly like the Workout screen. */
-    val stepKg: Float = com.autofit.domain.common.AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+    val stepKg: Float = com.autofit.domain.common.AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+    /** Same calibration the Workout screen reads for this exercise, so the preview matches the real workout. */
+    val calibration: com.autofit.domain.overload.Calibration = com.autofit.domain.overload.Calibration.NORMAL
 )
 
 /** What one scenario prescribes. [weightKg] is null for rep-based (bodyweight) exercises. */
@@ -63,7 +65,7 @@ fun buildScenarioPreview(
             val rec = prescribe(
                 ex.log.copy(consecutiveRedFlags = reds), ex.previousSets, ex.isBodyweight,
                 ex.repRangeLow, ex.repRangeHigh, ex.targetRir, level, ex.loadable,
-                simplified = simplified, hasRealSignal = true, stepKg = ex.stepKg
+                simplified = simplified, hasRealSignal = true, stepKg = ex.stepKg, calibration = ex.calibration
             ) ?: return@mapNotNull null
             val weight = if (rec.basis == OverloadBasis.REPS) null else rec.recommendedWeightKg
             scenario to PreviewCell(level, weight, rec.recommendedReps, reds >= com.autofit.domain.common.AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD)
@@ -116,7 +118,8 @@ class LoadScenarioPreviewUseCase(
                 repRangeHigh = item.repRangeHigh,
                 targetRir = item.targetRir,
                 loadable = if (Equipment.BARBELL in master.requiredEquipment) LoadableSettings(settings.barWeightKg, settings.availablePlatesKg) else null,
-                stepKg = weightStepFor(master, settings)
+                stepKg = weightStepFor(master, settings),
+                calibration = com.autofit.domain.overload.calibrationFor(workoutRepository.getRecentSessionOutcomes(master.id, NO_WORKOUT))
             )
         }
         if (exercises.isEmpty()) return ScenarioPreviewResult.Hint("No logged history for \"${day.dayName}\" yet. Finish a workout first.")

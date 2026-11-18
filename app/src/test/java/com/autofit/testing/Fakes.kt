@@ -118,8 +118,8 @@ class FakeWorkoutRepo : WorkoutRepository {
         completedBetween += Triple(workoutId, startedAtMillis, completedAtMillis)
     }
     override suspend fun completeWorkout(workoutId: Long) { completed += workoutId }
-    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float?, targetRir: Float, rirSource: com.autofit.domain.model.RirSource?) {
-        logSetCalls += LoggedSetRecord(exerciseId, setNumber, weightKg, reps, rirAchieved, targetRir, 0L, rirSource = rirSource)
+    override suspend fun logSet(workoutId: Long, exerciseId: Long, setNumber: Int, weightKg: Float, reps: Int, rirAchieved: Float?, targetRir: Float, rirSource: com.autofit.domain.model.RirSource?, prescribedWeightKg: Float?, prescribedReps: Int?) {
+        logSetCalls += LoggedSetRecord(exerciseId, setNumber, weightKg, reps, rirAchieved, targetRir, 0L, rirSource = rirSource, prescribedWeightKg = prescribedWeightKg, prescribedReps = prescribedReps)
     }
 
     /** Edit workout: every Save the ViewModel made (workoutId, exercises, times). */

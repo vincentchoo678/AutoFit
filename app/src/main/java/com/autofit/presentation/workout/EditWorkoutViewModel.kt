@@ -133,7 +133,9 @@ class EditWorkoutViewModel(
                 SetRowUiState(
                     rowId = rowId, setNumber = i + 1, kgText = formatNumber(s.weightKg), repsText = s.reps.toString(),
                     rirText = s.rirAchieved?.let { formatNumber(it) } ?: "", isDone = true,
-                    previous = previous.firstOrNull { it.setNumber == i + 1 }
+                    previous = previous.firstOrNull { it.setNumber == i + 1 },
+                    // Edit mode keeps what was recorded; it never rewrites a prescription.
+                    prescribedKg = s.prescribedWeightKg, prescribedReps = s.prescribedReps
                 )
             }
             exerciseState(master, rows, cardio = null, effortTap = ordered.firstNotNullOfOrNull { effortFromRir(it.rirAchieved, it.rirSource) })
@@ -431,7 +433,7 @@ class EditWorkoutViewModel(
             simplified && row.rowId !in sourceByRow -> null to null
             else -> typedRir(row.rirText)?.let { it to (loadedSource ?: RirSource.LOGGED) } ?: (null to null)
         }
-        return EditedSet(kg, reps, rir, source, targetByExercise[ex.exercise.id])
+        return EditedSet(kg, reps, rir, source, targetByExercise[ex.exercise.id], row.prescribedKg, row.prescribedReps)
     }
 
     // ------------------------------------------------------------------ derived state
