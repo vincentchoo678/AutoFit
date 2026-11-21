@@ -1,6 +1,9 @@
 <#
- AutoFit app performance check (NFR evidence). Run with the emulator/device connected and the app installed:
-   powershell -ExecutionPolicy Bypass -File scripts\perf-check.ps1
+ AutoFit app performance check (NFR evidence). Run with the emulator connected and the app installed:
+   powershell -ExecutionPolicy Bypass -File scripts\perf-check.ps1                 # AutoFit_Fresh
+   powershell -ExecutionPolicy Bypass -File scripts\perf-check.ps1 -Avd Pixel_8    # real data (History scroll)
+ The emulator is found by AVD NAME, never by serial (serials follow start order). Pixel_8 is allowed here because
+ this script only force-stops, launches, reads dumpsys output and swipes.
 
  Measures: cold start (10 runs), memory (dumpsys meminfo), History scroll smoothness (dumpsys gfxinfo), APK size.
  Writes docs/reports/perf-results.md.
@@ -11,15 +14,18 @@
  NOTE: DEBUG builds are slower than release builds (no code shrinking, debuggable runtime), so these numbers are
  UPPER BOUNDS for what a release build would show.
 #>
-$ErrorActionPreference = 'Stop'
+param([string]$Avd = 'AutoFit_Fresh')
+
+$ErrorActionPreference = 'Continue'   # 'Stop' only after the device lookup (see lib\AutoFitDevice.ps1)
+. (Join-Path $PSScriptRoot 'lib\AutoFitDevice.ps1')
 $pkg = 'com.autofit'
 $activity = 'com.autofit/.MainActivity'   # launcher activity from AndroidManifest.xml
 $root = Split-Path -Parent $PSScriptRoot
 
-$adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
-if (-not $adb) { $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe' }
-if (-not (Test-Path $adb)) { throw 'adb not found (add it to PATH or install the Android SDK platform-tools).' }
-if (-not ((& $adb devices) -match "`tdevice")) { throw 'No device/emulator connected.' }
+$adb = Get-AdbPath
+$env:ANDROID_SERIAL = Get-EmulatorByAvd $adb $Avd   # every plain `& $adb shell` below goes to this device only
+Assert-Booted $adb $env:ANDROID_SERIAL $Avd
+$ErrorActionPreference = 'Stop'
 if (-not ((& $adb shell pm list packages $pkg) -match $pkg)) { throw "$pkg is not installed." }
 
 $model = (& $adb shell getprop ro.product.model).Trim()
@@ -76,7 +82,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 @"
 # Performance results
 
-Device: $model, API $api. Date: $date. Debug build: slower than release, so these are upper bounds.
+Device: $model (AVD $Avd), API $api. Date: $date. Debug build: slower than release, so these are upper bounds.
 
 ## Cold start (``am start -W`` TotalTime, 10 runs)
 - min: $($sorted[0]) ms, median: $median ms, max: $($sorted[-1]) ms

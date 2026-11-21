@@ -1,7 +1,23 @@
 # Spec: adherence-review (weekly check-in: measure adherence, propose an easier routine within limits)
 
 Save as `docs/adherence-review-spec.md`. Run with `/implement-spec docs/adherence-review-spec.md`.
-Report to `docs/reports/adherence-review-report.md`. Run order: after routine-prompt is committed, and **only with supervisor approval** (new AI behaviour beyond the approved objectives). If cardio has not run, ignore every cardio line below.
+Report to `docs/reports/adherence-review-report.md`.
+
+**Status: APPROVED by the supervisor (confirmed by the owner, 21 Nov 2026). Not built yet.** Run order: after the FYP report is submitted (code freeze was 21 Nov), first spec of the post-report sprint after the API-key proxy. Cardio exists, so every cardio line below applies.
+
+### 0a. Updates since this spec was written (21 Nov 2026; these override the sections below where they differ)
+- **Schema:** the database is at **Room v15** (check-in v14, prescription-accuracy v15). This spec's table goes in **v16**, explicit `MIGRATION_15_16`, added to `AppDatabase.MIGRATIONS` and the `MigrationTest` chain.
+- **RoutineSource:** today it is `AI, CUSTOM, UNKNOWN` in both `domain/routine/RoutineLibrary.kt` and `RoutineSourceDb`. Add `ADAPTED` to BOTH, with exhaustive mappers in `data/mapper/` (never `valueOf`). Check every `when` over `RoutineSource` (routine cards, labels, filters) still compiles exhaustively and shows ADAPTED sensibly (e.g. "Adapted").
+- **Routine folders (v13):** the new "(lighter)" routine is saved in the SAME `folderId` as the routine it replaces.
+- **Quick / non-routine workouts** = completed workouts with `routineId == null` (manual, quick and imported ones). They are ignored for adherence, as section 1 says.
+- **Long break (long-break spec):** if the 7-day window has **0 completed routine sessions**, do NOT run a review and make NO AI call: record outcome `SKIPPED_NO_SESSIONS` (add it to the outcome values) and keep the interval. A week away is handled by the long-break load rule when the user returns; it is not an adherence problem with the routine's structure. The normal thresholds apply from 1 completed session upward.
+- **Workout flex / plateau swaps:** an exercise replaced in a session via the swap sheet or the plateau "Swap" counts as **swapped**, not skipped (same rule as section 1). If the user accepted "Update routine" on Summary during the window, measure planned sets against the routine as it is NOW (no history of routine versions exists; note this as a limitation in the report).
+- **Beginners (NEW / SOME):** their sets count as done when logged, with or without an effort tap. Nothing here uses RIR, so beginner and advanced users are measured the same way.
+- **Check-in (v14) and readiness:** untouched. Adherence never reads or sends check-in answers or readiness rows (only deload sessions are detected from readiness, as section 1 says; send nothing from them to the AI).
+- **Demo mode:** a review ignores demo state (demo only replaces readiness inputs). The debug buttons in section 7 sit next to the existing demo / debug controls.
+- **Notifications:** follow the pattern in `presentation/workout/rest/RestNotifications.kt` (channel constants, lazy creation). New channel id `weekly_checkin`. `POST_NOTIFICATIONS` is already declared; reuse its existing lazy permission flow. `RECEIVE_BOOT_COMPLETED` and the boot receiver are new.
+- **Model:** use `MODEL_ROUTINE_GENERATION` for the review call (do not add or change model strings). Same structured-output path and the same one-retry-without-enum on HTTP 400 "Schema is too complex" as routine generation.
+- **CLAUDE.md:** after implementation, change "approved, not built yet" in rules 1(c), 3.1 and 3.8 to "built" (list this edit in the report).
 
 ## 0. Ground rules (repeat of CLAUDE.md, all apply; read rules 1 (AI job c), 3.1 and 3.8 carefully)
 - Follow `CLAUDE.md`. Do NOT change model strings in `ClaudeAiClient.kt`. Do NOT read `local.properties`. No test calls the network.
@@ -46,7 +62,7 @@ Any violation rejects the whole proposal (fail-closed) -> phone-only fallback (s
 Pure `localRevision(routine, summary, limits)`: remove exercises with `timesSkipped >= 2` (max 2 per day, never the last exercise of a muscle group), then cut one set (min 1) from kept exercises with completion < 0.7, and shorten cardio by 25 % if skipped; days unchanged. It must pass `validateRevision` (test this for many generated cases). Labelled "Made on your phone".
 
 ## 6. Storage (next schema version)
-Table `routine_reviews`: `id`, `routineId`, `createdAtMillis`, `windowStartMillis`, `summaryJson` (the AdherenceSummary), `outcome` TEXT (`NO_CHANGE`, `PROPOSED`, `ACCEPTED`, `KEPT`, `FAILED`), `source` TEXT (`AI`, `LOCAL`, nullable), `proposalJson` (nullable routine JSON), `changeSummaryJson` (nullable), `promptVersion` (nullable). No foreign keys (history must survive routine deletion). Exhaustive mappers.
+Table `routine_reviews`: `id`, `routineId`, `createdAtMillis`, `windowStartMillis`, `summaryJson` (the AdherenceSummary), `outcome` TEXT (`NO_CHANGE`, `SKIPPED_NO_SESSIONS`, `PROPOSED`, `ACCEPTED`, `KEPT`, `FAILED`), `source` TEXT (`AI`, `LOCAL`, nullable), `proposalJson` (nullable routine JSON), `changeSummaryJson` (nullable), `promptVersion` (nullable). No foreign keys (history must survive routine deletion). Exhaustive mappers.
 On "Use new": save the proposal as a NEW routine (`RoutineSource.ADAPTED`, new value; name "<old name> (lighter)", trimmed to 40) and make it active; outcome `ACCEPTED`. On "Keep current": outcome `KEPT`. Both start the next 7-day interval.
 
 ## 7. UI
@@ -63,6 +79,8 @@ On "Use new": save the proposal as a NEW routine (`RoutineSource.ADAPTED`, new v
 ## 8. Tests (JVM unless noted)
 - `computeAdherence`: full week; 2 of 4 sessions; skipped vs swapped; deload sets; quick workouts ignored; cardio skipped.
 - Due / needs-revision decisions at each threshold boundary; routine younger than 7 days; NO_CHANGE makes no AI call.
+- 0 completed routine sessions in the window -> `SKIPPED_NO_SESSIONS`, no AI call, interval restarts.
+- `RoutineSource.ADAPTED` round-trips through the mapper; the lighter routine keeps the old `folderId`.
 - `validateRevision`: each limit (pass and fail); merged days; muscle group kept; volume fraction bounds; new exercise rejected; RIR -0.5 rejected; longer cardio rejected.
 - `localRevision` always passes `validateRevision` (table of generated cases) and respects "never the last exercise of a muscle group".
 - AI flow with a fake client: valid proposal -> PROPOSED (AI); proposal adding an exercise -> rejected -> LOCAL fallback; network failure -> LOCAL fallback; payload contains no weights, dates beyond the window, custom names or RHR (pruning test).

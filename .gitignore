@@ -16,6 +16,7 @@ local.properties
 build-log.txt
 test-log.txt
 /docs/private/
+/docs/reports/test-runs/
 
 *.jks
 *.keystore

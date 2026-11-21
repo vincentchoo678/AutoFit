@@ -6,14 +6,15 @@ Code paths are relative to `app/src/main/java/com/autofit/` unless they start wi
 refer to `docs/report/traceability.md`.
 
 The FYP handbook rule quoted in `docs/fyp-alignment.md` section 2 is that major changes after approval need the supervisor's prior
-approval. The last line of each section says whether that applies. No approval is recorded anywhere in the repository yet (there
-is no `docs/meetings.md`), so every "yes" below is still open.
+approval. The last line of each section says whether that applies. Approvals are recorded in `docs/meetings.md`. As of 20 Nov 2026
+the supervisor has approved 1 (cardio), 23 (check-in) and 24 (calibration) and set a rule for new features (section 28); the other
+"yes" rows (6, 7, 8, 13, 14) are still open until confirmed there.
 
 ## Summary
 
 | # | Change | Supervisor approval |
 |---|---|---|
-| 1 | Cardio added (scope) | **Yes** (conflicts with the out-of-scope list) |
+| 1 | Cardio added (scope) | **Approved** (see `docs/meetings.md`) |
 | 2 | Four experience levels; daily activity replaces "occupation" | Tell the supervisor |
 | 3 | Readiness numbers: -15 % / deload -20 % and reps x0.7; sets never increased | Tell the supervisor |
 | 4 | Structured outputs, local structure checks, one repair call | No (stricter than proposed) |
@@ -35,11 +36,12 @@ is no `docs/meetings.md`), so every "yes" below is still open.
 | 20 | In-session set adjustment (suggest, never automatic) | Tell the supervisor |
 | 21 | Overshoot hold: a too-hard last session is not increased | Tell the supervisor |
 | 22 | Weight steps per equipment type | No (extends 12) |
-| 23 | Daily check-in as a third readiness signal | **Yes** (changes the readiness inputs) |
-| 24 | Prescription accuracy and Green calibration | **Yes** (the maths adapts to the user) |
+| 23 | Daily check-in as a third readiness signal | **Approved** (see `docs/meetings.md`) |
+| 24 | Prescription accuracy and Green calibration | **Approved** (see `docs/meetings.md`) |
 | 25 | Plateau note | Tell the supervisor |
 | 26 | Starting-weight suggestion for first-time exercises | Tell the supervisor |
 | 27 | Usability changes from owner testing (17-18 Nov) | No |
+| 28 | Exercise guidance: how-to text, muscles worked, read-aloud, owner videos (planned) | Covered by the beginner-friendly rule |
 
 ---
 
@@ -56,7 +58,7 @@ is no `docs/meetings.md`), so every "yes" below is still open.
 - **Evidence:** `domain/overload/CardioOverload.kt:36`; `domain/common/AutoFitConstants.kt:230-244`; hard rules in
   `domain/routine/RoutineEditing.kt:154`; tests `CardioOverloadTest`, `CardioExclusionTest`, `CardioRoutineTest`,
   `RoutinePayloadCardioTest`; `docs/reports/cardio-report.md`; migration 8 -> 9 (`data/local/AppDatabase.kt:158`).
-- **Supervisor approval:** **yes.** `docs/fyp-alignment.md` section 2 marks it "Conflicts"; `docs/supervisor-meeting-checklist.md`
+- **Supervisor approval:** **approved** (recorded in `docs/meetings.md`). Before approval: `docs/fyp-alignment.md` section 2 marked it "Conflicts"; `docs/supervisor-meeting-checklist.md`
   question E2 asks to approve it as a scope extension or to hide it as future work.
 
 ## 2. Experience levels and daily activity (replacing "occupation")
@@ -390,7 +392,7 @@ study; the report must justify each one or cite a source.
 - **Evidence:** `domain/readiness/EvaluateReadinessUseCase.kt`, `CheckInStore.kt`; `CheckInAssessTest`, `CanEditCheckInTodayTest`,
   `RoutinePayloadProfileTest.payload_json_neverContainsTheCheckIn`, `MigrationTest.migrate13To14`; reports `check-in`, `check-in-access`;
   commits `c2a5448`, `e5d920d`. An end-of-workout check-in was considered and rejected (cannot change today's weights; duplicates RIR).
-- **Supervisor approval:** **yes**. It adds a self-reported input to the readiness model. The mapping is a design default.
+- **Supervisor approval:** **approved** (recorded in `docs/meetings.md`). It adds a self-reported input to the readiness model. The mapping is a design default.
 
 ## 24. Prescription accuracy and Green calibration
 
@@ -402,7 +404,7 @@ study; the report must justify each one or cite a source.
 - **Why:** a measured accuracy figure for the report, and a way for the maths to adapt to the user.
 - **Evidence:** `domain/history/PrescriptionAccuracy.kt`, `domain/overload/Calibration.kt`; `PrescriptionAccuracyTest`, `CalibrationTest`,
   `MigrationTest.migrate14To15`; `docs/reports/prescription-accuracy-report.md`; commit `d7cf3bd`.
-- **Supervisor approval:** **yes**. Calibration changes the prescription rule per user. 30 days, 20 sets, +1 % and the half-miss share
+- **Supervisor approval:** **approved** (recorded in `docs/meetings.md`). Calibration changes the prescription rule per user. 30 days, 20 sets, +1 % and the half-miss share
   are design defaults.
 
 ## 25. Plateau note
@@ -435,3 +437,16 @@ study; the report must justify each one or cite a source.
 - **Why:** found by the owner while testing a fresh profile on the test emulator; screenshots and reasons in the chat of 17 Nov.
 - **Supervisor approval:** no. No change to scope or maths.
 
+## 28. Exercise guidance (planned; spec `docs/exercise-guidance-spec.md`)
+
+- **Proposal said:** nothing on teaching the movements.
+- **Planned:** for every strength exercise in the library (184), a "How to do it" card in the exercise detail and a sheet on the
+  Workout screen: muscles worked (primary and secondary), 3 to 5 numbered steps and one common mistake. A "Hear instructions" button
+  reads the same text aloud with Android's on-device text-to-speech, only when tapped (no voice anywhere else). Short silent videos
+  filmed by the owner for a few main lifts; the rest are future work. Content is a bundled file (`app/src/main/assets/exercise_guides.json`):
+  no Room change, no AI call, no new dependency.
+- **Why:** the supervisor's rule for new features (20 Nov, `docs/meetings.md`): add what makes the app more beginner-friendly for
+  people of any age who want to get fit. Fitbod shows text instructions and muscle groups but has no voice guidance.
+- **Evidence:** to be filled from `docs/reports/exercise-guidance-report.md` (tests, androidTest `ExerciseGuideFlowTest`, commit).
+  The cue text was drafted with AI help and checked by the owner (`docs/exercise-guides-review.md`); this is disclosed in `docs/dev-log.md`.
+- **Supervisor approval:** covered by the beginner-friendly rule. No change to scope boundaries, maths or AI payloads.

@@ -3,10 +3,10 @@
 
  !!! RUN IT ONLY ON A THROWAWAY EMULATOR WITH AIRPLANE MODE ON !!!
  Random taps can delete workouts, routines and folders, and with a network they could start BILLED AI calls
- (Generate routine, exercise swaps). Never point this at the main emulator (emulator-5554) or a real phone.
+ (Generate routine, exercise swaps). It targets AutoFit_Fresh found by AVD NAME (never by serial: serials follow
+ start order) and refuses Pixel_8 (real data). Never point it at a real phone.
 
- Usage (PowerShell, from the project root):
-   $env:ANDROID_SERIAL = "emulator-5556"
+ Usage (PowerShell, from the project root, AutoFit_Fresh running):
    powershell -ExecutionPolicy Bypass -File scripts\monkey-check.ps1            # random seed
    powershell -ExecutionPolicy Bypass -File scripts\monkey-check.ps1 -Seed 42   # fixed seed (repeatable)
 
@@ -14,22 +14,17 @@
 #>
 param([long]$Seed = (Get-Random -Minimum 1 -Maximum 1000000))
 
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'   # 'Stop' only after the device lookup (see lib\AutoFitDevice.ps1)
+. (Join-Path $PSScriptRoot 'lib\AutoFitDevice.ps1')
 $pkg = 'com.autofit'
-$protected = 'emulator-5554'   # the owner's main emulator with real data
 $root = Split-Path -Parent $PSScriptRoot
 
-# Safety gate: an explicit target is required, and it must not be the main emulator.
-if ([string]::IsNullOrWhiteSpace($env:ANDROID_SERIAL)) {
-    throw "Refusing to run: set `$env:ANDROID_SERIAL to a THROWAWAY emulator first (for example emulator-5556)."
-}
-if ($env:ANDROID_SERIAL -eq $protected) {
-    throw "Refusing to run: $protected is the main emulator. Use a throwaway emulator with airplane mode on."
-}
-
-$adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
-if (-not $adb) { $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe' }
-if (-not (Test-Path $adb)) { throw 'adb not found (add it to PATH or install the Android SDK platform-tools).' }
+# Safety gate: AutoFit_Fresh by AVD name, never Pixel_8 (checked again by name, defence in depth).
+$adb = Get-AdbPath
+$env:ANDROID_SERIAL = Get-EmulatorByAvd $adb $TestAvd
+Assert-NotRealData $adb $env:ANDROID_SERIAL
+Assert-Booted $adb $env:ANDROID_SERIAL $TestAvd
+$ErrorActionPreference = 'Stop'
 # adb honours ANDROID_SERIAL, so every call below goes to that device only.
 $state = (& $adb get-state 2>$null)
 if ($state -ne 'device') { throw "Device $($env:ANDROID_SERIAL) is not connected." }

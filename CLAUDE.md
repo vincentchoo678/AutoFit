@@ -8,7 +8,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - LOCAL (Kotlin + Room, works offline): progressive overload math, readiness flags (Green/Yellow/Red),
   RIR evaluation, RHR baseline deviation, fatigue streaks.
 - CLOUD AI (Claude API): ONLY (a) routine generation, (b) exercise substitution suggestions, and
-  (c) adherence-based routine revision, **planned, not built (pending supervisor approval)**: proposing an EASIER version of the current routine's STRUCTURE
+  (c) adherence-based routine revision, **approved, not built yet**: proposing an EASIER version of the current routine's STRUCTURE
   (remove exercises, fewer sets, at most one day fewer) within limits computed locally. The phone measures
   adherence, decides whether a revision is needed, sets the limits, validates the proposal and the user
   must accept it. Training principles live in `docs/training-principles.md`.
@@ -36,7 +36,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
    workouts compressed per exercise (name, top weight, rep range, average RIR, set count; no day name, no date) + allowed names; the only
    workout-history read path for it is `WorkoutRepository.getRecentCompletedWorkouts(limit = 2)`.
    Swap: profile metadata + current exercise + candidate names (no history).
-   Adherence revision (**planned, not built (pending supervisor approval)**): profile metadata + the CURRENT routine + a locally computed 7-day adherence summary
+   Adherence revision (**approved, not built yet**): profile metadata + the CURRENT routine + a locally computed 7-day adherence summary
    (per day planned/done, per exercise planned sets / done sets / times skipped) + the limits. No weights,
    no dates beyond the week, no per-set rows. Never send full history, heart rate, readiness rows,
    measurements, custom exercise names or free text. Do not add a "get all history" path for AI use.
@@ -53,7 +53,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
    Permission is requested LAZILY from the readiness screen or the Today card, on user tap, never on app start.
 6. UNEVALUATED READINESS DEFAULTS TO YELLOW (maintain), never GREEN.
 7. A swapped exercise never inherits the old exercise's target weight; recompute from its own history.
-8. ADHERENCE REVISIONS ARE BOUNDED AND FAIL-CLOSED (**planned, not built (pending supervisor approval)**): a proposed revision must pass the local diff guardrail
+8. ADHERENCE REVISIONS ARE BOUNDED AND FAIL-CLOSED (**approved, not built yet**): a proposed revision must pass the local diff guardrail
    (only exercises from the current routine, each kept exercise's sets equal or one fewer, rep range unchanged,
    target RIR equal or +0.5, weekly sets within the local limits, days equal or one fewer, every muscle group kept)
    plus all routine structure checks; otherwise it is rejected whole and the phone-only fallback is used.
@@ -91,8 +91,9 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
     - Unit tests: `.\gradlew.bat testDebugUnitTest`
     - Clean: `.\gradlew.bat clean`
     - Instrumented tests: NEVER use `connectedDebugAndroidTest` (or any Gradle `connected*` task): it uninstalls the
-      app and wipes the owner's emulator data. Run `.\gradlew.bat assembleDebug assembleDebugAndroidTest`, install both
-      APKs with `adb install -r`, then `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`.
+      app and wipes the owner's emulator data. Use `scripts\fresh-test.ps1` (AutoFit_Fresh only, by AVD name). Perf tests
+      (`com.autofit.perf`) run separately with `-Perf`. Real-data backups only with `scripts\backup-real.ps1`. Never address
+      an emulator by serial number.
 
 ## 6. Coding standards
 
@@ -108,3 +109,19 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - Make the smallest change that fixes the problem. Do not refactor unrelated files.
 - After edits, run the build and unit tests and report the real results. Do not claim success without running them.
 - If a requirement here conflicts with a request, say so and ask before proceeding.
+
+## 8. Test edits during a spec
+
+Pre-approved (make the edit, then list each one in the report under "Pre-approved test edits" with file, line and a one-line reason):
+- MigrationTest: adding the new version to the migration chain or the expected latest version when the spec bumps the Room version.
+- A fixture or test that contradicts itself or the current code for reasons unrelated to the spec's behaviour (wrong constant copied, stale id).
+- Signature-only changes: a renamed or added parameter, a moved import, a constructor gaining a dependency the spec adds.
+- An assertion on UI text or a message that the spec explicitly replaces (quote the spec line in the report).
+
+STOP and ask (do not edit) when an existing assertion about BEHAVIOUR would change: a number, a decision, an ordering, a flag, a
+saved value, or a test being removed or skipped.
+
+Bug-fix specs: first add a regression test that FAILS on the current code, show that failure in the report, then fix.
+
+Definition of done for every spec: build + unit tests pass, the spec's androidTest passes via fresh-test, and the report has a
+"Write-up" section: a draft design-changes.md section for behaviour or design changes, or a draft row for docs/defects.md for a bug fix.
