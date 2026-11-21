@@ -25,7 +25,7 @@ Report to `docs/reports/google-signin-report.md`.
 - **D1 Package name.** `applicationId` is `com.autofit` today. Play Store package names are permanent and global, and Firebase is
   registered against it. Recommended: `com.autofitmy.app` (the owner owns autofitmy.com). Changing it makes a NEW app on the emulator:
   the old install and its data stay under `com.autofit`. Owner: back up real data first (`scripts\backup-real.ps1`), or keep
-  `com.autofit` if it is free on Play Console. Decision: `____________` (the agent changes `applicationId` only, never `namespace`).
+  `com.autofit` if it is free on Play Console. Decision: **`com.autofitmy`** (owner, 21 Nov 2026; registered in Firebase under this name). The agent changes `applicationId` only, never `namespace`.
 - **D2 Firebase project** created by the owner (section 5) and `app/google-services.json` in place. Without it, STOP.
 
 ## 2. Behaviour

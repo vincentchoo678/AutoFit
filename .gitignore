@@ -20,3 +20,6 @@ test-log.txt
 
 *.jks
 *.keystore
+
+# Firebase config (not secret, kept out of the repo)
+app/google-services.json
