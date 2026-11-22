@@ -8,7 +8,7 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 |---|------|--------|-------------------|---------------------|-------------|
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 1 | google-signin | blocked | Firebase Auth: Email/Password ON, email enumeration protection ON, password policy and templates set (google-signin-spec §6) | Vincent: Firebase console | yes |
-| 2 | why-this-weight | ready | — (approved by owner 22 Nov) | — | no |
+| 2 | why-this-weight | running | — (approved by owner 22 Nov) | — | no |
 | 3 | api-proxy | blocked | Cloudflare account + new Claude API key with a spend limit | Vincent: accounts, key | yes |
 | 4 | adherence-review | ready | why-this-weight shipped | — | no |
 | 5 | circles | blocked | google-signin shipped + Firestore enabled | Vincent: Firebase console | yes |
