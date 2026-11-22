@@ -9,7 +9,7 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 |---|------|--------|-------------------|---------------------|-------------|
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
-| 8 | workout-test-tags | ready | — | — | no |
+| 8 | workout-test-tags | running | — | — | no |
 | 9 | maestro-smoke-suite | ready | workout-test-tags shipped | — | no |
 | 7 | done-as-planned | ready | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
