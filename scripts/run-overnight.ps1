@@ -43,7 +43,7 @@ for ($i = 1; $i -le $MaxSpecs; $i++) {
         $endReason = "preflight: $((($pre -split "`n") | Where-Object { $_ -match 'PREFLIGHT' }) -join ' ')"; break
     }
     $before = (Get-Content (Join-Path $root 'docs\reports\queue-log.md') -ErrorAction SilentlyContinue | Measure-Object -Line).Lines
-    Log "spec run $i: claude -p /run-queue overnight"
+    Log "spec run ${i}: claude -p /run-queue overnight"
     $json = Join-Path $logDir "$night-spec$i.json"
     # Run the session as a background job with a time cap, so a hung build, emulator or session cannot eat the whole night.
     $job = Start-Job -ScriptBlock {
