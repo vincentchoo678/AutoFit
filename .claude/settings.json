@@ -22,10 +22,22 @@
     ],
     "defaultMode": "acceptEdits"
   },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard.ps1\""
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "firebase@firebase": true,
-    "pr-review-toolkit@anthropic-plugin-directory": true,
-    "hookify@anthropic-plugin-directory": true
+    "pr-review-toolkit@anthropic-plugin-directory": true
   },
   "extraKnownMarketplaces": {
     "firebase": {
