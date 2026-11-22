@@ -434,7 +434,7 @@ fun WorkoutBody(
             EditTimesRow(state.editTimesText, actions.onEditTimes)
         } else {
             StatusDotLine(
-                text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload),
+                text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload, state.readinessBeginnerHold),
                 dotColor = state.readinessLevel.flagColor(),
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
             )

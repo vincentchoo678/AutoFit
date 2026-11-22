@@ -117,13 +117,13 @@ private fun repsTitle(info: PrescriptionInfo): String {
 }
 
 /** The "today's readiness" line under the workout header. [hasData] false = Yellow only because nothing was known. */
-/** [isDeload] only matters for Red: it matches the exercise callouts. */
-fun readinessLine(level: ReadinessLevel, hasData: Boolean, isDeload: Boolean = false): String {
+/** [isDeload] only matters for Red: it matches the exercise callouts. [beginnerHold]: a simplified beginner's self-report Red holds weights. */
+fun readinessLine(level: ReadinessLevel, hasData: Boolean, isDeload: Boolean = false, beginnerHold: Boolean = false): String {
     if (!hasData) return "Yellow, not enough data yet, holding loads"
     return when (level) {
         ReadinessLevel.GREEN -> "Green, increase load"
         ReadinessLevel.YELLOW -> "Yellow, hold loads"
-        ReadinessLevel.RED -> if (isDeload) "Red, deload" else "Red, reduce load"
+        ReadinessLevel.RED -> if (beginnerHold) "Red, holding weights today" else if (isDeload) "Red, deload" else "Red, reduce load"
     }
 }
 

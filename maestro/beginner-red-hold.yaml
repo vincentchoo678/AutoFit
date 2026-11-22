@@ -1,0 +1,293 @@
+# beginner-red-hold: owner checklist (docs/beginner-red-hold-spec.md section 6) as one flow.
+# Run on AutoFit_Fresh ONLY (check `adb devices` + `adb emu avd name` first). Never clearState: the flow works on top of existing data.
+#
+# Differences from the written checklist (agreed with the owner):
+#  - One day, no clock change: "Run down" is answered at the check-in sheet BEFORE the first workout. Today's check-in then
+#    stays "Run down", so the second workout is a Red with no heart rate. On a re-run the sheet is not shown again (already asked).
+#  - Step 4 (Consistent): with two Red evaluations on the same day the lift is a DELOAD (-20 %, 70 % volume), not -15 %. Either way
+#    it is a cut, not a hold, which is what the step proves.
+#  - "Keep current routine" is always chosen on the profile-change dialog: "Regenerate now" would call the AI.
+#  - Re-run: with history for the lift, session 1 is pre-filled by the app (hold) and is only ticked, not typed. For the typed
+#    40 x 10, 10, 9 path use an exercise with no history:  maestro test -e EXERCISE="Machine Row" maestro/beginner-red-hold.yaml
+#  - beginner-red-hold-ui: the Workout header says "Red, holding weights today" and the Readiness button says "Choose today's workout"
+#    for a beginner hold; Consistent keeps "Red, deload" / "Red, reduce load".
+appId: com.autofit
+env:
+  EXERCISE: "Machine Chest Press"
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+
+# Leftover unfinished workout from an earlier run: discard it (test emulator only).
+- runFlow:
+    when:
+      visible: "Unfinished workout.*"
+    commands:
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+
+# ---- Step 1: profile = Some experience, Health Connect not connected
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- assertVisible: "Not connected"
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Some experience"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "Some.*"
+
+# ---- Step 1/2: session 1 of the lift, "Run down" answered at the check-in sheet
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Run down"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: ${EXERCISE}
+- hideKeyboard
+- waitForAnimationToEnd
+# index 1: index 0 is the search box, which holds the same text
+- tapOn:
+    text: ${EXERCISE}
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+
+# First time (no history): type 40 x 10, 10, 9. Percent points for the 1080x2400 emulator; the warm-up block appears after
+# the first weight and moves the rows (set 1 / 2 / 3 at 63 / 71 / 79 %). The keypad's check key (87%,91%) closes the keyboard.
+- runFlow:
+    when:
+      visible: "First time.*"
+    commands:
+      - tapOn:
+          point: "52%,45%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "40"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "70%,63%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "10"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "52%,71%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "40"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "70%,71%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "10"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "52%,79%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "40"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "70%,79%"
+      - repeat:
+          times: 4
+          commands:
+            - pressKey: "Remote Dpad Right"
+      - eraseText: 6
+      - inputText: "9"
+      - tapOn:
+          point: "87%,91%"
+      - waitForAnimationToEnd
+      # tick bottom-up so the rest timer panel never moves a row that is still to be ticked
+      - tapOn:
+          point: "86%,79%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "86%,71%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "86%,63%"
+      - waitForAnimationToEnd
+
+# Re-run (history exists, the app pre-fills the hold): only tick the three sets, bottom-up (set 1 / 2 / 3 at 65 / 73 / 80 %).
+- runFlow:
+    when:
+      notVisible: "First time.*"
+    commands:
+      - tapOn:
+          point: "86%,80%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "86%,73%"
+      - waitForAnimationToEnd
+      - tapOn:
+          point: "86%,65%"
+      - waitForAnimationToEnd
+
+- extendedWaitUntil:
+    visible: "How did that feel\\?"
+    timeout: 10000
+- tapOn: "Good"
+- waitForAnimationToEnd
+- tapOn: "Finish"
+- waitForAnimationToEnd
+# the sheet's own Finish button (the header Finish is dimmed behind it)
+- tapOn:
+    point: "50%,85%"
+- extendedWaitUntil:
+    visible: "Workout complete"
+    timeout: 10000
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# ---- Step 2: Today card
+- assertVisible: "Fatigued"
+- assertVisible: "Hold load and reps"
+
+# ---- Step 3: second workout, same lift: held, new reason, last weight pre-filled
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: ${EXERCISE}
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: ${EXERCISE}
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "Same as last time: 40.*"
+- assertVisible: "You're not feeling your best today.*"
+- assertVisible: "Red, holding weights today"
+- assertNotVisible: "Red, deload"
+- assertVisible:
+    text: "40"
+    index: 0
+- takeScreenshot: beginner-red-hold-step3-hold
+
+# ---- Step 4: Consistent: the same lift is cut, not held
+- tapOn:
+    point: "7%,9%"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Consistent"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: ${EXERCISE}
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: ${EXERCISE}
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "(Deload|Reduce).*"
+- assertVisible: "Red, (deload|reduce load)"
+- assertNotVisible: "Red, holding weights today"
+- assertNotVisible: "Same as last time.*"
+- takeScreenshot: beginner-red-hold-step4-cut
+
+# ---- Step 4 end / Step 5: back to Some experience, Readiness history row
+- tapOn:
+    point: "7%,9%"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Some experience"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "See details"
+- waitForAnimationToEnd
+- assertVisible: "Hold load and reps"
+- scrollUntilVisible:
+    element: ".*Loads held.*"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*Loads held \\(based on how you felt\\).*"
+- assertVisible: "Choose today's workout"
+- assertNotVisible: "Start deload session"
+- takeScreenshot: beginner-red-hold-step5-history

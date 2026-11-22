@@ -132,7 +132,9 @@ class TodayViewModel(
     /** Only used to see whether today's row already exists (the chips then lock). */
     private val readinessRepository: ReadinessRepository? = null,
     /** "Not now" snoozes of the plateau note; the stalled insight respects them. */
-    private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore
+    private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore,
+    /** Only used to know whether the user is in simplified mode (Show RIR off). Null = advanced switch off. */
+    private val settingsRepository: com.autofit.domain.settings.SettingsRepository? = null
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -142,7 +144,21 @@ class TodayViewModel(
     private var upNextDay: RoutineDay? = null
     private var upNextRoutineId: Long? = null
 
+    /** Same rule as LocalSimplifiedMode (NEW / SOME, "Show RIR (advanced)" off), kept here for the deload insight. */
+    @Volatile private var simplified = false
+
     init {
+        viewModelScope.launch {
+            combine(
+                profileRepository.observeProfile(),
+                settingsRepository?.observe() ?: kotlinx.coroutines.flow.flowOf(null)
+            ) { profile, s ->
+                profile != null && com.autofit.domain.model.isSimplifiedMode(profile.experienceLevel, s?.showRirAdvanced ?: false)
+            }.collect { value ->
+                simplified = value
+                _state.update { old -> old.copy(insights = insightsFor(old.assessment)) }
+            }
+        }
         viewModelScope.launch {
             combine(
                 historyRepository.observeCompletedWorkouts(),
@@ -221,7 +237,8 @@ class TodayViewModel(
     private fun insightsFor(assessment: Assessment?): List<Insight> {
         val b = insightBase ?: return emptyList()
         return buildInsights(
-            deloadDue = assessment?.isDeload == true,
+            // A beginner hold is not a deload (the weights are held), so no "next session is a deload" note.
+            deloadDue = assessment?.isDeload == true && !(simplified && assessment.redFromSelfReportOnly),
             weekCount = b.weekCount,
             goalPerWeek = b.goal,
             improver = b.improver,
@@ -361,13 +378,15 @@ class TodayViewModel(
         private val saveUnfinished: SaveUnfinishedWorkoutUseCase,
         private val checkInStore: CheckInStore? = null,
         private val readinessRepository: ReadinessRepository? = null,
-        private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore
+        private val plateauSnoozeStore: com.autofit.domain.workout.PlateauSnoozeStore = com.autofit.domain.workout.NoPlateauSnoozeStore,
+        private val settingsRepository: com.autofit.domain.settings.SettingsRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = TodayViewModel(
             assessReadiness, rhrDataSource, historyRepository, routineRepository,
             profileRepository, measurementRepository, masterExerciseRepository,
-            workoutRepository, resolveUnfinished, saveUnfinished, checkInStore, readinessRepository, plateauSnoozeStore
+            workoutRepository, resolveUnfinished, saveUnfinished, checkInStore, readinessRepository, plateauSnoozeStore,
+            settingsRepository
         ) as T
     }
 }

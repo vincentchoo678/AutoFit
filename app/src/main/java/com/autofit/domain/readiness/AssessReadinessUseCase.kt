@@ -10,6 +10,7 @@ import com.autofit.domain.model.RhrReadinessSnapshot
 import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.repository.RhrDataSource
 import com.autofit.domain.repository.WorkoutRepository
+import com.autofit.domain.workout.classifyRhrDeviation
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import java.time.LocalDate
@@ -40,6 +41,11 @@ data class Assessment(
 ) {
     /** False only when neither signal existed (so the Yellow is a default, not evidence). */
     val hasData: Boolean get() = rhrDeviationPct != null || rirDelta != null || checkIn != null
+
+    /** Red that no Red heart-rate reading backs up: it rests on the check-in and/or effort only. Demo assessments never count. */
+    val redFromSelfReportOnly: Boolean get() =
+        level == ReadinessLevel.RED && !isDemo &&
+            (rhrDeviationPct == null || classifyRhrDeviation(rhrDeviationPct) != ReadinessLevel.RED)
 
     /** The raw inputs as stored in readiness_history. Delta is kept as actual = delta, target = 0. */
     fun toReadinessInput(): ReadinessInput = ReadinessInput(

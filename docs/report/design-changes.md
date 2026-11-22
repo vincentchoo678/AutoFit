@@ -450,3 +450,19 @@ study; the report must justify each one or cite a source.
 - **Evidence:** to be filled from `docs/reports/exercise-guidance-report.md` (tests, androidTest `ExerciseGuideFlowTest`, commit).
   The cue text was drafted with AI help and checked by the owner (`docs/exercise-guides-review.md`); this is disclosed in `docs/dev-log.md`.
 - **Supervisor approval:** covered by the beginner-friendly rule. No change to scope boundaries, maths or AI payloads.
+
+## 29. Beginner Red hold (spec `docs/beginner-red-hold-spec.md`, 22 Nov)
+
+- **Proposal said:** Red = -15 % load, two Reds in a row = deload, for every user.
+- **Built:** for simplified-mode beginners (NEW/SOME, RIR hidden), a Red with no Red heart-rate reading (check-in and/or effort only,
+  `Assessment.redFromSelfReportOnly`) holds weight and reps (`prescribeBeginner(holdOnRed)`), deload included. The flag and streak are still
+  saved as Red. The long-break rule treats the hold like Yellow (28+ days: -10 %). The Readiness screen and Today card say "Hold load and
+  reps"; history rows say "Loads held (based on how you felt)". CONSISTENT/RETURNING, "Show RIR (advanced)", bodyweight reps, cardio and demo are unchanged.
+- **Why:** a beginner often has no wearable, so their Red rests on what they told the app. A strong reaction (-15 %) to a weak signal
+  punishes honesty. Approved by the owner 21 Nov.
+- **Evidence:** `BeginnerRedHoldTest` (spec cases 1-13, truth table), `ReadinessPresentationTest`, `ReadinessHistoryHoldTest`; report `docs/reports/beginner-red-hold-report.md`.
+- **UI follow-up (22 Nov, spec `docs/beginner-red-hold-ui-spec.md`):** the Workout header says "Red, holding weights today", the Readiness
+  button says "Choose today's workout", and the Today "deload due" insight is not shown for a beginner hold. Found by the first Maestro run
+  of the owner checklist; tests `PrescriptionCalloutTest` (readinessLine beginner hold), `TodayDeloadInsightTest`, `BeginnerRedHoldFlowTest`,
+  `maestro/beginner-red-hold.yaml` (115 commands, passed on AutoFit_Fresh).
+- **Supervisor approval:** tell the supervisor. No schema, AI or payload change.

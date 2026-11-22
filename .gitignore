@@ -23,3 +23,6 @@ test-log.txt
 
 # Firebase config (not secret, kept out of the repo)
 app/google-services.json
+
+# Claude Code personal settings (per machine)
+.claude/settings.local.json

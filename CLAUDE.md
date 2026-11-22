@@ -67,6 +67,9 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - Green progression is 2.5% to 5%. Intermediate lifters top out at 4.0% by design (RIR surplus bonus is capped).
   Beginners start at 5.0%.
 - Red: one flag = -15% load; two or more consecutive red flags = deload (-20% load, 70% volume).
+  Exception (22 Nov): for beginners in simplified mode, a Red with no Red heart-rate reading (check-in or
+  effort only) holds weight and reps instead of cutting, deload included; the flag and streak are saved as Red. The long-break rule applies to that
+  hold as on Yellow.
 - `consecutiveRedFlags` counts consecutive EVALUATIONS, not strictly consecutive calendar days. Intentional.
 - Readiness `reasoning` text is regenerated from stored numbers on read, not persisted verbatim. Intentional.
 - First-time exercises have no auto-computed weight; the user enters a starting weight manually.
@@ -114,6 +117,11 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
   Before a Maestro run, make sure AutoFit_Fresh is the ONLY running emulator (`adb devices`); if Pixel_8 (real data) is running, STOP and ask.
   Never wipe, reinstall, `pm clear` or drive the real-data emulator; never use Gradle connected* tasks.
 - Maestro flows live in `maestro/<spec-name>.yaml`; a spec's owner checklist is delivered as a flow that passes on AutoFit_Fresh.
+- Emulators are identified by AVD NAME, never by serial: serials (emulator-5554, -5556) depend on start order and change.
+  Before any Maestro run, check `adb devices` shows exactly one emulator and `adb -s <serial> emu avd name` says AutoFit_Fresh.
+- Maestro flows never use `clearState`, `clearKeychain`, `pm clear` or uninstall. They start from the app's current state on
+  AutoFit_Fresh; any setup (profile, routine, sessions) is done by flow steps in the UI. Routines are built manually, never with
+  AI generation (it calls the billed Claude API).
 - Firebase plugin: read-only checks are fine; deploying rules or changing Auth settings needs the owner's OK in the chat first.
 
 ## 8. Test edits during a spec

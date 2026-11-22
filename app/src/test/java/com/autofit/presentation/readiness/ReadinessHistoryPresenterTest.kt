@@ -116,3 +116,17 @@ class ReadinessHistoryPresenterTest {
         assertEquals("opening never saves", 0, readiness.saves)
     }
 }
+
+/** beginner-red-hold: history rows word a self-report-only Red as held, in simplified mode only. */
+class ReadinessHistoryHoldTest {
+    private val today = LocalDate.of(2026, 11, 17)
+    private fun rec(rhr: Float?) = DailyReadinessRecord(
+        today, ReadinessAssessment(ReadinessLevel.RED, rhr, -1f, usedFallback = rhr == null, reasoning = ""), 1
+    )
+    private fun effect(r: DailyReadinessRecord, simplified: Boolean) =
+        readinessHistoryRows(listOf(r), today, simplified, Locale.ENGLISH).single().effect
+
+    @Test fun simplified_noRhr_isHeld() = assertEquals("Loads held (based on how you felt)", effect(rec(null), true))
+    @Test fun simplified_redRhr_stillCut() = assertEquals("Loads cut 15%", effect(rec(9f), true))
+    @Test fun notSimplified_noRhr_stillCut() = assertEquals("Loads cut 15%", effect(rec(null), false))
+}

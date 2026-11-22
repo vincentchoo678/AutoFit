@@ -21,6 +21,7 @@ Shown to the user with these descriptions; the same value + description is sent 
 - Days per week for `NEW` / `SOME`: the profile screen suggests "Most people new to training stick with 3-4 days a week" when 5-6 is chosen. It does not block; the routine then keeps each day short (lower end of section 2).
 - Existing profiles migrate: Beginner -> `SOME`, Intermediate -> `CONSISTENT`.
 - **No RIR for beginners (owner decision 11 Nov):** `NEW` and `SOME` never see or enter RIR. Routines still carry a target RIR internally (default 2) so readiness keeps working, but the user sees only sets and reps, plus an optional one-tap "How did that feel? Easy / Good / Hard" after an exercise. Beginners progress by rep completion (all sets at the top of the range -> +5 % load; otherwise +1 rep or hold). The prompt should still output `targetRir`, but explain nothing about RIR in names or day design for these levels.
+- **Beginner Red from self-report only (owner decision 21 Nov):** a beginner's Red that no Red resting heart rate backs up (a "Run down" check-in, or a Hard effort tap) holds weight and reps instead of cutting 15 % or deloading. A self-report is a weaker signal for a novice, and a cut erases recent progress; no increase and no loss is the conservative middle. A Red heart rate keeps the cut.
 
 ## 0. Role of the AI (put this first in the prompt)
 - The AI designs routine STRUCTURE only: split, day names, exercise selection and order, sets per exercise, rep range, target RIR.

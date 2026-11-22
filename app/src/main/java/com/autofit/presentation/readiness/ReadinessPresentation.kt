@@ -19,11 +19,13 @@ fun isDeload(level: ReadinessLevel, consecutiveRedFlags: Int): Boolean =
 private fun percentText(value: Float): String = String.format(Locale.US, "%d%%", abs(value).roundToInt())
 
 /** The Green % is NOT computed here (it needs per-exercise history), so no number is shown for it. */
-fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int): String = when (level) {
+fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int, beginnerHold: Boolean = false): String = when (level) {
     ReadinessLevel.GREEN -> "Increase load"
     ReadinessLevel.YELLOW -> "Hold load, add one rep"
     ReadinessLevel.RED ->
-        if (isDeload(level, consecutiveRedFlags)) {
+        if (beginnerHold) {
+            "Hold load and reps"
+        } else if (isDeload(level, consecutiveRedFlags)) {
             "Deload, reduce load ${percentText(AutoFitConstants.DELOAD_REDUCTION_PERCENT)}"
         } else {
             "Reduce load ${percentText(AutoFitConstants.SINGLE_RED_REDUCTION_PERCENT)}"
@@ -80,9 +82,10 @@ data class ReadinessHistoryRow(
 )
 
 /** What the rule did that day, built from the constants so the text follows them. */
-fun historyEffectText(level: ReadinessLevel, deload: Boolean): String = when {
+fun historyEffectText(level: ReadinessLevel, deload: Boolean, beginnerHold: Boolean = false): String = when {
     level == ReadinessLevel.GREEN -> "Loads went up"
     level == ReadinessLevel.YELLOW -> "Loads held, one more rep where possible"
+    beginnerHold -> "Loads held (based on how you felt)"
     deload -> "Deload: loads cut ${percentText(AutoFitConstants.DELOAD_REDUCTION_PERCENT)}, fewer reps"
     else -> "Loads cut ${percentText(AutoFitConstants.SINGLE_RED_REDUCTION_PERCENT)}"
 }
@@ -110,6 +113,9 @@ fun readinessHistoryRows(
     val level = r.assessment.level
     val deload = isDeload(level, r.consecutiveRedFlags)
     val deviation = r.assessment.rhrDeviationPercent
+    // Same rule as Assessment.redFromSelfReportOnly, from the stored deviation and TODAY's simplified setting.
+    val hold = simplified && level == ReadinessLevel.RED &&
+        (deviation == null || com.autofit.domain.workout.classifyRhrDeviation(deviation) != ReadinessLevel.RED)
     val baseReason = when {
         deviation != null -> "Resting heart rate: ${formatSignedPercent(deviation.toDouble())} vs your 7-day average"
         simplified -> EffortWording.effortWord(null, r.assessment.rirDelta)
@@ -123,9 +129,9 @@ fun readinessHistoryRows(
         dateLabel = historyDateLabel(r.date, today, locale),
         level = level,
         levelWord = stateHeadline(level),
-        isDeload = deload,
+        isDeload = deload && !hold,
         reason = reason,
-        effect = historyEffectText(level, deload)
+        effect = historyEffectText(level, deload, hold)
     )
 }
 

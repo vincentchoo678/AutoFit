@@ -155,7 +155,7 @@ fun ReadinessContent(
         } else {
             val level = assessment.level
             StateCard(level, assessment)
-            if (assessment.isDeload) {
+            if (assessment.isDeload && !(LocalSimplifiedMode.current && assessment.redFromSelfReportOnly)) {
                 AppCard {
                     Text(deloadVolumeTitle(), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -188,7 +188,7 @@ fun ReadinessContent(
             }
 
             PrimaryButton(
-                if (assessment.isDeload) "Start deload session" else "Choose today's workout",
+                if (assessment.isDeload && !(LocalSimplifiedMode.current && assessment.redFromSelfReportOnly)) "Start deload session" else "Choose today's workout",
                 onClick = onChooseWorkout
             )
 
@@ -296,7 +296,7 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
         )
         // What it means for loads today: the same line Today shows (replaces the separate prescription card).
         Text(
-            prescriptionHeadline(level, assessment.consecutiveReds),
+            prescriptionHeadline(level, assessment.consecutiveReds, LocalSimplifiedMode.current && assessment.redFromSelfReportOnly),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 4.dp)
         )

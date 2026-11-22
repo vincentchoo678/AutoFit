@@ -223,4 +223,12 @@ class PrescriptionCalloutTest {
         assertEquals("3 sets of 6-10 reps at RIR 2.0", targetSummary(3, 6, 10, 2f))
         assertEquals("1 set of 8-12 reps at RIR 1.5", targetSummary(1, 8, 12, 1.5f))
     }
+
+    @Test fun readinessLine_beginnerHold_saysHolding_whateverIsDeload() {
+        assertEquals("Red, holding weights today", readinessLine(ReadinessLevel.RED, true, isDeload = true, beginnerHold = true))
+        assertEquals("Red, holding weights today", readinessLine(ReadinessLevel.RED, true, isDeload = false, beginnerHold = true))
+        // Only Red is affected.
+        assertEquals("Green, increase load", readinessLine(ReadinessLevel.GREEN, true, beginnerHold = true))
+        assertEquals("Yellow, hold loads", readinessLine(ReadinessLevel.YELLOW, true, beginnerHold = true))
+    }
 }

@@ -308,7 +308,8 @@ fun AutoFitNavHost(
                     saveUnfinished = application.saveUnfinishedWorkout,
                     checkInStore = application.checkInStore,
                     readinessRepository = application.readinessRepository,
-                    plateauSnoozeStore = application.plateauSnoozeStore
+                    plateauSnoozeStore = application.plateauSnoozeStore,
+                    settingsRepository = application.settingsRepository
                 )
             )
             val experience = (profileState as? ProfileLoadState.Loaded)?.profile?.experienceLevel

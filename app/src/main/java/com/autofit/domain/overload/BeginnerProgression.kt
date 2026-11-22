@@ -30,7 +30,7 @@ fun topSetBelowRange(previousSets: List<PreviousSet>, repMin: Int): PreviousSet?
  * WHY: beginners progress by completing reps, which needs no self-rating skill. And a Yellow that comes only from
  * "no data" (no wearable, no effort tap yet) must not freeze progress forever, so it behaves like Green here.
  *
- * Returns null for Red (the existing reduction and deload rules apply, safety first) and when there is no usable
+ * Returns null for Red unless [holdOnRed] (then it holds; otherwise the reduction and deload rules apply) and when there is no usable
  * history, so the caller falls through to the unchanged weighted path / first-time behaviour.
  *
  * | Situation | Next session |
@@ -51,9 +51,11 @@ fun prescribeBeginner(
     hasRealSignal: Boolean,
     lastEffort: EffortTap?,
     /** Real weight step of the exercise's equipment (see weightStepFor). */
-    step: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+    step: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+    /** Red that rests on how the user felt only (no Red heart rate): hold instead of returning null (cut). */
+    holdOnRed: Boolean = false
 ): OverloadRecommendation? {
-    if (readiness == ReadinessLevel.RED) return null
+    if (readiness == ReadinessLevel.RED && !holdOnRed) return null
     val topKg = previousSets.maxOfOrNull { it.weightKg } ?: return null
     if (topKg <= 0f) return null
     // WHY: "same weight, work back up to repMin" only makes sense for a near miss. When no top set got into the
@@ -68,6 +70,13 @@ fun prescribeBeginner(
         actionType = type, recommendedWeightKg = kg, recommendedReps = reps, percentChange = percent, rationale = why
     )
 
+    // WHY: a self-reported bad day is a weak signal for a novice; no increase, but no cut that erases progress either.
+    if (readiness == ReadinessLevel.RED) {
+        return rec(
+            OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,
+            "You're not feeling your best today, so weight and reps stay the same."
+        )
+    }
     if (readiness == ReadinessLevel.YELLOW && hasRealSignal) {
         return rec(
             OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,

@@ -127,9 +127,11 @@ class PrescribeOverloadUseCase(
         /** Real weight step for this exercise's equipment (weightStepFor); the default is the old 1.25 kg rounding. */
         stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
         /** What the last two sessions of this exercise said about the prescriptions (Green weighted path only). */
-        calibration: Calibration = Calibration.NORMAL
+        calibration: Calibration = Calibration.NORMAL,
+        /** Simplified beginner only: a Red that rests on the check-in/effort (Assessment.redFromSelfReportOnly) holds instead of cutting. */
+        holdOnRed: Boolean = false
     ): OverloadRecommendation? {
-        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast, stepKg, calibration)
+        val result = compute(log, previousSets, isBodyweight, repMin, repMax, targetRir, readiness, loadable, simplified, hasRealSignal, daysSinceLast, stepKg, calibration, holdOnRed)
         // Simplified mode never shows "RIR", whichever rule produced the sentence.
         return if (simplified && result != null) result.copy(rationale = plainRationale(result.rationale)) else result
     }
@@ -147,7 +149,8 @@ class PrescribeOverloadUseCase(
         hasRealSignal: Boolean,
         daysSinceLast: Int?,
         stepKg: Float,
-        calibration: Calibration
+        calibration: Calibration,
+        holdOnRed: Boolean
     ): OverloadRecommendation? {
         if (isBodyweight && previousSets.isNotEmpty() && bestSetAddedKg(previousSets) == 0f) {
             val reps = prescribeBodyweightReps(
@@ -171,7 +174,7 @@ class PrescribeOverloadUseCase(
         // unchanged weighted path, so Red and deload keep their existing rules.
         if (log == null) return null
         val beginner = if (simplified) {
-            prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets), stepKg)
+            prescribeBeginner(previousSets, repMin, repMax, readiness, hasRealSignal, lastEffortOf(previousSets), stepKg, holdOnRed)
         } else null
         // WHY: the weighted rule copies the last set's reps. A last set outside the routine's rep range (a heavy
         // single, an imported set, a changed routine) would be prescribed again as-is (110 kg x 1 for a 6-10 range),
@@ -246,7 +249,9 @@ class PrescribeOverloadUseCase(
             rebased != null -> HeldSet(rebased.lastWeightKg, rebased.lastReps)
             else -> HeldSet(base.lastWeightKg, base.lastReps)
         }
-        val result = applyLongBreak(calibrated, held, readiness, daysSinceLast, rebased != null, stepKg)
+        // A beginner hold has not cut anything, so the long-break rule treats it like Yellow (other Reds already cut).
+        val breakReadiness = if (holdOnRed && beginner != null && readiness == ReadinessLevel.RED) ReadinessLevel.YELLOW else readiness
+        val result = applyLongBreak(calibrated, held, breakReadiness, daysSinceLast, rebased != null, stepKg)
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
         // from a different base (e.g. a lighter back-off set) would prescribe a barbell lift differently from the

@@ -277,7 +277,8 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
         AppCard { Text("Checking readiness...", style = MaterialTheme.typography.bodyMedium) }
         return
     }
-    val prescription = prescriptionHeadline(a.level, a.consecutiveReds)
+    val hold = LocalSimplifiedMode.current && a.redFromSelfReportOnly
+    val prescription = prescriptionHeadline(a.level, a.consecutiveReds, hold)
     val cardDescription = "${stateHeadline(a.level)}, $prescription. Opens readiness details."
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The whole card opens Readiness; "Connect heart rate" below is its own, separate click target.
@@ -290,7 +291,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
         ) {
             Text(stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor())
             Text(
-                prescriptionHeadline(a.level, a.consecutiveReds),
+                prescription,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 4.dp)
             )

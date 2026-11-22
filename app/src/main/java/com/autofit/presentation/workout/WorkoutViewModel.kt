@@ -219,6 +219,8 @@ data class WorkoutUiState(
     val showCheckInSheet: Boolean = false,
     /** Red AND a consecutive-red deload: the readiness line says "Red, deload" then. */
     val readinessIsDeload: Boolean = false,
+    /** Simplified beginner on a Red that rests on how they felt only: weights are held (header wording). */
+    val readinessBeginnerHold: Boolean = false,
     /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
     val showEmptyFinishConfirm: Boolean = false,
     val swapSheet: SwapSheetState = SwapSheetState.Hidden,
@@ -410,6 +412,7 @@ class WorkoutViewModel(
                     readinessLevel = readinessLevel,
                     readinessHasData = assessed.hasData,
                     readinessIsDeload = assessed.isDeload,
+                    readinessBeginnerHold = simplified && assessed.redFromSelfReportOnly,
                     allExercises = allExercises,
                     availableEquipment = equipment,
                     settings = settings,
@@ -740,7 +743,8 @@ class WorkoutViewModel(
             hasRealSignal = assessment?.hasData ?: false,
             daysSinceLast = daysSinceLast,
             stepKg = stepKg,
-            calibration = calibration
+            calibration = calibration,
+            holdOnRed = simplified && (assessment?.redFromSelfReportOnly ?: false)
         ) ?: return Prescription(null, null, "No previous data for this exercise — enter your starting weight.", true)
 
         if (recommendation.basis == OverloadBasis.REPS) {

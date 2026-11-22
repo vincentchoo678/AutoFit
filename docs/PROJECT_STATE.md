@@ -77,7 +77,8 @@ Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchiev
 - Readiness: worst signal wins (RHR deviation vs 7-day baseline: <=3 % fresh, <=7 % moderate, >7 % fatigued; RIR delta: >=0, >=-1, < -1).
   No RHR = RIR-only. Not evaluated today = YELLOW. `consecutiveRedFlags` counts evaluations. Reasoning text regenerated from numbers.
 - Overload: Green +2.5 to 5 % (BEGINNER tier 5.0 base; CONSISTENT = INTERMEDIATE tier, capped at 4.0 %); Yellow +1 rep if RIR target met else
-  hold; Red -15 %; 2+ consecutive Reds deload (-20 % load, reps x0.7). Bodyweight progression is rep-based. Barbell results snap to loadable weights.
+  hold; Red -15 %; 2+ consecutive Reds deload (-20 % load, reps x0.7). Exception (22 Nov, DC 29): a simplified beginner's Red with no Red
+  heart rate (check-in/effort only, `Assessment.redFromSelfReportOnly`) holds weight and reps, deload included (`prescribeBeginner(holdOnRed)`). Bodyweight progression is rep-based. Barbell results snap to loadable weights.
   Progression works from the REFERENCE SET of the previous session, not the last logged set: top weight (in-range sets win), lower-median
   reps of the sets at that weight, lowest known RIR (`referenceSet`, applied once in `PrescribeOverloadUseCase.compute`; the card's
   "previous" weight is the reference weight). Green never stalls on light weights: if rounding returns the same weight, add one rep (below

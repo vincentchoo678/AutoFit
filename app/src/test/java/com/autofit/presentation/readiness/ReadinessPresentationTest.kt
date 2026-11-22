@@ -24,6 +24,8 @@ class ReadinessPresentationTest {
         val pct = Math.abs(AutoFitConstants.DELOAD_REDUCTION_PERCENT).toInt()
         assertEquals("Deload, reduce load $pct%", prescriptionHeadline(ReadinessLevel.RED, 2))
         assertEquals("Deload, reduce load 20%", prescriptionHeadline(ReadinessLevel.RED, 5))
+        assertEquals("Hold load and reps", prescriptionHeadline(ReadinessLevel.RED, 2, beginnerHold = true))
+        assertEquals("Loads held (based on how you felt)", historyEffectText(ReadinessLevel.RED, false, beginnerHold = true))
         assertEquals("Volume cut to 70% as well", deloadVolumeTitle())
         assertEquals("Two red days in a row triggers a full deload.", deloadExplanation())
     }
