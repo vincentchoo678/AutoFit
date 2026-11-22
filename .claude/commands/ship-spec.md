@@ -6,8 +6,10 @@ Run the AutoFit spec pipeline for $ARGUMENTS. Read CLAUDE.md, the spec, and `doc
 Keep your own context small: delegate device testing and review to the subagents named below.
 
 STAGE 0 PREFLIGHT. Run `powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1` (add `-NoDevice` only if the spec has no
-UI or flow change). If it prints FAIL, or the spec's queue gate is not met (check read-only, e.g. Firebase settings with the
-Firebase plugin), STOP: set the queue row to `blocked` with the reason and print who must act. Otherwise
+UI or flow change). If preflight FAILS only because of the emulator (none running, or not AutoFit_Fresh), do NOT change the queue row: STOP
+and print "Start AutoFit_Fresh (only that emulator), then run the command again." If it FAILS for another reason, or the spec's
+queue gate is not met (check read-only, e.g. Firebase settings with the Firebase plugin), STOP: set the queue row to `blocked`
+with the reason and print who must act. Otherwise
 `git switch -c spec/<name>` and set the queue row to `running`.
 
 STAGE 1 PLAN. Write a short plan (files, order, tests, risks) at the top of `docs/reports/<name>-report.md`. If the queue row says
