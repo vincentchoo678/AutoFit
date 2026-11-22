@@ -1,5 +1,19 @@
 {
   "permissions": {
-    "deny": ["Read(./local.properties)"]
+    "deny": [
+      "Read(./local.properties)"
+    ]
+  },
+  "enabledPlugins": {
+    "firebase@firebase": true,
+    "firebase@anthropic-plugin-directory": true
+  },
+  "extraKnownMarketplaces": {
+    "firebase": {
+      "source": {
+        "source": "github",
+        "repo": "firebase/firebase-tools"
+      }
+    }
   }
 }

@@ -109,6 +109,12 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - Make the smallest change that fixes the problem. Do not refactor unrelated files.
 - After edits, run the build and unit tests and report the real results. Do not claim success without running them.
 - If a requirement here conflicts with a request, say so and ask before proceeding.
+- For Compose, Room, Firebase, Health Connect or Ktor APIs, check current docs with Context7 (MCP `context7`) before writing code.
+- Device tools (Android CLI, Maestro MCP, any adb-based tool) may only create, run or drive the AutoFit_Fresh emulator.
+  Before a Maestro run, make sure AutoFit_Fresh is the ONLY running emulator (`adb devices`); if Pixel_8 (real data) is running, STOP and ask.
+  Never wipe, reinstall, `pm clear` or drive the real-data emulator; never use Gradle connected* tasks.
+- Maestro flows live in `maestro/<spec-name>.yaml`; a spec's owner checklist is delivered as a flow that passes on AutoFit_Fresh.
+- Firebase plugin: read-only checks are fine; deploying rules or changing Auth settings needs the owner's OK in the chat first.
 
 ## 8. Test edits during a spec
 
