@@ -24,6 +24,13 @@ CLAUDE.md applies in full. <Any extra STOP condition for this spec.>
 <Numbered steps a person would tap through on AutoFit_Fresh, with the exact text each screen must show. No clock changes, no
 clearState, no AI generation. Say which screens must show the new behaviour, so the reviewer can check every one.>
 
+## 5b. Screens that show this behaviour
+<Every screen/card/sheet where the changed behaviour or its wording appears. The reviewer checks each one; the 22 Nov
+"Red, deload" header gap came from a missing screen here.>
+
+## 5c. Must NOT show
+<Text or states that must never appear (e.g. "RIR" in beginner mode, a deload card on a hold). Becomes assertNotVisible steps.>
+
 ## 6. Docs
 <CLAUDE.md / PROJECT_STATE / training-principles / design-changes DC n / user-guide.>
 

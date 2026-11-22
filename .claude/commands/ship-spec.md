@@ -6,11 +6,12 @@ Run the AutoFit spec pipeline for $ARGUMENTS. Read CLAUDE.md, the spec, and `doc
 Keep your own context small: delegate device testing and review to the subagents named below.
 
 STAGE 0 PREFLIGHT. Run `powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1` (add `-NoDevice` only if the spec has no
-UI or flow change). If preflight FAILS only because of the emulator (none running, or not AutoFit_Fresh), do NOT change the queue row: STOP
+UI or flow change; add `-AllowSpecBranch` in overnight mode). If preflight FAILS only because of the emulator (none running, or not AutoFit_Fresh), do NOT change the queue row: STOP
 and print "Start AutoFit_Fresh (only that emulator), then run the command again." If it FAILS for another reason, or the spec's
 queue gate is not met (check read-only, e.g. Firebase settings with the Firebase plugin), STOP: set the queue row to `blocked`
-with the reason and print who must act. Otherwise
-`git switch -c spec/<name>` and set the queue row to `running`.
+with the reason and print who must act. Otherwise create the branch: normally `git switch -c spec/<name>` from master; in OVERNIGHT mode (called by `/run-queue overnight`)
+from the branch you are on (stacked: the previous spec's branch), and write `stacked on: <branch>` at the top of the report. Set the
+queue row to `running`.
 
 STAGE 1 PLAN. Write a short plan (files, order, tests, risks) at the top of `docs/reports/<name>-report.md`. If the queue row says
 `plan-review: yes`, print the plan and STOP for the owner's "go". Otherwise continue, unless a STOP condition applies: the spec
@@ -27,8 +28,11 @@ STAGE 4 VERIFY (all must pass; paste the real filtered output into the report):
 1. `.\gradlew.bat assembleDebug testDebugUnitTest` green; record the total test count.
 2. The spec's androidTest: `powershell -ExecutionPolicy Bypass -File scripts\fresh-test.ps1 -Class <class>`.
 3. Unless the spec has no UI change: use the `maestro-tester` subagent with the spec path; it writes `maestro/<name>.yaml` from the
-   owner checklist, runs it and all other flows, and returns MAESTRO: PASS/FAIL/FLAKY/STOP.
-4. Docs the spec lists (CLAUDE.md, PROJECT_STATE, design-changes, training-principles) updated.
+   owner checklist and runs THAT flow only (screenshots to `docs/reports/screens/<name>/`, never the repo root). It returns
+   MAESTRO: PASS/FAIL/FLAKY/STOP.
+4. Regression without AI: `powershell -ExecutionPolicy Bypass -File scripts\regression.ps1 -Quick` (build, unit, smoke-tagged
+   Maestro flows through the CLI). It must print REGRESSION: PASS.
+5. Docs the spec lists (CLAUDE.md, PROJECT_STATE, design-changes, training-principles) updated.
 A failing gate goes to Stage 6 like a must-fix finding.
 
 STAGE 5 REVIEW. Use the `spec-reviewer` subagent with the spec path and branch. If the queue row says `plan-review: yes`, also use
@@ -47,6 +51,6 @@ STAGE 8 SHIP CARD. Print exactly, then STOP and wait (the owner merges):
 SHIP CARD: <name>  branch spec/<name>
 Gates: build ✓/✗ | unit ✓/✗ (<total>, +<new>) | androidTest ✓/✗ | Maestro ✓/✗/n.a. (<flows>) | docs ✓/✗
 Review: <CLEAN | n findings fixed in r rounds | STOP>
-Changed: <n files>  Commits: <n>
+Changed: <n files>  Commits: <n>  Stacked on: <master | spec/...>
 Open notes: <one line or none>
 Merge: git switch master; git merge --ff-only spec/<name>

@@ -14,12 +14,19 @@ Before ANY Maestro call:
    AutoFit_Fresh". Do not work around it with raw adb input.
 
 Work:
-- Write `maestro/<spec-name>.yaml` (appId com.autofit). Header comment: the checklist it covers and any agreed deviation.
-  Prefer text/id selectors; use point taps only when there is no selector, and list each one in your report as fragile.
+- Write `maestro/<spec-name>.yaml` (appId com.autofit) with `tags: [spec, <spec-name>]` (add `smoke` only if the spec says so).
+  Header comment: the checklist it covers and any agreed deviation.
+- Reuse the shared subflows in `maestro/common/` (`runFlow: common/<file>.yaml` with `env:`) for setup instead of re-writing taps;
+  if a setup step is missing there and is clearly reusable, add it as a new subflow.
+- Selectors: `id:` (Compose testTag exposed as resource id) first, then exact text; point taps only when neither exists, each
+  listed in your report as fragile.
+- Turn the spec's "Must NOT show" list into `assertNotVisible` steps, and always assert "keeps stopping" / "isn't responding"
+  are not visible at the end. Use `takeScreenshot` at each step that proves a key result.
+- Never test anything that would call the AI: for swaps use `setAirplaneMode: enabled` first and disable it at the end.
 - Run it. On failure, inspect the screen, fix the flow (not the app), retry at most twice. A step that passes only on retry is
   reported as FLAKY, not PASS.
-- Save 1-3 screenshots that prove the spec's key results to `docs/reports/screens/<spec-name>/`.
-- Re-run every other flow in `maestro/` (regression). Report each one.
+- Save 1-3 screenshots that prove the spec's key results to `docs/reports/screens/<spec-name>/` (never the repo root).
+- Do NOT re-run the other flows yourself: the pipeline runs them through `scripts\regression.ps1` (no AI tokens).
 
 Return exactly:
 MAESTRO: PASS | FAIL | FLAKY | STOP

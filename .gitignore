@@ -26,3 +26,9 @@ app/google-services.json
 
 # Claude Code personal settings (per machine)
 .claude/settings.local.json
+
+# Pipeline v2: test run outputs and stray screenshots
+/docs/reports/nightly/*.json
+/docs/reports/nightly/*.log
+/docs/reports/screens/**/*.raw.png
+/*.png
