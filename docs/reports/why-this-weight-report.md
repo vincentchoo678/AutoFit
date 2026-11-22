@@ -54,7 +54,7 @@ Cardio and first-time keep their text (spec 2.1).
 ## Gate output (real)
 - `.\gradlew.bat testDebugUnitTest`: BUILD SUCCESSFUL; 1508 tests, 0 failures (new: ReasonCodeTest 31, ReasonTextTest 31).
 - Failing-tests commit (75ad6f6): 30 of 31 ReasonCodeTest tests failed on the reason code (`expected:<BW_GREEN_REPS> but was:<GREEN_INCREASE>` and similar) with a temporary default on `reason`.
-- androidTest `scriptsresh-test.ps1 -Class com.autofit.ui.WhyThisWeightFlowTest`: `OK (1 test)`, log `docs/reports/test-runs/2026-11-22_2139-WhyThisWeightFlowTest.txt`.
+- androidTest `scripts\fresh-test.ps1 -Class com.autofit.ui.WhyThisWeightFlowTest`: `OK (1 test)`, log `docs/reports/test-runs/2026-11-22_2139-WhyThisWeightFlowTest.txt`.
 - Maestro `maestro/why-this-weight.yaml`: PASS (157 commands). Regression suite: `maestro/beginner-red-hold.yaml` **FAIL** (see below). Screenshots: `docs/reports/screens/why-this-weight/red-reason.png`, `based-on-expanded.png`.
 - Docs updated. `assembleDebug` was run by the fresh-test script (BUILD SUCCESSFUL).
 
