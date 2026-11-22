@@ -30,6 +30,10 @@ It comes from your resting heart rate versus your 7-day average (if you connect 
 
 New exercises have no suggested weight: enter a starting weight yourself.
 
+**Why this weight?** Under each exercise the coloured card gives one plain sentence on what changes and why, for example
+"Lighter today (-15%): your resting heart rate is 8% above your normal." Tap the card to see what it was based on: your last session
+for that exercise and the signal that set today's flag (heart rate, your check-in, or how hard last time was). Tap again to hide it.
+
 `[screenshot: workout screen]`  `[screenshot: summary]`
 
 ## 4. Swapping an exercise

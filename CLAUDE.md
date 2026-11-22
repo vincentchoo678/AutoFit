@@ -70,6 +70,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
   Exception (22 Nov): for beginners in simplified mode, a Red with no Red heart-rate reading (check-in or
   effort only) holds weight and reps instead of cutting, deload included; the flag and streak are saved as Red. The long-break rule applies to that
   hold as on Yellow.
+- Every prescription carries a ReasonCode; wording lives in presentation/ReasonText.kt. `rationale` is kept for existing tests; the screen shows the reason.
 - `consecutiveRedFlags` counts consecutive EVALUATIONS, not strictly consecutive calendar days. Intentional.
 - Readiness `reasoning` text is regenerated from stored numbers on read, not persisted verbatim. Intentional.
 - First-time exercises have no auto-computed weight; the user enters a starting weight manually.

@@ -466,3 +466,20 @@ study; the report must justify each one or cite a source.
   of the owner checklist; tests `PrescriptionCalloutTest` (readinessLine beginner hold), `TodayDeloadInsightTest`, `BeginnerRedHoldFlowTest`,
   `maestro/beginner-red-hold.yaml` (115 commands, passed on AutoFit_Fresh).
 - **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
+
+## 30. Why this weight (spec `docs/why-this-weight-spec.md`, 22 Nov)
+
+- **Proposal said:** every prescription carries a rationale sentence.
+- **Built:** every `OverloadRecommendation` now also carries a structured `PrescriptionReason` (`ReasonCode` + the numbers it needs +
+  modifiers CALIBRATION_PUSH / LOADABLE_SNAP / DEMO), set at the same place each rationale string is set; the field has no default, so a
+  missed branch is a compile error. `presentation/workout/ReasonText.kt` words it (`reasonText`, `basedOnText`, `readinessCauseOf`: the signal
+  that set today's flag, in the evaluator's worst-signal order). The Workout callout shows the plain sentence instead of the engineer-speak
+  rationale; tapping it expands "Based on: last session ... · today: ...". Simplified mode never shows RIR/e1RM/tier/baseline/surplus.
+  `rationale` and every number are unchanged.
+- **Beyond the spec list:** one extra code, BEGINNER_HOLD_TOP_OF_RANGE, for a beginner branch that cannot be reached today (kept so the
+  mapping stays exhaustive); a Red or long break on a re-based set keeps the Red/long-break code and carries the re-based facts, so the sentence
+  still says the weight is an estimate.
+- **Why:** the beta asks "did you understand why the app picked your weights, and did you trust them?". A coach says what changed, why and
+  what it was based on; a code per branch also lets tests check the reason branch by branch.
+- **Not changed:** Today's "Up next" card (it does not compute per-exercise prescriptions); note for later.
+- **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
