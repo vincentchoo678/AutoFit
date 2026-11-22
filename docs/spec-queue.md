@@ -9,12 +9,12 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 |---|------|--------|-------------------|---------------------|-------------|
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
-| 8 | workout-test-tags | running | — | — | no |
+| 8 | workout-test-tags | ready (RESUME at Stage 4; owner decision 22 Nov 23:40: option A, owner revokes AutoFit Health Connect permission on AutoFit_Fresh; see docs/workout-test-tags-followup-spec.md. Branch spec/workout-test-tags exists with code + unit + androidTest done; switch to it, do not recreate; start at Stage 4 verify: Maestro, regression -Quick, reviewer, report, ch5 note) | Health Connect shows "Not connected" on AutoFit_Fresh | Vincent: revoke HC permission on AutoFit_Fresh before the run | no |
 | 9 | maestro-smoke-suite | ready | workout-test-tags shipped | — | no |
-| 7 | done-as-planned | ready | — | — | no |
+| 7 | done-as-planned | ready (owner decision 22 Nov 23:40: option A, untouched tick saves RirSource.PLANNED via a touched flag; prescription readers unchanged. The "Decision" section of docs/done-as-planned-followup-spec.md overrides done-as-planned-spec.md §1/§2) | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
-| 10 | evidence-pack | ready | the specs above shipped or in review | — | no |
-| 11 | ui-ux-review | ready | the specs above shipped or in review | — | no |
+| 10 | evidence-pack | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |
+| 11 | ui-ux-review | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |
 | 1 | google-signin | blocked | Firebase Auth: Email/Password ON, enumeration protection ON, password policy and templates (google-signin-spec §6) | Vincent: Firebase console | yes |
 | 3 | api-proxy | blocked | Cloudflare account + new Claude API key with a spend limit | Vincent: accounts, key | yes |
 | 4 | adherence-review | blocked | api-proxy shipped (its spec makes an AI call via data/ai/; spec says "after the API-key proxy") | — | yes |

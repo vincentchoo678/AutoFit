@@ -136,6 +136,8 @@ Pre-approved (make the edit, then list each one in the report under "Pre-approve
 
 STOP and ask (do not edit) when an existing assertion about BEHAVIOUR would change: a number, a decision, an ordering, a flag, a
 saved value, or a test being removed or skipped.
+Exception, overnight runs only: `/ship-spec` OVERNIGHT AUTO-DECIDE may change a behaviour assertion or saved value on the spec branch
+(owner approval 22 Nov), logged under "Auto-decided changes" in the report; removing or skipping a test is still never allowed.
 
 Bug-fix specs: first add a regression test that FAILS on the current code, show that failure in the report, then fix.
 

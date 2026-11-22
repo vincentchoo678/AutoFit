@@ -26,4 +26,5 @@ VERDICT: CLEAN | FIX-NEEDED | STOP
 | # | Class | File:line | Finding | Suggested fix |
 Classes: must-fix (spec not met, rule broken, missing test, wrong number), should-fix (gap inside the spec's intent, e.g. a screen
 still shows old wording), note (style, later work). Use STOP when a fix would change behaviour beyond the spec or needs an owner
-decision; say why in one line under the table.
+decision; say why in one line under the table, then list the options (A, B, ...) and `RECOMMEND: <X> - <one-line reason>`
+(prefer the option that keeps the spec's intent and changes the least existing behaviour).

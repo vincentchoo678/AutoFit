@@ -17,6 +17,7 @@ STAGE 1 PLAN. Write a short plan (files, order, tests, risks) at the top of `doc
 `plan-review: yes`, print the plan and STOP for the owner's "go". Otherwise continue, unless a STOP condition applies: the spec
 conflicts with the code or CLAUDE.md; a Room schema change the spec does not mention; anything in data/ai/, model strings,
 local.properties, keys or the real-data emulator; an unclear spec; an existing behaviour assertion would change (CLAUDE.md §8).
+In OVERNIGHT mode, a STOP that is only a choice between options goes through OVERNIGHT AUTO-DECIDE below instead of stopping.
 
 STAGE 2 TESTS FIRST. Turn the spec's expected-numbers table and rules into JVM tests. Run them and record that they fail for the
 right reason. Commit: `git commit -m "<name>: failing tests"`.
@@ -39,13 +40,29 @@ STAGE 5 REVIEW. Use the `spec-reviewer` subagent with the spec path and branch. 
 the pr-review-toolkit agents for test coverage and silent failures on the diff.
 
 STAGE 6 FIX LOOP (max 2 rounds). Fix must-fix and should-fix findings that stay inside the spec's intent, re-run Stage 4, ask the
-reviewer again. If the verdict is STOP, or anything still fails after 2 rounds: write `docs/<name>-followup-spec.md` (draft), set the
+reviewer again. In OVERNIGHT mode a reviewer STOP that names options goes through OVERNIGHT AUTO-DECIDE (then one more fix
+round). If the verdict is STOP, or anything still fails after 2 rounds: write `docs/<name>-followup-spec.md` (draft), set the
 queue row to `stopped` with the reason, print the ship card with ✗, and STOP.
 
 STAGE 7 REPORT. Complete `docs/reports/<name>-report.md`: plan, changes, gate output, review findings and how each was handled,
 choices beyond the spec, could-not-verify, KMP rules line, Write-up (add the design-changes entry yourself). Write
 `docs/report/ch5-notes/<name>.md` (what was built, test counts, Maestro flow, 1-3 screenshot paths, 5-10 lines). Commit
 `<name>: report and docs`. Set the queue row to `review`.
+
+OVERNIGHT AUTO-DECIDE (overnight mode only; the owner approved this on 22 Nov: "execute whatever you recommend").
+When a STOP is a decision with two or more options that you can carry out yourself on the spec branch (spec premise conflicts with
+the code, unclear spec, an existing behaviour assertion or saved value would change, reviewer STOP needing an owner decision):
+1. Write `docs/<name>-followup-spec.md` with the conflict, options A/B/(C), and `Decision: AUTO-DECIDED (overnight) option <X>`
+   with a 2-3 line reason. Pick the option that keeps the spec's intent, changes the least existing behaviour, and is easiest
+   for the owner to reverse. If a sub-question would change prescription, readiness or load math beyond the spec, pick "no change".
+2. Carry it out and continue the pipeline; all gates still apply. Behaviour assertions you change go in the report under
+   "Auto-decided changes" (file:line, old -> new, why). Never delete or skip a test to pass.
+3. Queue row note: `auto-decided: <one line>`. Ship card "Open notes": `AUTO-DECIDED: <one line> (see followup spec)`.
+   The queue-log SHIP line gets `auto-decided` in its gates field; keep `SHIP` as the last field.
+Still a real STOP (never auto-decide): anything the owner must do outside the repo (Firebase/Cloudflare console, accounts, keys,
+emulator or Health Connect state, Pixel_8), the runner allow list or permissions, data/ai/, model strings, local.properties,
+a Room schema change the spec does not mention, moving math into the cloud path (CLAUDE.md §1), any `plan-review: yes` row,
+merging, pushing, or anything that cannot be undone by the owner not merging the branch.
 
 STAGE 8 SHIP CARD. Print exactly, then STOP and wait (the owner merges):
 SHIP CARD: <name>  branch spec/<name>
