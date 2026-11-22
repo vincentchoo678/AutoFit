@@ -6,9 +6,13 @@ import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PerformanceLog
+import com.autofit.domain.model.PrescriptionReason
+import com.autofit.domain.model.ReasonCode
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.ReasonModifier
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.model.RebasedFrom
+import kotlin.math.abs
 import kotlin.math.floor
 import java.util.Locale
 
@@ -41,7 +45,7 @@ fun prescribeBodyweightReps(
         ReadinessLevel.GREEN -> {
             val step = AutoFitConstants.BW_REP_STEP *
                 (if (surplus >= AutoFitConstants.BW_BONUS_REP_RIR_SURPLUS) 2 else 1)
-            upOrHold(lastReps, lastReps + step, ceiling, "Fully recovered.")
+            upOrHold(lastReps, lastReps + step, ceiling, "Fully recovered.", ReasonCode.BW_GREEN_REPS)
         }
 
         ReadinessLevel.YELLOW -> {
@@ -51,7 +55,8 @@ fun prescribeBodyweightReps(
                 lastReps,
                 if (met) lastReps + AutoFitConstants.BW_REP_STEP else lastReps,
                 ceiling,
-                if (met) "Moderate fatigue, target RIR met." else "Moderate fatigue and target RIR missed."
+                if (met) "Moderate fatigue, target RIR met." else "Moderate fatigue and target RIR missed.",
+                ReasonCode.BW_YELLOW
             )
         }
 
@@ -73,7 +78,12 @@ fun prescribeBodyweightReps(
                 } else {
                     "Fatigued this session. Reps reduced ${"%.0f".format(Locale.US, percent)}% to aid recovery."
                 },
-                basis = OverloadBasis.REPS
+                basis = OverloadBasis.REPS,
+                reason = if (deload) {
+                    PrescriptionReason(ReasonCode.BW_DELOAD, percent = percent, redStreak = consecutiveRedFlags)
+                } else {
+                    PrescriptionReason(ReasonCode.BW_RED, percent = percent)
+                }
             )
         }
     }
@@ -84,7 +94,7 @@ private fun scaledReps(reps: Int, factor: Float): Int =
     floor(reps * factor.toDouble() + 1e-4).toInt().coerceAtLeast(1)
 
 /** Green/Yellow: move to [wanted] but never past [ceiling]; already at the ceiling = top of range. */
-private fun upOrHold(lastReps: Int, wanted: Int, ceiling: Int, reason: String): OverloadRecommendation {
+private fun upOrHold(lastReps: Int, wanted: Int, ceiling: Int, reason: String, code: ReasonCode): OverloadRecommendation {
     val topOfRange = lastReps >= ceiling
     val target = if (topOfRange) ceiling else minOf(wanted, ceiling)
     val type = if (target > lastReps) OverloadActionType.INCREASE_REPS else OverloadActionType.MAINTAIN
@@ -99,7 +109,12 @@ private fun upOrHold(lastReps: Int, wanted: Int, ceiling: Int, reason: String): 
             else -> "$reason Reps held."
         },
         basis = OverloadBasis.REPS,
-        topOfRange = topOfRange
+        topOfRange = topOfRange,
+        reason = if (topOfRange) {
+            PrescriptionReason(ReasonCode.BW_TOP_OF_RANGE, repMax = ceiling)
+        } else {
+            PrescriptionReason(code, targetReps = target)
+        }
     )
 }
 
@@ -165,7 +180,8 @@ class PrescribeOverloadUseCase(
                     recommendedReps = previousSets.maxOf { it.reps },
                     percentChange = 0f,
                     rationale = longBreakHoldText(daysSinceLast),
-                    topOfRange = false
+                    topOfRange = false,
+                    reason = PrescriptionReason(ReasonCode.BW_LONG_BREAK_HOLD, days = daysSinceLast)
                 )
             }
             return reps
@@ -223,7 +239,8 @@ class PrescribeOverloadUseCase(
                 recommendedWeightKg = base.lastWeightKg,
                 recommendedReps = base.lastReps,
                 percentChange = 0f,
-                rationale = "Last time was harder than planned: same weight today."
+                rationale = "Last time was harder than planned: same weight today.",
+                reason = PrescriptionReason(ReasonCode.OVERSHOOT_HOLD)
             )
         } else weightedResult
         // Calibration (after the readiness and overshoot rules, before the long break and rounding). Overshoot-hold
@@ -235,10 +252,12 @@ class PrescribeOverloadUseCase(
                 recommendedWeightKg = base.lastWeightKg,
                 recommendedReps = base.lastReps,
                 percentChange = 0f,
-                rationale = "Recent targets were missed, so the weight is held today."
+                rationale = "Recent targets were missed, so the weight is held today.",
+                reason = PrescriptionReason(ReasonCode.CALIBRATION_HOLD)
             )
             calibration == Calibration.PUSH -> readinessResult.copy(
-                rationale = "${readinessResult.rationale} Recent sets were easy, so a slightly bigger step."
+                rationale = "${readinessResult.rationale} Recent sets were easy, so a slightly bigger step.",
+                reason = readinessResult.reason.copy(modifiers = readinessResult.reason.modifiers + ReasonModifier.CALIBRATION_PUSH)
             )
             else -> readinessResult
         }
@@ -273,10 +292,13 @@ class PrescribeOverloadUseCase(
                 loadableWeights(loadable.barKg, loadable.platesKg, baseKg + 1e-3).lastOrNull()?.toFloat()
             } else null
             val kg = heldEstimateKg ?: toLoadableBarbellWeight(result.actionType, rawTarget, baseKg, loadable)
+            // Same threshold as the callout's "Rounded to ..." note, so the words and the modifier always agree.
+            val snapped = abs(kg - result.recommendedWeightKg) > AutoFitConstants.LOADABLE_NOTE_THRESHOLD_KG
             result.copy(
                 recommendedWeightKg = kg,
                 percentChange = actualPercentChange(kg, baseKg),
-                computedWeightKg = result.recommendedWeightKg
+                computedWeightKg = result.recommendedWeightKg,
+                reason = if (snapped) result.reason.copy(modifiers = result.reason.modifiers + ReasonModifier.LOADABLE_SNAP) else result.reason
             )
         }
         if (reference == null) return finished
@@ -310,7 +332,8 @@ class PrescribeOverloadUseCase(
                 recommendedWeightKg = held.weightKg,
                 recommendedReps = held.reps,
                 percentChange = 0f,
-                rationale = longBreakHoldText(days)
+                rationale = longBreakHoldText(days),
+                reason = PrescriptionReason(ReasonCode.LONG_BREAK_HOLD, days = days)
             )
         }
         // Never above the held weight, even when a large step rounds up.
@@ -325,7 +348,15 @@ class PrescribeOverloadUseCase(
             // The REAL change after rounding (40 -> 36.25 is -9.4%), like the barbell path, so the card never overstates it.
             percentChange = actualPercentChange(reduced, held.weightKg),
             // A re-based sentence stays (the card says why the weight is an estimate); the break sentence follows it.
-            rationale = if (wasRebased) "${result.rationale} ${longBreakReduceText(days)}" else longBreakReduceText(days)
+            rationale = if (wasRebased) "${result.rationale} ${longBreakReduceText(days)}" else longBreakReduceText(days),
+            // A re-based set keeps its facts, so the sentence can still say the weight is an estimate.
+            reason = PrescriptionReason(
+                ReasonCode.LONG_BREAK_REDUCE,
+                percent = actualPercentChange(reduced, held.weightKg),
+                days = days,
+                repMin = result.reason.repMin, repMax = result.reason.repMax,
+                rebasedFromKg = result.reason.rebasedFromKg, rebasedFromReps = result.reason.rebasedFromReps
+            )
         )
     }
 
@@ -352,7 +383,8 @@ class PrescribeOverloadUseCase(
                 recommendedWeightKg = base.lastWeightKg,
                 recommendedReps = base.lastReps + 1,
                 percentChange = 0f,
-                rationale = "Fully recovered. The next weight step is too big a jump, so add one rep first."
+                rationale = "Fully recovered. The next weight step is too big a jump, so add one rep first.",
+                reason = PrescriptionReason(ReasonCode.GREEN_REP_STEP)
             )
         }
         val kg = base.lastWeightKg + step
@@ -360,7 +392,8 @@ class PrescribeOverloadUseCase(
             recommendedWeightKg = kg,
             recommendedReps = repMin,
             percentChange = actualPercentChange(kg, base.lastWeightKg),
-            rationale = "Fully recovered and at the top of the rep range: one weight step up, reps back to $repMin."
+            rationale = "Fully recovered and at the top of the rep range: one weight step up, reps back to $repMin.",
+            reason = PrescriptionReason(ReasonCode.GREEN_WEIGHT_STEP, repMin = repMin)
         )
     }
 
@@ -378,7 +411,8 @@ class PrescribeOverloadUseCase(
             result.copy(
                 actionType = OverloadActionType.MAINTAIN,
                 recommendedReps = log.lastReps,
-                rationale = "Moderate fatigue: weight and reps held at the top of the range."
+                rationale = "Moderate fatigue: weight and reps held at the top of the range.",
+                reason = PrescriptionReason(ReasonCode.YELLOW_HOLD_TOP_OF_RANGE, repMax = repMax)
             )
         } else result
 
@@ -414,7 +448,11 @@ class PrescribeOverloadUseCase(
         val from = RebasedFrom(log.lastWeightKg, log.lastReps)
         if (readiness == ReadinessLevel.RED) {
             val reduced = weighted(rebased, readiness, step)
-            return reduced.copy(rationale = "$why ${reduced.rationale}", rebasedFrom = from)
+            return reduced.copy(
+                rationale = "$why ${reduced.rationale}",
+                rebasedFrom = from,
+                reason = reduced.reason.copy(rebasedFromKg = log.lastWeightKg, rebasedFromReps = log.lastReps, repMin = repMin, repMax = repMax)
+            )
         }
         return OverloadRecommendation(
             actionType = OverloadActionType.MAINTAIN,
@@ -422,7 +460,11 @@ class PrescribeOverloadUseCase(
             recommendedReps = rebased.lastReps,
             percentChange = 0f,
             rationale = why,
-            rebasedFrom = from
+            rebasedFrom = from,
+            reason = PrescriptionReason(
+                ReasonCode.REBASED, repMin = repMin, repMax = repMax,
+                rebasedFromKg = log.lastWeightKg, rebasedFromReps = log.lastReps
+            )
         )
     }
 

@@ -5,6 +5,8 @@ import com.autofit.domain.model.EffortTap
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.PrescriptionReason
+import com.autofit.domain.model.ReasonCode
 import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.model.effortFromRir
 import kotlin.math.roundToInt
@@ -66,21 +68,23 @@ fun prescribeBeginner(
     val allHigh = sets.all { it.reps >= repMax }
     val allLow = minReps >= repMin
 
-    fun rec(type: OverloadActionType, kg: Float, reps: Int, percent: Float, why: String) = OverloadRecommendation(
-        actionType = type, recommendedWeightKg = kg, recommendedReps = reps, percentChange = percent, rationale = why
+    fun rec(type: OverloadActionType, kg: Float, reps: Int, percent: Float, why: String, reason: PrescriptionReason) = OverloadRecommendation(
+        actionType = type, recommendedWeightKg = kg, recommendedReps = reps, percentChange = percent, rationale = why, reason = reason
     )
 
     // WHY: a self-reported bad day is a weak signal for a novice; no increase, but no cut that erases progress either.
     if (readiness == ReadinessLevel.RED) {
         return rec(
             OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,
-            "You're not feeling your best today, so weight and reps stay the same."
+            "You're not feeling your best today, so weight and reps stay the same.",
+            PrescriptionReason(ReasonCode.BEGINNER_RED_HOLD)
         )
     }
     if (readiness == ReadinessLevel.YELLOW && hasRealSignal) {
         return rec(
             OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,
-            "Moderate fatigue today. Weight and reps held."
+            "Moderate fatigue today. Weight and reps held.",
+            PrescriptionReason(ReasonCode.BEGINNER_YELLOW_HOLD)
         )
     }
     val hard = lastEffort == EffortTap.HARD
@@ -89,7 +93,10 @@ fun prescribeBeginner(
         val kg = if (raised > topKg) raised else topKg + step // never "increase" to the same number on tiny loads
         return rec(
             OverloadActionType.INCREASE_LOAD, kg, repMin, AutoFitConstants.BEGINNER_LOAD_STEP_PCT,
-            "Every set reached $repMax reps. Load up ${AutoFitConstants.BEGINNER_LOAD_STEP_PCT.toInt()}%, reps back to $repMin."
+            "Every set reached $repMax reps. Load up ${AutoFitConstants.BEGINNER_LOAD_STEP_PCT.toInt()}%, reps back to $repMin.",
+            PrescriptionReason(
+                ReasonCode.BEGINNER_LOAD_UP, percent = AutoFitConstants.BEGINNER_LOAD_STEP_PCT, repMin = repMin, repMax = repMax
+            )
         )
     }
     if (allLow) {
@@ -101,9 +108,21 @@ fun prescribeBeginner(
             raisedReps -> "Every set reached at least $repMin reps. Same weight, aim for $target reps."
             else -> "Same weight, keep working at $repMax reps."
         }
-        return rec(if (raisedReps) OverloadActionType.INCREASE_REPS else OverloadActionType.MAINTAIN, topKg, target, 0f, why)
+        // The last branch of `why` ("keep working at repMax") cannot be reached today (allHigh would have loaded up unless hard),
+        // but it still needs a code of its own so the mapping stays exhaustive.
+        val code = when {
+            hard -> ReasonCode.BEGINNER_HOLD_HARD
+            raisedReps -> ReasonCode.BEGINNER_ADD_REP
+            else -> ReasonCode.BEGINNER_HOLD_TOP_OF_RANGE
+        }
+        return rec(
+            if (raisedReps) OverloadActionType.INCREASE_REPS else OverloadActionType.MAINTAIN, topKg, target, 0f, why,
+            PrescriptionReason(code, repMin = repMin, repMax = repMax, targetReps = target.takeIf { raisedReps })
+        )
     }
-    return rec(OverloadActionType.MAINTAIN, topKg, repMin, 0f, "Not every set reached $repMin reps. Same weight, work back up to $repMin reps.")
+    return rec(OverloadActionType.MAINTAIN, topKg, repMin, 0f, "Not every set reached $repMin reps. Same weight, work back up to $repMin reps.",
+        PrescriptionReason(ReasonCode.BEGINNER_HOLD_MISSED, repMin = repMin, repMax = repMax)
+    )
 }
 
 /**

@@ -3,6 +3,8 @@ package com.autofit.domain.overload
 import com.autofit.domain.common.AutoFitConstants
 import com.autofit.domain.model.OverloadActionType
 import com.autofit.domain.model.OverloadRecommendation
+import com.autofit.domain.model.PrescriptionReason
+import com.autofit.domain.model.ReasonCode
 import com.autofit.domain.model.PerformanceLog
 import com.autofit.domain.model.ProgressionTier
 import com.autofit.domain.model.ReadinessLevel
@@ -67,7 +69,8 @@ class CalculateProgressiveOverloadUseCase {
             recommendedReps = log.lastReps,
             percentChange = percent,
             rationale = "Fully recovered. Load increased ${"%.1f".format(Locale.US, percent)}% " +
-                "(${log.experienceLevel.progressionTier().name.lowercase()} baseline + RIR surplus bonus)."
+                "(${log.experienceLevel.progressionTier().name.lowercase()} baseline + RIR surplus bonus).",
+            reason = PrescriptionReason(ReasonCode.GREEN_INCREASE, percent = percent, rirSurplus = rirSurplus)
         )
     }
 
@@ -79,7 +82,8 @@ class CalculateProgressiveOverloadUseCase {
                 recommendedReps = log.lastReps + 1,
                 percentChange = 0f,
                 rationale = "Moderate fatigue, but target RIR was still met. Weight held, " +
-                    "volume nudged with +1 rep instead of increasing load."
+                    "volume nudged with +1 rep instead of increasing load.",
+                reason = PrescriptionReason(ReasonCode.YELLOW_ADD_REP)
             )
         } else {
             OverloadRecommendation(
@@ -87,7 +91,8 @@ class CalculateProgressiveOverloadUseCase {
                 recommendedWeightKg = log.lastWeightKg,
                 recommendedReps = log.lastReps,
                 percentChange = 0f,
-                rationale = "Moderate fatigue and target RIR was missed. Weight and reps held flat."
+                rationale = "Moderate fatigue and target RIR was missed. Weight and reps held flat.",
+                reason = PrescriptionReason(ReasonCode.YELLOW_HOLD)
             )
         }
     }
@@ -120,6 +125,11 @@ class CalculateProgressiveOverloadUseCase {
                     "${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}% of prior reps."
             } else {
                 "Fatigued this session. Load reduced ${"%.0f".format(Locale.US, percent)}% to aid recovery."
+            },
+            reason = if (isDeload) {
+                PrescriptionReason(ReasonCode.DELOAD, percent = percent, redStreak = log.consecutiveRedFlags)
+            } else {
+                PrescriptionReason(ReasonCode.RED_REDUCE, percent = percent)
             }
         )
     }

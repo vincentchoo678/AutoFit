@@ -87,8 +87,7 @@ data class OverloadRecommendation(
     /** Weighted path only: the reference set's weight the rule worked from (the card's "previous"). Null = last set. */
     val referenceKg: Float? = null,
     /** Why this prescription is what it is (data; words are in presentation/ReasonText.kt). */
-    // TEMP (stage 2 only): the default is removed in stage 3 so a missed branch is a compile error.
-    val reason: PrescriptionReason = PrescriptionReason(ReasonCode.GREEN_INCREASE)
+    val reason: PrescriptionReason
 )
 
 /** The real last set (outside the rep range) that a re-based prescription was estimated from. */
