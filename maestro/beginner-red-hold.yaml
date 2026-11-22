@@ -206,7 +206,8 @@ env:
 - tapOn: "Add \\(1\\)"
 - waitForAnimationToEnd
 - assertVisible: "Same as last time: 40.*"
-- assertVisible: "You're not feeling your best today.*"
+# why-this-weight spec 2.2 (BEGINNER_RED_HOLD) prefixes the reason: "Same weight and reps: you're not feeling your best today."
+- assertVisible: ".*you're not feeling your best today.*"
 - assertVisible: "Red, holding weights today"
 - assertNotVisible: "Red, deload"
 - assertVisible:

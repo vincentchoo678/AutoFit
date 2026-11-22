@@ -1,0 +1,260 @@
+# why-this-weight: owner checklist (docs/why-this-weight-spec.md section 5) as one flow.
+# Run on AutoFit_Fresh ONLY (check `adb devices` + `adb -s <serial> emu avd name` first). Never clearState: works on top of
+# existing data. No AI generation: profile changes always choose "Keep current routine".
+#
+# Differences from the written checklist (see the Write-up in the report):
+#  - Demo mode prefixes every reason with "Demo: " (spec 2.2, DEMO modifier). Steps 1-3 accept the prefix via "(Demo: )?".
+#  - Step 1 expects "Based on: last session ..." after tapping the callout (spec 2.3). The tap target is the reason text.
+#  - Step 4 check-in: "Run down" is answered at the sheet only if it is still asked today (optional tap).
+#  - Step 4 asserts no "RIR" anywhere on the workout screen (Some experience).
+appId: com.autofit
+---
+- launchApp
+- waitForAnimationToEnd
+
+# Leftover workout from an earlier run (the app may reopen on it): leave it and discard (test emulator only).
+- runFlow:
+    when:
+      visible: "Quick workout"
+    commands:
+      - tapOn: "Back"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Discard"
+          optional: true
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Workout in progress"
+    commands:
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Discard"
+          optional: true
+      - waitForAnimationToEnd
+
+# ---- Setup: profile = Consistent (the Red / Yellow / Green prescriptions below are the Consistent ones)
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Consistent"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "Consistent"
+
+# ---- Step 1: Demo Green. Reason starts "Up", mentions recovery; tap it: "Based on: last session ..."
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Demo mode"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "Green"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Run down"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: "Machine Chest Press"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: "Machine Chest Press"
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "(Demo: )?Up .*recovered.*"
+- tapOn: "(Demo: )?Up .*recovered.*"
+- waitForAnimationToEnd
+- assertVisible: "Based on: last session.*"
+- takeScreenshot: why-this-weight-step1-based-on
+
+# ---- Step 2: Demo Yellow. Reason starts "Same weight"
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Demo mode"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "Yellow"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Run down"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: "Machine Chest Press"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: "Machine Chest Press"
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "(Demo: )?Same weight.*"
+
+# ---- Step 3: Demo Red. Reason starts "Lighter today (-15%)" and names the resting heart rate
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Demo mode"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "Red"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Run down"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: "Machine Chest Press"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: "Machine Chest Press"
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "(Demo: )?Lighter today \\(.15%\\).*resting heart rate.*"
+- takeScreenshot: why-this-weight-step3-red-reason
+
+# ---- Step 4: clear demo. Some experience: "Run down" reason, and no "RIR" anywhere
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Demo mode"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "Off"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Some experience"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "Some.*"
+- tapOn: "Today"
+- waitForAnimationToEnd
+- tapOn: "Start an empty workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Run down"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- tapOn: "Search"
+- inputText: "Machine Chest Press"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: "Machine Chest Press"
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd
+- assertVisible: "Same weight and reps: you're not feeling your best today.*"
+- assertNotVisible: ".*RIR.*"
+
+# ---- Step 5: back to Consistent, demo already cleared
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- tapOn: "Consistent"
+- scrollUntilVisible:
+    element: "Save.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "Consistent"
