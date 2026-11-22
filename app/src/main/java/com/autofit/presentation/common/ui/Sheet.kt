@@ -16,11 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.autofit.presentation.theme.AutoFitTheme
 
 /** White bottom sheet: 24 dp top corners, 32x4 dp #D8D8D8 handle, Ink 40% scrim. */
-@OptIn(ExperimentalMaterial3Api::class)
+// A sheet is its own window, so the root testTagsAsResourceId flag does not reach it: set it here too (ids only, no visible change).
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AutoFitSheet(
     onDismiss: () -> Unit,
@@ -41,7 +44,7 @@ fun AutoFitSheet(
         },
         content = {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                Modifier.semantics { testTagsAsResourceId = true }.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 content = content
             )
         }

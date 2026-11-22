@@ -64,9 +64,11 @@ appId: com.autofit
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Demo mode"
+    element:
+      id: "demo_green"
     direction: DOWN
     timeout: 15000
+- scroll
 - tapOn:
     id: "demo_green"
 - waitForAnimationToEnd
@@ -112,9 +114,11 @@ appId: com.autofit
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Demo mode"
+    element:
+      id: "demo_yellow"
     direction: DOWN
     timeout: 15000
+- scroll
 - tapOn:
     id: "demo_yellow"
 - waitForAnimationToEnd
@@ -155,9 +159,11 @@ appId: com.autofit
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Demo mode"
+    element:
+      id: "demo_red"
     direction: DOWN
     timeout: 15000
+- scroll
 - tapOn:
     id: "demo_red"
 - waitForAnimationToEnd
@@ -199,9 +205,11 @@ appId: com.autofit
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Demo mode"
+    element:
+      id: "demo_off"
     direction: DOWN
     timeout: 15000
+- scroll
 - tapOn:
     id: "demo_off"
 - waitForAnimationToEnd
