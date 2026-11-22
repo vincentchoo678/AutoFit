@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,6 +31,13 @@ enum class MainTab(val label: String, val icon: ImageVector) {
     ROUTINE("Routine", Icons.AutoMirrored.Filled.List),
     HISTORY("History", Icons.Filled.DateRange),
     PROFILE("Profile", Icons.Filled.Person)
+}
+
+private fun MainTab.testTag(): String = when (this) {
+    MainTab.TODAY -> TestTags.NAV_TODAY
+    MainTab.ROUTINE -> TestTags.NAV_ROUTINE
+    MainTab.HISTORY -> TestTags.NAV_HISTORY
+    MainTab.PROFILE -> TestTags.NAV_PROFILE
 }
 
 /** White bar, 1 dp Divider on top, no indicator pill. Selected = Ink icon + Ink SemiBold 12 sp label. */
@@ -64,7 +73,7 @@ fun AutoFitBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                         unselectedTextColor = AutoFitTheme.colors.TextSecondary,
                         indicatorColor = Color.Transparent
                     ),
-                    modifier = Modifier
+                    modifier = Modifier.testTag(tab.testTag())
                 )
             }
         }

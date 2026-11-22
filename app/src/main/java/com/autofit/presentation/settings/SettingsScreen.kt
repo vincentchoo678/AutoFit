@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.autofit.presentation.common.ui.TextAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -350,6 +352,7 @@ fun SettingsContent(
             Switch(
                 checked = settings.showRirAdvanced,
                 onCheckedChange = onShowRirAdvanced,
+                modifier = Modifier.testTag(TestTags.SETTINGS_SHOW_RIR),
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
                     uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,

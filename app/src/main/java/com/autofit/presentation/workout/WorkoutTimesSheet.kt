@@ -27,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -187,8 +189,8 @@ fun FinishWorkoutSheet(
             }
             Text("Time", style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceChip("Automatic", selected = !manual, onClick = { manual = false })
-                ChoiceChip("Set manually", selected = manual, onClick = { manual = true })
+                ChoiceChip("Automatic", selected = !manual, onClick = { manual = false }, modifier = Modifier.testTag(TestTags.FINISH_SHEET_AUTOMATIC))
+                ChoiceChip("Set manually", selected = manual, onClick = { manual = true }, modifier = Modifier.testTag(TestTags.FINISH_SHEET_MANUAL))
             }
             if (manual) {
                 ManualTimeFields(
@@ -201,9 +203,13 @@ fun FinishWorkoutSheet(
             PrimaryButton(
                 "Finish",
                 onClick = { onFinish(if (manual) manualTimes else null) },
-                enabled = !manual || error == null
+                enabled = !manual || error == null,
+                modifier = Modifier.testTag(TestTags.FINISH_SHEET_FINISH)
             )
-            TextAction("Keep training", onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally))
+            TextAction(
+                "Keep training", onClick = onDismiss,
+                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(TestTags.FINISH_SHEET_KEEP)
+            )
         }
     }
 }

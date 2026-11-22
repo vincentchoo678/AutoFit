@@ -49,11 +49,10 @@ object TestTags {
     const val READINESS_DELOAD_CARD = "readiness_deload_card"
     const val READINESS_PRIMARY = "readiness_primary"
 
-    // ---- Bottom navigation
+    // ---- Bottom navigation (the real tabs are Today, Routine, History, Profile; there is no Progress tab)
     const val NAV_TODAY = "nav_today"
-    const val NAV_ROUTINES = "nav_routines"
+    const val NAV_ROUTINE = "nav_routine"
     const val NAV_HISTORY = "nav_history"
-    const val NAV_PROGRESS = "nav_progress"
     const val NAV_PROFILE = "nav_profile"
 
     // ---- Profile edit
@@ -77,7 +76,7 @@ object TestTags {
         TODAY_CHECKIN_FRESH, TODAY_CHECKIN_TIRED, TODAY_CHECKIN_RUNDOWN,
         TODAY_READINESS, TODAY_READINESS_HEADLINE, TODAY_UPNEXT, TODAY_START_UPNEXT, TODAY_START_EMPTY,
         READINESS_HEADLINE, READINESS_DELOAD_CARD, READINESS_PRIMARY,
-        NAV_TODAY, NAV_ROUTINES, NAV_HISTORY, NAV_PROGRESS, NAV_PROFILE,
+        NAV_TODAY, NAV_ROUTINE, NAV_HISTORY, NAV_PROFILE,
         PROFILE_SAVE, SETTINGS_SHOW_RIR
     ) +
         listOf("new", "some", "returning", "consistent").map(::profileLevel) +

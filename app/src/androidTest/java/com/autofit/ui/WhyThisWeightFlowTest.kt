@@ -168,7 +168,7 @@ class WhyThisWeightFlowTest {
         compose.onNodeWithText("Demo: ", substring = true).assertExists()
         // Collapsed by default.
         assertTrue(compose.onAllNodesWithText("Based on:", substring = true).fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("why_this_weight").performClick()
+        compose.onNodeWithTag("workout_ex_1_callout").performClick()
         compose.onNodeWithText("Based on:", substring = true).assertExists()
     }
 

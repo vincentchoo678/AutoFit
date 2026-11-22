@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.unit.dp
 import com.autofit.domain.readiness.DemoScenario
 import com.autofit.domain.readiness.PreviewCell
@@ -34,7 +36,10 @@ fun DemoModeSection(demo: DemoModeUi) {
         Text("Demo mode", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DemoScenario.entries.forEach { s ->
-                ChoiceChip(s.label, selected = demo.selected == s, onClick = { demo.onSelect(s) })
+                ChoiceChip(
+                    s.label, selected = demo.selected == s, onClick = { demo.onSelect(s) },
+                    modifier = Modifier.testTag(TestTags.demo(s.name.lowercase()))
+                )
             }
         }
         Text(

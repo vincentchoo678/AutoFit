@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -156,7 +158,7 @@ fun ReadinessContent(
             val level = assessment.level
             StateCard(level, assessment)
             if (assessment.isDeload && !(LocalSimplifiedMode.current && assessment.redFromSelfReportOnly)) {
-                AppCard {
+                AppCard(Modifier.testTag(TestTags.READINESS_DELOAD_CARD)) {
                     Text(deloadVolumeTitle(), style = MaterialTheme.typography.titleMedium)
                     Text(
                         deloadExplanation(),
@@ -189,7 +191,8 @@ fun ReadinessContent(
 
             PrimaryButton(
                 if (assessment.isDeload && !(LocalSimplifiedMode.current && assessment.redFromSelfReportOnly)) "Start deload session" else "Choose today's workout",
-                onClick = onChooseWorkout
+                onClick = onChooseWorkout,
+                modifier = Modifier.testTag(TestTags.READINESS_PRIMARY)
             )
 
             if (state.isFallbackModeEnabled) {
@@ -292,7 +295,7 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
             stateHeadline(level),
             style = MaterialTheme.typography.headlineMedium,
             color = level.flagColor(),
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier.padding(top = 16.dp).testTag(TestTags.READINESS_HEADLINE)
         )
         // What it means for loads today: the same line Today shows (replaces the separate prescription card).
         Text(

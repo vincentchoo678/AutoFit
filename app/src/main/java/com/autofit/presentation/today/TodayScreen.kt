@@ -38,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -218,7 +220,7 @@ fun TodayContent(
         if (state.profileNeedsInfo) ProfileQuestionCard(state.missingAge, state.missingActivity, onSaveProfileAnswers)
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate, onCheckIn)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
-        TextAction("Start an empty workout", onClick = onStartEmptyWorkout)
+        TextAction("Start an empty workout", onClick = onStartEmptyWorkout, modifier = Modifier.testTag(TestTags.TODAY_START_EMPTY))
         state.errorMessage?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
         state.week?.let { WeekSection(it, state.streakWeeks, state.cardioDoneMin, state.cardioPlannedMin) }
         InsightsSection(state.insights)
@@ -285,11 +287,15 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
         FlagCard(
             a.level,
             Modifier
+                .testTag(TestTags.TODAY_READINESS)
                 .clip(CardShape)
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = cardDescription }
         ) {
-            Text(stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor())
+            Text(
+                stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor(),
+                modifier = Modifier.testTag(TestTags.TODAY_READINESS_HEADLINE)
+            )
             Text(
                 prescription,
                 style = MaterialTheme.typography.bodyLarge,
@@ -299,7 +305,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
             if (state.canEditCheckIn) {
                 Text("How do you feel today?", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 // Chips are their own click targets: tapping one answers, it does not open Readiness.
-                com.autofit.presentation.common.ui.CheckInChips(selected = a.checkIn, onSelect = onCheckIn)
+                com.autofit.presentation.common.ui.CheckInChips(selected = a.checkIn, onSelect = onCheckIn, onToday = true)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextAction("See details", onClick = onOpen)
@@ -313,7 +319,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
 
 @Composable
 private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnother: () -> Unit) {
-    InkCard {
+    InkCard(Modifier.testTag(TestTags.TODAY_UPNEXT)) {
         Text("Up next", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.InkCardCaption)
         val next = state.upNext
         if (next == null) {
@@ -340,7 +346,7 @@ private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnot
             onClick = onStart,
             shape = RoundedCornerShape(25.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AutoFitTheme.colors.OnInkCard, contentColor = AutoFitTheme.colors.InkCard),
-            modifier = Modifier.fillMaxWidth().height(50.dp)
+            modifier = Modifier.fillMaxWidth().height(50.dp).testTag(TestTags.TODAY_START_UPNEXT)
         ) { Text("Start workout", style = MaterialTheme.typography.labelLarge) }
         TextAction("Choose another day", color = AutoFitTheme.colors.OnInkCard, onClick = onChooseAnother)
     }

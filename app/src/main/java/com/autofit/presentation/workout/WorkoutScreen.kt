@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.semantics.Role
 import com.autofit.domain.overload.SetAdjustment
 import androidx.compose.ui.semantics.contentDescription
@@ -420,7 +421,7 @@ fun WorkoutBody(
                     modifier = Modifier.padding(start = 4.dp, end = 8.dp)
                 )
             }
-            TextAction("Finish", onClick = actions.onFinish, enabled = state.canFinish)
+            TextAction("Finish", onClick = actions.onFinish, enabled = state.canFinish, modifier = Modifier.testTag(TestTags.WORKOUT_FINISH))
             }
         }
 
@@ -437,7 +438,7 @@ fun WorkoutBody(
             StatusDotLine(
                 text = readinessLine(state.readinessLevel, state.readinessHasData, state.readinessIsDeload, state.readinessBeginnerHold),
                 dotColor = state.readinessLevel.flagColor(),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).testTag(TestTags.WORKOUT_READINESS_LINE)
             )
         }
 
@@ -526,7 +527,7 @@ fun WorkoutBody(
                 }
                 item {
                     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SecondaryButton("Add exercises", onClick = actions.onAddExercises)
+                        SecondaryButton("Add exercises", onClick = actions.onAddExercises, modifier = Modifier.testTag(TestTags.WORKOUT_ADD))
                         if (state.editMode) {
                             if (!state.saveEnabled) {
                                 Text(EDIT_NEEDS_A_SET, style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.TextSecondary)
@@ -668,6 +669,7 @@ private fun ExerciseBlock(
 
     Column(
         Modifier
+            .testTag(TestTags.workoutEx(position))
             .fillMaxWidth()
             .border(BorderStroke(1.dp, AutoFitTheme.colors.Divider), RoundedCornerShape(14.dp))
             .padding(16.dp),
@@ -727,7 +729,7 @@ private fun ExerciseBlock(
 
         // Prescription and target belong to a live session; a finished workout being edited has neither.
         if (!editMode) {
-            PrescriptionBox(state, isBodyweight, readiness, simplified, cause, demo, onUseStartingWeight)
+            PrescriptionBox(state, position, isBodyweight, readiness, simplified, cause, demo, onUseStartingWeight)
 
             // Set-adjust: nothing changes without a tap on Apply.
             state.setAdjust?.let { SetAdjustPrompt(it.adjustment, onApplySetAdjust, onDismissSetAdjust) }
@@ -756,6 +758,7 @@ private fun ExerciseBlock(
                         isNext = row.setNumber == nextSetNumber,
                         canDelete = state.rows.size > 1,
                         showRir = !simplified,
+                        exercisePosition = position,
                         editable = editMode,
                         // Live session, weighted exercises only: edit mode and bodyweight keep their blank weights.
                         ghostSource = if (editMode || isBodyweight) null else ghostSourceFor(state.rows, row.setNumber),
@@ -779,7 +782,7 @@ private fun ExerciseBlock(
             }
         }
 
-        if (effortRowVisible) EffortRow(selected = state.effortTap, onTap = onEffortTap)
+        if (effortRowVisible) EffortRow(selected = state.effortTap, onTap = onEffortTap, position = position)
 
         TextAction(if (editMode) "+ Add set" else addSetLabel(state.restSeconds), onClick = onAddSet)
     }
@@ -823,6 +826,7 @@ private fun PlateauNote(onSwap: () -> Unit, onNotNow: () -> Unit) {
 @Composable
 private fun PrescriptionBox(
     state: ActiveExerciseUiState,
+    position: Int,
     isBodyweight: Boolean,
     readiness: ReadinessLevel,
     simplified: Boolean,
@@ -841,7 +845,7 @@ private fun PrescriptionBox(
     // Collapsed by default; rememberSaveable so it survives rotation. Keyed by exercise so each card has its own.
     var expanded by rememberSaveable(state.exercise.id) { mutableStateOf(false) }
     when (callout) {
-        is PrescriptionCallout.Neutral -> AppCard {
+        is PrescriptionCallout.Neutral -> AppCard(Modifier.testTag(TestTags.workoutExCallout(position))) {
             Text(callout.text, style = MaterialTheme.typography.titleSmall)
             // Nothing is prefilled without this tap.
             if (callout.hasSuggestion) {
@@ -855,11 +859,11 @@ private fun PrescriptionBox(
             val canExpand = reasonDetail != null
             FlagCard(
                 level,
-                modifier = if (canExpand) {
-                    Modifier
-                        .testTag("why_this_weight")
-                        .clickable(onClickLabel = "Show what this is based on") { expanded = !expanded }
-                } else Modifier
+                // One id per node: this replaces the old "why_this_weight" tag (androidTest updated to match).
+                modifier = Modifier.testTag(TestTags.workoutExCallout(position)).then(
+                    if (canExpand) Modifier.clickable(onClickLabel = "Show what this is based on") { expanded = !expanded }
+                    else Modifier
+                )
             ) {
                 StatusDotLine(
                     text = callout.title,
@@ -871,7 +875,7 @@ private fun PrescriptionBox(
                     callout.detail,
                     style = MaterialTheme.typography.bodyMedium,
                     color = AutoFitTheme.colors.TextBody,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 4.dp).testTag(TestTags.workoutExReason(position))
                 )
                 callout.note?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
@@ -1032,6 +1036,7 @@ private fun SwipeableSetRow(
     isNext: Boolean,
     canDelete: Boolean,
     showRir: Boolean,
+    exercisePosition: Int,
     editable: Boolean,
     ghostSource: SetRowUiState?,
     onDelete: () -> Unit,
@@ -1065,7 +1070,8 @@ private fun SwipeableSetRow(
     ) {
         Box(Modifier.background(AutoFitTheme.colors.Surface)) {
             SetRow(
-                row = row, isNext = isNext, showRir = showRir, editable = editable, ghostSource = ghostSource,
+                row = row, isNext = isNext, showRir = showRir, exercisePosition = exercisePosition,
+                editable = editable, ghostSource = ghostSource,
                 onFieldChanged = onFieldChanged, onToggle = onToggle
             )
         }
@@ -1077,6 +1083,7 @@ private fun SetRow(
     row: SetRowUiState,
     isNext: Boolean,
     showRir: Boolean,
+    exercisePosition: Int,
     editable: Boolean,
     ghostSource: SetRowUiState?,
     onFieldChanged: (SetField, String) -> Unit,
@@ -1084,8 +1091,10 @@ private fun SetRow(
 ) {
     // A live session locks a ticked row until it is unticked; edit mode keeps every ticked row editable.
     val fieldsEnabled = editable || !row.isDone
+    val ex = exercisePosition
+    val n = row.setNumber
     Row(
-        Modifier.fillMaxWidth().padding(top = 2.dp),
+        Modifier.testTag(TestTags.setRow(ex, n)).fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1110,7 +1119,7 @@ private fun SetRow(
             isError = row.errorField == SetField.WEIGHT,
             keyboardType = KeyboardType.Decimal,
             onValueChange = { onFieldChanged(SetField.WEIGHT, it) },
-            modifier = Modifier.weight(W_FIELD),
+            modifier = Modifier.weight(W_FIELD).testTag(TestTags.setWeight(ex, n)),
             ghost = ghostSource?.kgText,
             ghostDescription = ghostSource?.let { "Weight, ${it.kgText} kilograms, from set ${it.setNumber}" }
         )
@@ -1120,7 +1129,7 @@ private fun SetRow(
             isError = row.errorField == SetField.REPS,
             keyboardType = KeyboardType.Number,
             onValueChange = { onFieldChanged(SetField.REPS, it) },
-            modifier = Modifier.weight(W_FIELD)
+            modifier = Modifier.weight(W_FIELD).testTag(TestTags.setReps(ex, n))
         )
         if (showRir) {
             CompactField(
@@ -1129,21 +1138,21 @@ private fun SetRow(
                 isError = row.errorField == SetField.RIR,
                 keyboardType = KeyboardType.Decimal,
                 onValueChange = { onFieldChanged(SetField.RIR, it) },
-                modifier = Modifier.weight(W_FIELD)
+                modifier = Modifier.weight(W_FIELD).testTag(TestTags.setRir(ex, n))
             )
         }
         Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
-            TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle)
+            TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle, modifier = Modifier.testTag(TestTags.setDone(ex, n)))
         }
     }
 }
 
 /** 24 dp tick: filled Ink with a white check when done; Ink outline for the next set; faint outline for later ones. */
 @Composable
-internal fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit) {
+internal fun TickCircle(done: Boolean, isNext: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     // 40 dp touch target around the 24 dp visual.
     Box(
-        Modifier
+        modifier
             .size(40.dp)
             .clip(CircleShape)
             .clickable(role = Role.Checkbox, onClickLabel = if (done) "Untick set" else "Tick set", onClick = onToggle),

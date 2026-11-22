@@ -20,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.autofit.presentation.common.TestTags
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -147,7 +149,8 @@ fun ProfileContent(
                         label = level.label,
                         description = level.description,
                         selected = level == state.experienceLevel,
-                        onClick = { onSelectExperience(level) }
+                        onClick = { onSelectExperience(level) },
+                        modifier = Modifier.testTag(TestTags.profileLevel(level.name.lowercase()))
                     )
                 }
             }
@@ -255,7 +258,7 @@ fun ProfileContent(
             )
         }
 
-        PrimaryButton("Save profile", onClick = onSave, enabled = !state.isSaving)
+        PrimaryButton("Save profile", onClick = onSave, enabled = !state.isSaving, modifier = Modifier.testTag(TestTags.PROFILE_SAVE))
         Text(
             "You can change this anytime",
             style = MaterialTheme.typography.labelSmall,
