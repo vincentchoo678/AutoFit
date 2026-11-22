@@ -139,3 +139,14 @@ Bug-fix specs: first add a regression test that FAILS on the current code, show 
 
 Definition of done for every spec: build + unit tests pass, the spec's androidTest passes via fresh-test, and the report has a
 "Write-up" section: a draft design-changes.md section for behaviour or design changes, or a draft row for docs/defects.md for a bug fix.
+
+## 9. Spec pipeline (22 Nov)
+
+- Queue: `docs/spec-queue.md`. One spec: `/ship-spec docs/<name>-spec.md`. Whole queue: `/run-queue`. Quick path: `/implement-spec`.
+- Stages: preflight (`scripts\preflight.ps1`) → branch `spec/<name>` → plan → failing tests → build with commits per green part →
+  verify (build, unit, androidTest via fresh-test, `maestro-tester` subagent) → `spec-reviewer` subagent → fix loop (max 2 rounds,
+  else STOP with a draft follow-up spec) → report + `docs/report/ch5-notes/<name>.md` → ship card.
+- Commits only on `spec/*` branches. Never commit on master, never merge, never push: the owner merges from the ship card.
+- Definition of done: every verify gate green with real output in the report, reviewer CLEAN (or findings fixed), report and
+  ch5 note written, queue row updated.
+- New specs follow `docs/spec-template.md`.

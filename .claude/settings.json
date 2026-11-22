@@ -1,13 +1,5 @@
 {
   "permissions": {
-    "deny": [
-      "Read(./local.properties)",
-      "Bash(git push:*)",
-      "Bash(git commit:*)",
-      "Bash(git reset:*)",
-      "Bash(git checkout:*)"
-    ],
-    "defaultMode": "acceptEdits",
     "allow": [
       "Bash(./gradlew.bat assembleDebug:*)",
       "Bash(./gradlew.bat testDebugUnitTest:*)",
@@ -21,10 +13,19 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(adb devices:*)"
-    ]
+    ],
+    "deny": [
+      "Read(./local.properties)",
+      "Bash(git push:*)",
+      "Bash(git reset:*)",
+      "Bash(git checkout:*)"
+    ],
+    "defaultMode": "acceptEdits"
   },
   "enabledPlugins": {
-    "firebase@firebase": true
+    "firebase@firebase": true,
+    "pr-review-toolkit@anthropic-plugin-directory": true,
+    "hookify@anthropic-plugin-directory": true
   },
   "extraKnownMarketplaces": {
     "firebase": {
