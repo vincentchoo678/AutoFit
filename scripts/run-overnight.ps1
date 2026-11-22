@@ -25,6 +25,7 @@ $allowed = @(
   'Bash(./gradlew.bat:*)','Bash(.\gradlew.bat:*)',
   'Bash(powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1:*)','Bash(powershell -ExecutionPolicy Bypass -File scripts/preflight.ps1:*)',
   'Bash(powershell -ExecutionPolicy Bypass -File scripts\fresh-test.ps1:*)','Bash(powershell -ExecutionPolicy Bypass -File scripts/fresh-test.ps1:*)',
+  'Bash(git rm --cached:*)','Bash(git restore --staged:*)',
   'Bash(powershell -ExecutionPolicy Bypass -File scripts\regression.ps1:*)','Bash(powershell -ExecutionPolicy Bypass -File scripts/regression.ps1:*)',
   'Bash(powershell -ExecutionPolicy Bypass -File scripts\notify.ps1:*)','Bash(powershell -ExecutionPolicy Bypass -File scripts/notify.ps1:*)',
   'Bash(git switch:*)','Bash(git add:*)','Bash(git commit:*)','Bash(git branch:*)','Bash(git status:*)','Bash(git diff:*)',
