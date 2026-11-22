@@ -19,6 +19,12 @@ conflicts with the code or CLAUDE.md; a Room schema change the spec does not men
 local.properties, keys or the real-data emulator; an unclear spec; an existing behaviour assertion would change (CLAUDE.md §8).
 In OVERNIGHT mode, a STOP that is only a choice between options goes through OVERNIGHT AUTO-DECIDE below instead of stopping.
 
+STAGING RULE (every commit): never `git add .`, `git add -A` or `git commit -a`. Add only the files you created or changed, by path.
+Before each commit run `git diff --cached --stat`; if it lists a file outside the spec, run `git restore --staged <file>` (the file
+stays on disk). Never commit `app/src/main/assets/exercise_guides.json` or anything under `Claude outputs/`.
+A fix that only needs a command the runner does not allow is NOT an owner decision: note it in the report and ship card
+("owner runs: <command>"), set the row to `review` if every gate is green, and log SHIP, not STOP.
+
 STAGE 2 TESTS FIRST. Turn the spec's expected-numbers table and rules into JVM tests. Run them and record that they fail for the
 right reason. Commit: `git commit -m "<name>: failing tests"`.
 
