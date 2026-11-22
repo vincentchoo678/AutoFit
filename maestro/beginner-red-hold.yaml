@@ -66,9 +66,9 @@ env:
     id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
+# an empty workout opens the exercise picker directly
 - extendedWaitUntil:
-    visible:
-      id: "workout_add"
+    visible: "Add exercises"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}
@@ -189,8 +189,7 @@ env:
     id: "today_start_empty"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible:
-      id: "workout_add"
+    visible: "Add exercises"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}
@@ -242,8 +241,7 @@ env:
     id: "today_start_empty"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible:
-      id: "workout_add"
+    visible: "Add exercises"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}

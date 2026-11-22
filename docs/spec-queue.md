@@ -9,7 +9,7 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 |---|------|--------|-------------------|---------------------|-------------|
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
-| 8 | workout-test-tags | ready (RESUME at Stage 4; owner decision 22 Nov 23:40: option A, owner revokes AutoFit Health Connect permission on AutoFit_Fresh; see docs/workout-test-tags-followup-spec.md. Branch spec/workout-test-tags exists with code + unit + androidTest done; switch to it, do not recreate; start at Stage 4 verify: Maestro, regression -Quick, reviewer, report, ch5 note) | Health Connect shows "Not connected" on AutoFit_Fresh | Vincent: revoke HC permission on AutoFit_Fresh before the run | no |
+| 8 | workout-test-tags | running (RESUME at Stage 4; owner decision 22 Nov 23:40: option A, owner revokes AutoFit Health Connect permission on AutoFit_Fresh; see docs/workout-test-tags-followup-spec.md. Branch spec/workout-test-tags exists with code + unit + androidTest done; switch to it, do not recreate; start at Stage 4 verify: Maestro, regression -Quick, reviewer, report, ch5 note) | Health Connect shows "Not connected" on AutoFit_Fresh | Vincent: revoke HC permission on AutoFit_Fresh before the run | no |
 | 9 | maestro-smoke-suite | ready | workout-test-tags shipped | — | no |
 | 7 | done-as-planned | ready (owner decision 22 Nov 23:40: option A, untouched tick saves RirSource.PLANNED via a touched flag; prescription readers unchanged. The "Decision" section of docs/done-as-planned-followup-spec.md overrides done-as-planned-spec.md §1/§2) | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
