@@ -1,0 +1,2831 @@
+{
+  "version": 1,
+  "guides": [
+    {
+      "name": "Barbell Bench Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Lie with your eyes under the bar, feet flat, shoulder blades squeezed together.",
+        "Grip just wider than your shoulders and unrack the bar with straight arms.",
+        "Lower it to your mid-chest with elbows about 45 degrees from your body.",
+        "Press it back up over your shoulders."
+      ],
+      "mistake": "Bouncing the bar off your chest or lifting your hips off the bench."
+    },
+    {
+      "name": "Dumbbell Bench Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Sit with the dumbbells on your thighs, lie back and bring them over your chest.",
+        "Lower them to the sides of your chest, elbows about 45 degrees out.",
+        "Press up until your arms are straight."
+      ],
+      "mistake": "Letting your elbows flare straight out to the sides."
+    },
+    {
+      "name": "Incline Dumbbell Press",
+      "primary": [
+        "Upper chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Set the bench to about 30 degrees and lie back with the dumbbells over your chest.",
+        "Lower them to your upper chest, elbows slightly tucked.",
+        "Press up until your arms are straight."
+      ],
+      "mistake": "Setting the bench too steep, which turns it into a shoulder press."
+    },
+    {
+      "name": "Push-Up",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps",
+        "Core"
+      ],
+      "steps": [
+        "Place your hands just wider than your shoulders, body straight from head to heels.",
+        "Lower your chest to just above the floor, elbows about 45 degrees out.",
+        "Push the floor away until your arms are straight."
+      ],
+      "mistake": "Letting your hips sag or your elbows flare straight out."
+    },
+    {
+      "name": "Cable Fly",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Set both pulleys at shoulder height, take a handle in each hand and step forward.",
+        "Keep a slight bend in your elbows and bring your hands together in front of your chest.",
+        "Open your arms slowly until you feel a stretch across your chest."
+      ],
+      "mistake": "Bending your elbows more and more until it becomes a press."
+    },
+    {
+      "name": "Barbell Row",
+      "primary": [
+        "Lats",
+        "Upper back"
+      ],
+      "secondary": [
+        "Rear delts",
+        "Biceps",
+        "Lower back"
+      ],
+      "steps": [
+        "Hold the bar with hands just wider than your shoulders and hinge forward to about 45 degrees.",
+        "Keep your back flat and pull the bar to your lower ribs.",
+        "Lower it under control without standing up."
+      ],
+      "mistake": "Jerking your body upright to swing the weight up."
+    },
+    {
+      "name": "Lat Pulldown",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Upper back"
+      ],
+      "steps": [
+        "Grip the bar a little wider than your shoulders and lock your thighs under the pad.",
+        "Lean back slightly and pull the bar to your upper chest, elbows down and back.",
+        "Let it rise slowly until your arms are straight."
+      ],
+      "mistake": "Leaning far back and swinging the weight down."
+    },
+    {
+      "name": "Pull-Up",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Upper back",
+        "Core"
+      ],
+      "steps": [
+        "Hang from the bar with an overhand grip, hands just wider than your shoulders.",
+        "Pull your chest towards the bar, driving your elbows down to your sides.",
+        "Lower yourself under control to a full hang."
+      ],
+      "mistake": "Kicking your legs or stopping halfway down."
+    },
+    {
+      "name": "Seated Cable Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Rear delts"
+      ],
+      "steps": [
+        "Sit tall with your feet on the platform and knees slightly bent.",
+        "Pull the handle to your stomach, squeezing your shoulder blades together.",
+        "Let your arms extend forward slowly without rounding your back."
+      ],
+      "mistake": "Rocking your body back and forth to move the weight."
+    },
+    {
+      "name": "Deadlift",
+      "primary": [
+        "Glutes",
+        "Hamstrings",
+        "Lower back"
+      ],
+      "secondary": [
+        "Quads",
+        "Upper back",
+        "Forearms"
+      ],
+      "steps": [
+        "Stand with the bar over the middle of your feet and grip it just outside your legs.",
+        "Flatten your back, brace your stomach and push the floor away to stand up.",
+        "Keep the bar close to your legs, then hinge back down the same way."
+      ],
+      "mistake": "Rounding your lower back or letting the bar drift away from your legs."
+    },
+    {
+      "name": "Barbell Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Adductors",
+        "Core",
+        "Lower back"
+      ],
+      "steps": [
+        "Rest the bar on your upper back, feet about shoulder width, toes slightly out.",
+        "Brace your stomach and sit down between your heels, knees following your toes.",
+        "Go as deep as you can with a flat back, then drive back up."
+      ],
+      "mistake": "Letting your knees cave in or your heels lift off the floor."
+    },
+    {
+      "name": "Leg Press",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Adductors"
+      ],
+      "steps": [
+        "Sit with your back flat on the pad and your feet shoulder width on the platform.",
+        "Release the safeties and lower the platform until your knees are at about 90 degrees.",
+        "Press back up without locking your knees hard."
+      ],
+      "mistake": "Lowering so far that your lower back lifts off the pad."
+    },
+    {
+      "name": "Romanian Deadlift",
+      "primary": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Stand holding the bar at your thighs with your knees slightly bent.",
+        "Push your hips back and slide the bar down your legs, keeping your back flat.",
+        "Stop at a strong stretch in your hamstrings, then drive your hips forward to stand."
+      ],
+      "mistake": "Bending your knees more and turning it into a squat."
+    },
+    {
+      "name": "Walking Lunge",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Adductors"
+      ],
+      "steps": [
+        "Hold the dumbbells at your sides and stand tall.",
+        "Take a long step and lower until both knees are at about 90 degrees.",
+        "Push through your front heel and step straight into the next lunge."
+      ],
+      "mistake": "Taking short steps so your front heel lifts."
+    },
+    {
+      "name": "Leg Extension",
+      "primary": [
+        "Quads"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with your back on the pad and the roller just above your ankles.",
+        "Straighten your legs until your knees are fully extended.",
+        "Lower slowly back to the start."
+      ],
+      "mistake": "Swinging the weight up instead of lifting it."
+    },
+    {
+      "name": "Leg Curl",
+      "primary": [
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Calves"
+      ],
+      "steps": [
+        "Line your knees up with the machine's pivot, with the pad just above your heels.",
+        "Curl the pad towards your glutes as far as you can.",
+        "Return slowly until your legs are almost straight."
+      ],
+      "mistake": "Lifting your hips to cheat the weight up."
+    },
+    {
+      "name": "Overhead Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Side delts",
+        "Core"
+      ],
+      "steps": [
+        "Hold the bar at your collarbones, hands just wider than your shoulders.",
+        "Squeeze your glutes and stomach, then press the bar straight up past your face.",
+        "Finish with the bar over your head, then lower it to your collarbones."
+      ],
+      "mistake": "Leaning far back to push the bar up."
+    },
+    {
+      "name": "Dumbbell Shoulder Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Side delts"
+      ],
+      "steps": [
+        "Sit or stand with the dumbbells at shoulder height, palms facing forward.",
+        "Press them up until your arms are straight overhead.",
+        "Lower them back to shoulder height under control."
+      ],
+      "mistake": "Arching your lower back to push the weight up."
+    },
+    {
+      "name": "Lateral Raise",
+      "primary": [
+        "Side delts"
+      ],
+      "secondary": [
+        "Traps"
+      ],
+      "steps": [
+        "Stand with the dumbbells at your sides and a slight bend in your elbows.",
+        "Raise your arms out to the sides until they reach shoulder height.",
+        "Lower them slowly."
+      ],
+      "mistake": "Shrugging and swinging a weight that is too heavy."
+    },
+    {
+      "name": "Face Pull",
+      "primary": [
+        "Rear delts",
+        "Upper back"
+      ],
+      "secondary": [
+        "Traps"
+      ],
+      "steps": [
+        "Set a rope at face height and hold one end in each hand.",
+        "Pull the rope towards your face, hands moving apart past your ears.",
+        "Return slowly until your arms are straight."
+      ],
+      "mistake": "Pulling to your chest instead of your face."
+    },
+    {
+      "name": "Barbell Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand holding the bar with palms up, hands shoulder width apart.",
+        "Keep your elbows by your sides and curl the bar up to your shoulders.",
+        "Lower it slowly until your arms are straight."
+      ],
+      "mistake": "Swinging your hips to lift the bar."
+    },
+    {
+      "name": "Dumbbell Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand holding the dumbbells at your sides, palms facing forward.",
+        "Curl them up while keeping your elbows by your sides.",
+        "Lower them slowly to straight arms."
+      ],
+      "mistake": "Letting your elbows drift forward."
+    },
+    {
+      "name": "Triceps Pushdown",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand facing a high cable with a bar or rope, elbows tucked at your sides.",
+        "Push down until your arms are straight.",
+        "Let it rise slowly to about chest height, keeping your elbows still."
+      ],
+      "mistake": "Letting your elbows move forward as you push."
+    },
+    {
+      "name": "Close-Grip Bench Press",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [
+        "Chest",
+        "Front delts"
+      ],
+      "steps": [
+        "Lie on the bench and grip the bar about shoulder width apart.",
+        "Lower it to your lower chest with your elbows close to your sides.",
+        "Press back up until your arms are straight."
+      ],
+      "mistake": "Gripping so narrow that your wrists bend and hurt."
+    },
+    {
+      "name": "Plank",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Front delts",
+        "Glutes"
+      ],
+      "steps": [
+        "Rest on your forearms and toes, elbows under your shoulders.",
+        "Keep a straight line from head to heels by squeezing your stomach and glutes.",
+        "Breathe steadily and hold for the time."
+      ],
+      "mistake": "Letting your hips sag or pushing them up high."
+    },
+    {
+      "name": "Hanging Leg Raise",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors",
+        "Forearms"
+      ],
+      "steps": [
+        "Hang from a bar with straight arms.",
+        "Raise your legs in front of you as high as you can control.",
+        "Lower them slowly without swinging."
+      ],
+      "mistake": "Swinging to throw your legs up."
+    },
+    {
+      "name": "Cable Crunch",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Obliques"
+      ],
+      "steps": [
+        "Kneel facing a high cable, holding a rope beside your head.",
+        "Crunch down by curling your ribs towards your hips.",
+        "Rise back up slowly, keeping your hips still."
+      ],
+      "mistake": "Sitting back on your heels and pulling with your arms."
+    },
+    {
+      "name": "Bodyweight Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Adductors",
+        "Core"
+      ],
+      "steps": [
+        "Stand with your feet shoulder width apart, toes slightly out.",
+        "Sit down and back as if onto a chair, arms forward for balance.",
+        "Go as low as you can with your heels down, then stand up."
+      ],
+      "mistake": "Letting your heels lift or your knees cave in."
+    },
+    {
+      "name": "Reverse Lunge",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Stand tall with your feet hip width apart.",
+        "Step one foot back and lower until both knees are at about 90 degrees.",
+        "Push through your front heel to return, then switch legs."
+      ],
+      "mistake": "Leaning your chest far forward."
+    },
+    {
+      "name": "Bulgarian Split Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Adductors",
+        "Hamstrings"
+      ],
+      "steps": [
+        "Stand a stride in front of a bench and rest the top of your back foot on it.",
+        "Lower straight down until your front thigh is about level with the floor.",
+        "Drive through your front heel to stand."
+      ],
+      "mistake": "Standing so close to the bench that your front heel lifts."
+    },
+    {
+      "name": "Glute Bridge",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Lie on your back with knees bent and feet flat near your hips.",
+        "Push through your heels to lift your hips until your body is straight from knees to shoulders.",
+        "Squeeze your glutes at the top, then lower."
+      ],
+      "mistake": "Arching your lower back instead of using your glutes."
+    },
+    {
+      "name": "Single-Leg Glute Bridge",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Core"
+      ],
+      "steps": [
+        "Lie on your back with one foot flat on the floor and the other leg raised.",
+        "Push through the planted heel to lift your hips, keeping them level.",
+        "Lower slowly, and finish all reps before switching legs."
+      ],
+      "mistake": "Letting your hips tilt to one side."
+    },
+    {
+      "name": "Standing Calf Raise",
+      "primary": [
+        "Calves"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand with the balls of your feet on a step and your heels hanging off.",
+        "Rise up onto your toes as high as you can.",
+        "Lower slowly until you feel a stretch in your calves."
+      ],
+      "mistake": "Bouncing quickly through short reps."
+    },
+    {
+      "name": "Pike Push-Up",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Upper chest"
+      ],
+      "steps": [
+        "Start in a push-up position, then walk your feet in so your hips point up.",
+        "Bend your elbows to lower the top of your head towards the floor.",
+        "Press back up to straight arms."
+      ],
+      "mistake": "Dropping your hips so it becomes a normal push-up."
+    },
+    {
+      "name": "Diamond Push-Up",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [
+        "Chest",
+        "Front delts"
+      ],
+      "steps": [
+        "Make a diamond shape with your hands under your chest.",
+        "Keep your body straight and lower your chest to your hands.",
+        "Press back up."
+      ],
+      "mistake": "Letting your elbows flare wide."
+    },
+    {
+      "name": "Decline Push-Up",
+      "primary": [
+        "Upper chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Put your feet on a bench or step and your hands on the floor.",
+        "Keep your body straight and lower your chest towards the floor.",
+        "Push back up."
+      ],
+      "mistake": "Letting your hips sag."
+    },
+    {
+      "name": "Superman",
+      "primary": [
+        "Lower back"
+      ],
+      "secondary": [
+        "Glutes",
+        "Upper back"
+      ],
+      "steps": [
+        "Lie face down with your arms stretched forward.",
+        "Lift your arms, chest and legs off the floor together.",
+        "Hold briefly, then lower."
+      ],
+      "mistake": "Jerking up quickly or craning your neck."
+    },
+    {
+      "name": "Dead Bug",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back, arms pointing up, knees bent at 90 degrees over your hips.",
+        "Press your lower back into the floor and lower one arm and the opposite leg.",
+        "Return and switch sides."
+      ],
+      "mistake": "Letting your lower back arch off the floor."
+    },
+    {
+      "name": "Bicycle Crunch",
+      "primary": [
+        "Obliques",
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back with your hands lightly behind your head and your legs raised.",
+        "Bring one elbow towards the opposite knee while straightening the other leg.",
+        "Switch sides in a slow pedalling motion."
+      ],
+      "mistake": "Pulling on your neck with your hands."
+    },
+    {
+      "name": "Mountain Climber",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Front delts",
+        "Hip flexors"
+      ],
+      "steps": [
+        "Start in a push-up position with straight arms.",
+        "Drive one knee towards your chest, then switch legs quickly.",
+        "Keep your hips low and your shoulders over your hands."
+      ],
+      "mistake": "Bouncing your hips up high."
+    },
+    {
+      "name": "Side Plank",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Core",
+        "Glutes"
+      ],
+      "steps": [
+        "Lie on your side with your elbow under your shoulder.",
+        "Lift your hips so your body is straight from head to feet.",
+        "Hold, then switch sides."
+      ],
+      "mistake": "Letting your hips drop towards the floor."
+    },
+    {
+      "name": "Lying Leg Raise",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back with legs straight and hands under your hips.",
+        "Raise your legs until they point up.",
+        "Lower them slowly, keeping your lower back on the floor."
+      ],
+      "mistake": "Letting your lower back arch as your legs go down."
+    },
+    {
+      "name": "Bench Dip",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [
+        "Chest",
+        "Front delts"
+      ],
+      "steps": [
+        "Sit on the edge of a bench, hands beside your hips, and slide forward off it.",
+        "Bend your elbows to lower your body until your arms are at about 90 degrees.",
+        "Push back up to straight arms."
+      ],
+      "mistake": "Going so deep that your shoulders hurt."
+    },
+    {
+      "name": "Dumbbell Row",
+      "primary": [
+        "Lats",
+        "Upper back"
+      ],
+      "secondary": [
+        "Biceps",
+        "Rear delts"
+      ],
+      "steps": [
+        "Put one knee and hand on a bench, with a dumbbell in the other hand.",
+        "Keep your back flat and pull the dumbbell to your hip.",
+        "Lower it until your arm is straight."
+      ],
+      "mistake": "Twisting your body to heave the weight up."
+    },
+    {
+      "name": "Goblet Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Core",
+        "Adductors"
+      ],
+      "steps": [
+        "Hold a dumbbell upright against your chest.",
+        "Sit down between your heels, elbows inside your knees.",
+        "Stand up with your chest tall."
+      ],
+      "mistake": "Letting your chest drop and your back round."
+    },
+    {
+      "name": "Dumbbell Romanian Deadlift",
+      "primary": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Hold the dumbbells in front of your thighs with your knees slightly bent.",
+        "Push your hips back and lower the dumbbells along your legs, back flat.",
+        "Stop at a strong stretch in your hamstrings, then drive your hips forward."
+      ],
+      "mistake": "Rounding your back to reach lower."
+    },
+    {
+      "name": "Dumbbell Floor Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps",
+        "Front delts"
+      ],
+      "steps": [
+        "Lie on the floor with knees bent and the dumbbells over your chest.",
+        "Lower until your upper arms touch the floor, elbows about 45 degrees out.",
+        "Press back up."
+      ],
+      "mistake": "Dropping your elbows hard onto the floor."
+    },
+    {
+      "name": "Dumbbell Fly",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Lie on a bench with the dumbbells over your chest, palms facing each other.",
+        "Keep a slight bend in your elbows and open your arms until you feel a stretch.",
+        "Bring them back together over your chest."
+      ],
+      "mistake": "Lowering too far with straight arms, which strains your shoulders."
+    },
+    {
+      "name": "Hammer Curl",
+      "primary": [
+        "Biceps",
+        "Forearms"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the dumbbells at your sides, palms facing in.",
+        "Curl them up, keeping your palms facing in and elbows by your sides.",
+        "Lower them slowly."
+      ],
+      "mistake": "Swinging your body."
+    },
+    {
+      "name": "Overhead Triceps Extension",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold one dumbbell with both hands above your head.",
+        "Bend your elbows to lower it behind your head, keeping your upper arms still.",
+        "Straighten your arms to lift it back up."
+      ],
+      "mistake": "Letting your elbows flare wide."
+    },
+    {
+      "name": "Rear Delt Fly",
+      "primary": [
+        "Rear delts"
+      ],
+      "secondary": [
+        "Upper back"
+      ],
+      "steps": [
+        "Hinge forward with a flat back, dumbbells hanging below your chest.",
+        "Keep a slight bend in your elbows and raise your arms out to the sides.",
+        "Lower them slowly."
+      ],
+      "mistake": "Using a weight so heavy that you have to swing."
+    },
+    {
+      "name": "Dumbbell Shrug",
+      "primary": [
+        "Traps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand holding the dumbbells at your sides.",
+        "Lift your shoulders straight up towards your ears.",
+        "Hold briefly, then lower."
+      ],
+      "mistake": "Rolling your shoulders in circles."
+    },
+    {
+      "name": "Arnold Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Side delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Start with the dumbbells at shoulder height, palms facing you.",
+        "Press up while turning your palms to face forward.",
+        "Reverse the turn as you lower."
+      ],
+      "mistake": "Rushing the turn and losing control."
+    },
+    {
+      "name": "Dumbbell Calf Raise",
+      "primary": [
+        "Calves"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the dumbbells at your sides with the balls of your feet on a step.",
+        "Rise onto your toes as high as you can.",
+        "Lower slowly into a stretch."
+      ],
+      "mistake": "Bouncing through short reps."
+    },
+    {
+      "name": "Dumbbell Bulgarian Split Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Adductors"
+      ],
+      "steps": [
+        "Hold the dumbbells, stand a stride in front of a bench and rest your back foot on it.",
+        "Lower straight down until your front thigh is about level with the floor.",
+        "Drive up through your front heel."
+      ],
+      "mistake": "Standing so close that your front heel lifts."
+    },
+    {
+      "name": "Dumbbell Step-Up",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Hold the dumbbells and stand facing a bench or box.",
+        "Put one foot fully on it and push through that heel to stand up on it.",
+        "Step down slowly."
+      ],
+      "mistake": "Pushing off with your bottom foot."
+    },
+    {
+      "name": "Dumbbell Hip Thrust",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Sit with your upper back against a bench and a dumbbell on your hips.",
+        "Push through your heels to lift your hips until your body is level from knees to shoulders.",
+        "Squeeze your glutes at the top, then lower."
+      ],
+      "mistake": "Arching your lower back at the top."
+    },
+    {
+      "name": "Incline Dumbbell Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Lie back on a bench set at about 45 degrees with your arms hanging down.",
+        "Curl the dumbbells up without moving your upper arms.",
+        "Lower them slowly to a full stretch."
+      ],
+      "mistake": "Lifting your shoulders off the bench."
+    },
+    {
+      "name": "Dumbbell Skull Crusher",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Lie on a bench holding the dumbbells over your chest, palms facing in.",
+        "Bend your elbows to lower the dumbbells beside your head.",
+        "Straighten your arms back up."
+      ],
+      "mistake": "Letting your upper arms swing back and forth."
+    },
+    {
+      "name": "Chin-Up",
+      "primary": [
+        "Lats",
+        "Biceps"
+      ],
+      "secondary": [
+        "Upper back"
+      ],
+      "steps": [
+        "Hang from the bar with palms facing you, hands shoulder width apart.",
+        "Pull your chin over the bar, driving your elbows down.",
+        "Lower yourself to a full hang."
+      ],
+      "mistake": "Kicking or doing half reps."
+    },
+    {
+      "name": "Hanging Knee Raise",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors",
+        "Forearms"
+      ],
+      "steps": [
+        "Hang from a bar with straight arms.",
+        "Bring your knees up towards your chest.",
+        "Lower them slowly without swinging."
+      ],
+      "mistake": "Swinging your body."
+    },
+    {
+      "name": "Incline Barbell Bench Press",
+      "primary": [
+        "Upper chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Set the bench to about 30 degrees and lie back with your eyes under the bar.",
+        "Lower the bar to your upper chest.",
+        "Press it back up over your shoulders."
+      ],
+      "mistake": "Bouncing the bar off your chest."
+    },
+    {
+      "name": "Front Squat",
+      "primary": [
+        "Quads"
+      ],
+      "secondary": [
+        "Glutes",
+        "Core",
+        "Upper back"
+      ],
+      "steps": [
+        "Rest the bar on the front of your shoulders with your elbows high.",
+        "Sit straight down, keeping your chest up.",
+        "Drive back up through your whole foot."
+      ],
+      "mistake": "Letting your elbows drop so the bar rolls forward."
+    },
+    {
+      "name": "Barbell Hip Thrust",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Sit with your upper back on a bench and a padded bar over your hips.",
+        "Push through your heels to lift your hips until your body is level.",
+        "Squeeze your glutes at the top, then lower."
+      ],
+      "mistake": "Pushing through your toes or arching your lower back."
+    },
+    {
+      "name": "Lying Barbell Triceps Extension",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Lie on a bench holding the bar over your chest, hands about shoulder width apart.",
+        "Bend your elbows to lower the bar towards your forehead.",
+        "Straighten your arms back up."
+      ],
+      "mistake": "Letting your elbows flare out wide."
+    },
+    {
+      "name": "Band Pull-Apart",
+      "primary": [
+        "Rear delts",
+        "Upper back"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold a band in front of you at shoulder height with straight arms.",
+        "Pull the band apart until it touches your chest.",
+        "Return slowly."
+      ],
+      "mistake": "Shrugging your shoulders up."
+    },
+    {
+      "name": "Band Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Anchor the band at chest height, or sit and loop it around your feet.",
+        "Pull the handles to your stomach, squeezing your shoulder blades.",
+        "Return slowly."
+      ],
+      "mistake": "Leaning back to move the band."
+    },
+    {
+      "name": "Band Chest Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Anchor the band behind you at chest height and hold the ends.",
+        "Press forward until your arms are straight.",
+        "Return slowly."
+      ],
+      "mistake": "Letting the band snap back."
+    },
+    {
+      "name": "Band Biceps Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand on the band and hold the ends with palms up.",
+        "Curl your hands to your shoulders, keeping your elbows still.",
+        "Lower slowly."
+      ],
+      "mistake": "Letting your elbows swing forward."
+    },
+    {
+      "name": "Band Triceps Pushdown",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Anchor the band high and hold it with your elbows at your sides.",
+        "Push down until your arms are straight.",
+        "Return slowly."
+      ],
+      "mistake": "Letting your elbows drift forward."
+    },
+    {
+      "name": "Kettlebell Swing",
+      "primary": [
+        "Glutes",
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Lower back",
+        "Core",
+        "Forearms"
+      ],
+      "steps": [
+        "Stand with the kettlebell slightly in front of you, hinge and grip it with both hands.",
+        "Hike it back between your legs, then snap your hips forward to swing it to chest height.",
+        "Let it fall back between your legs and hinge again."
+      ],
+      "mistake": "Squatting and lifting with your arms instead of snapping your hips."
+    },
+    {
+      "name": "Kettlebell Goblet Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Hold the kettlebell by the handle sides against your chest.",
+        "Sit down between your heels with your chest tall.",
+        "Stand back up."
+      ],
+      "mistake": "Letting your chest drop forward."
+    },
+    {
+      "name": "Kettlebell Overhead Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Core"
+      ],
+      "steps": [
+        "Hold the kettlebell at your shoulder, resting on your forearm.",
+        "Press it straight up until your arm is straight.",
+        "Lower it back to your shoulder."
+      ],
+      "mistake": "Leaning to the side."
+    },
+    {
+      "name": "Machine Chest Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Set the seat so the handles are at mid-chest height.",
+        "Press forward until your arms are straight.",
+        "Return slowly."
+      ],
+      "mistake": "Letting your shoulders roll forward off the pad."
+    },
+    {
+      "name": "Pec Deck",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Sit with your back on the pad and hold the handles at chest height.",
+        "Bring your arms together in front of your chest.",
+        "Open slowly to a stretch."
+      ],
+      "mistake": "Letting the weight stack slam down."
+    },
+    {
+      "name": "Machine Shoulder Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Side delts"
+      ],
+      "steps": [
+        "Set the seat so the handles are at shoulder height.",
+        "Press up until your arms are straight.",
+        "Lower slowly."
+      ],
+      "mistake": "Arching your back off the pad."
+    },
+    {
+      "name": "Machine Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Rear delts"
+      ],
+      "steps": [
+        "Sit with your chest against the pad.",
+        "Pull the handles back, squeezing your shoulder blades.",
+        "Return slowly."
+      ],
+      "mistake": "Leaning back off the pad."
+    },
+    {
+      "name": "Hack Squat",
+      "primary": [
+        "Quads"
+      ],
+      "secondary": [
+        "Glutes"
+      ],
+      "steps": [
+        "Stand on the platform with your back on the pad, feet shoulder width apart.",
+        "Release the safeties and lower until your thighs are about level with the platform.",
+        "Push back up."
+      ],
+      "mistake": "Letting your heels lift."
+    },
+    {
+      "name": "Seated Calf Raise",
+      "primary": [
+        "Calves"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with the pad on your thighs and the balls of your feet on the plate.",
+        "Raise your heels as high as you can.",
+        "Lower slowly to a stretch."
+      ],
+      "mistake": "Short bouncing reps."
+    },
+    {
+      "name": "Cable Lateral Raise",
+      "primary": [
+        "Side delts"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand side-on to a low cable with the handle in your far hand.",
+        "Raise your arm out to the side to shoulder height.",
+        "Lower slowly."
+      ],
+      "mistake": "Leaning away to swing it up."
+    },
+    {
+      "name": "Cable Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand facing a low cable holding a bar with palms up.",
+        "Curl it to your shoulders, elbows at your sides.",
+        "Lower slowly."
+      ],
+      "mistake": "Swinging your body."
+    },
+    {
+      "name": "Overhead Cable Triceps Extension",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Face away from the cable with a rope held behind your head.",
+        "Straighten your arms forward and up.",
+        "Return slowly, elbows pointing forward."
+      ],
+      "mistake": "Letting your elbows flare wide."
+    },
+    {
+      "name": "Straight-Arm Pulldown",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Triceps"
+      ],
+      "steps": [
+        "Stand facing a high cable holding a bar with straight arms.",
+        "Pull the bar down to your thighs, keeping your arms straight.",
+        "Let it rise slowly."
+      ],
+      "mistake": "Bending your elbows so it becomes a pushdown."
+    },
+    {
+      "name": "Cable Pull-Through",
+      "primary": [
+        "Glutes",
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Face away from a low cable with the rope between your legs.",
+        "Hinge your hips back, then drive them forward to stand tall.",
+        "Squeeze your glutes at the top."
+      ],
+      "mistake": "Squatting instead of hinging."
+    },
+    {
+      "name": "Inverted Row (Table)",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Core"
+      ],
+      "steps": [
+        "First check that the table is sturdy and will not tip.",
+        "Lie under it, grip the edge and keep your body straight from head to heels.",
+        "Pull your chest up to the edge, then lower slowly."
+      ],
+      "mistake": "Letting your hips sag."
+    },
+    {
+      "name": "Doorframe Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Stand in a doorway and grip both sides of the frame at chest height.",
+        "Walk your feet close to the frame and lean back with straight arms.",
+        "Pull your chest to the frame, then lower slowly."
+      ],
+      "mistake": "Leaning back too little to make it hard enough."
+    },
+    {
+      "name": "Towel Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Loop a towel around a sturdy post and hold one end in each hand.",
+        "Lean back with straight arms, feet close to the post.",
+        "Pull yourself towards the post, then lower slowly."
+      ],
+      "mistake": "Using an anchor that could move or give way."
+    },
+    {
+      "name": "Prone Y Raise",
+      "primary": [
+        "Upper back",
+        "Rear delts"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Lie face down with your arms overhead in a Y shape, thumbs up.",
+        "Lift your arms off the floor by squeezing your shoulder blades.",
+        "Hold briefly, then lower."
+      ],
+      "mistake": "Lifting by arching your lower back."
+    },
+    {
+      "name": "Reverse Snow Angel",
+      "primary": [
+        "Upper back",
+        "Rear delts"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Lie face down with your arms at your sides, hovering off the floor.",
+        "Sweep your arms in an arc up past your head.",
+        "Sweep them back to your sides."
+      ],
+      "mistake": "Letting your arms rest on the floor."
+    },
+    {
+      "name": "Wide Push-Up",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Place your hands wider than your shoulders, body straight.",
+        "Lower your chest towards the floor.",
+        "Push back up."
+      ],
+      "mistake": "Letting your hips sag."
+    },
+    {
+      "name": "Incline Push-Up",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Place your hands on a bench, table or wall with your body straight.",
+        "Lower your chest to the edge.",
+        "Push back up. The higher your hands, the easier it is."
+      ],
+      "mistake": "Letting your hips sag."
+    },
+    {
+      "name": "Archer Push-Up",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps",
+        "Front delts"
+      ],
+      "steps": [
+        "Set your hands very wide.",
+        "Lower towards one hand while the other arm stays straight.",
+        "Push back up and switch sides."
+      ],
+      "mistake": "Twisting your hips."
+    },
+    {
+      "name": "Push-Up Plus",
+      "primary": [
+        "Serratus"
+      ],
+      "secondary": [
+        "Chest"
+      ],
+      "steps": [
+        "Start in a push-up position with straight arms.",
+        "Without bending your elbows, let your chest sink between your shoulder blades.",
+        "Push the floor away to round your upper back slightly."
+      ],
+      "mistake": "Bending your elbows."
+    },
+    {
+      "name": "Wall Handstand Push-Up",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Upper back"
+      ],
+      "steps": [
+        "Only try this if you can already hold a handstand against a wall.",
+        "Kick up facing away from the wall, hands shoulder width apart, and lower your head towards the floor.",
+        "Press back up to straight arms."
+      ],
+      "mistake": "Lowering too fast."
+    },
+    {
+      "name": "Shoulder Tap",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Start in a push-up position with your feet wide.",
+        "Lift one hand to tap the opposite shoulder.",
+        "Switch hands while keeping your hips still."
+      ],
+      "mistake": "Rocking your hips side to side."
+    },
+    {
+      "name": "Plank Up-Down",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Triceps",
+        "Front delts"
+      ],
+      "steps": [
+        "Start in a forearm plank.",
+        "Press up onto one hand, then the other, into a push-up position.",
+        "Lower back down one arm at a time."
+      ],
+      "mistake": "Swaying your hips."
+    },
+    {
+      "name": "Bear Crawl",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Front delts",
+        "Quads"
+      ],
+      "steps": [
+        "Get on your hands and feet with your knees just off the floor.",
+        "Crawl forward, moving the opposite hand and foot together.",
+        "Keep your back flat and hips low."
+      ],
+      "mistake": "Letting your hips shoot up high."
+    },
+    {
+      "name": "Pseudo Planche Push-Up",
+      "primary": [
+        "Front delts",
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps",
+        "Core"
+      ],
+      "steps": [
+        "Start in a push-up position with your hands turned out, beside your lower ribs.",
+        "Lean your shoulders forward past your hands.",
+        "Lower and press while keeping the lean."
+      ],
+      "mistake": "Losing the forward lean."
+    },
+    {
+      "name": "Bodyweight Triceps Extension",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Put your hands on a bench or table, body straight as in a push-up.",
+        "Bend your elbows to lower your forehead towards your hands.",
+        "Straighten your arms to push back up."
+      ],
+      "mistake": "Letting your hips sag."
+    },
+    {
+      "name": "Isometric Towel Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Stand on the middle of a towel and hold one end in each hand.",
+        "Bend your elbows to about 90 degrees as if curling.",
+        "Pull up hard and hold for the time."
+      ],
+      "mistake": "Holding your breath."
+    },
+    {
+      "name": "Hollow Hold",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back and press your lower back into the floor.",
+        "Lift your shoulders and legs off the floor, arms overhead.",
+        "Hold the curved shape for the time."
+      ],
+      "mistake": "Letting your lower back lift off the floor."
+    },
+    {
+      "name": "V-Up",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie flat with your arms overhead.",
+        "Lift your legs and upper body together and reach for your toes.",
+        "Lower slowly."
+      ],
+      "mistake": "Using momentum to throw yourself up."
+    },
+    {
+      "name": "Reverse Crunch",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back with your knees bent at 90 degrees.",
+        "Curl your hips off the floor towards your chest.",
+        "Lower slowly."
+      ],
+      "mistake": "Swinging your legs."
+    },
+    {
+      "name": "Bird Dog",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Glutes",
+        "Lower back"
+      ],
+      "steps": [
+        "Kneel on your hands and knees.",
+        "Reach one arm forward and the opposite leg back until both are straight.",
+        "Return and switch sides, keeping your hips level."
+      ],
+      "mistake": "Arching your back."
+    },
+    {
+      "name": "Russian Twist",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Sit with your knees bent and lean back slightly.",
+        "Turn your chest and hands to one side, then the other.",
+        "Keep your back straight."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Flutter Kick",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Lie on your back with your legs straight and slightly raised.",
+        "Kick your legs up and down in small, quick movements.",
+        "Keep your lower back on the floor."
+      ],
+      "mistake": "Letting your lower back arch."
+    },
+    {
+      "name": "Jump Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Calves"
+      ],
+      "steps": [
+        "Stand with your feet shoulder width apart.",
+        "Squat down, then jump up explosively.",
+        "Land softly and go straight into the next squat."
+      ],
+      "mistake": "Landing with stiff legs."
+    },
+    {
+      "name": "Wall Sit",
+      "primary": [
+        "Quads"
+      ],
+      "secondary": [
+        "Glutes"
+      ],
+      "steps": [
+        "Lean your back against a wall.",
+        "Slide down until your knees are at about 90 degrees.",
+        "Hold for the time."
+      ],
+      "mistake": "Pushing on your thighs with your hands."
+    },
+    {
+      "name": "Cossack Squat",
+      "primary": [
+        "Adductors",
+        "Quads"
+      ],
+      "secondary": [
+        "Glutes"
+      ],
+      "steps": [
+        "Stand with your feet very wide.",
+        "Shift to one side and squat down on that leg, keeping the other leg straight.",
+        "Push back to the middle and switch sides."
+      ],
+      "mistake": "Lifting the heel of the bent leg."
+    },
+    {
+      "name": "Single-Leg Romanian Deadlift",
+      "primary": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Stand on one leg with a slight bend in the knee.",
+        "Hinge forward while your other leg lifts behind you, back flat.",
+        "Return to standing."
+      ],
+      "mistake": "Twisting your hips open."
+    },
+    {
+      "name": "Hamstring Walkout",
+      "primary": [
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Glutes"
+      ],
+      "steps": [
+        "Start in a glute bridge with your hips up.",
+        "Walk your heels out slowly until your legs are almost straight.",
+        "Walk them back in, keeping your hips up."
+      ],
+      "mistake": "Letting your hips drop."
+    },
+    {
+      "name": "Donkey Kick",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Kneel on your hands and knees.",
+        "Keep the knee bent and lift one leg until the thigh is level with your body.",
+        "Lower, finish your reps, then switch legs."
+      ],
+      "mistake": "Arching your back."
+    },
+    {
+      "name": "Lateral Lunge",
+      "primary": [
+        "Adductors",
+        "Glutes"
+      ],
+      "secondary": [
+        "Quads"
+      ],
+      "steps": [
+        "Stand tall, then take a wide step to one side.",
+        "Sit back onto the stepping leg, keeping the other leg straight.",
+        "Push back to standing."
+      ],
+      "mistake": "Letting your knee cave in."
+    },
+    {
+      "name": "Curtsy Lunge",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Quads",
+        "Adductors"
+      ],
+      "steps": [
+        "Stand tall.",
+        "Step one leg behind and across the other, lowering into a lunge.",
+        "Push back up and switch legs."
+      ],
+      "mistake": "Letting your front knee cave in."
+    },
+    {
+      "name": "Frog Pump",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [],
+      "steps": [
+        "Lie on your back with the soles of your feet together and knees out.",
+        "Push through your feet to lift your hips.",
+        "Squeeze your glutes, then lower."
+      ],
+      "mistake": "Arching your lower back."
+    },
+    {
+      "name": "Single-Leg Calf Raise",
+      "primary": [
+        "Calves"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand on one foot on a step, holding something for balance.",
+        "Rise up onto your toes.",
+        "Lower slowly into a stretch."
+      ],
+      "mistake": "Bouncing."
+    },
+    {
+      "name": "Band Pulldown",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Anchor the band high and kneel facing it, holding the ends.",
+        "Pull your hands down to your chest, elbows to your sides.",
+        "Return slowly."
+      ],
+      "mistake": "Leaning back."
+    },
+    {
+      "name": "Band Deadlift",
+      "primary": [
+        "Glutes",
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Stand on the band, hold the ends and hinge with a flat back.",
+        "Stand up tall by driving your hips forward.",
+        "Hinge back down."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Band Face Pull",
+      "primary": [
+        "Rear delts",
+        "Upper back"
+      ],
+      "secondary": [],
+      "steps": [
+        "Anchor the band at face height.",
+        "Pull towards your face, hands moving apart past your ears.",
+        "Return slowly."
+      ],
+      "mistake": "Pulling to your chest."
+    },
+    {
+      "name": "Band Lateral Raise",
+      "primary": [
+        "Side delts"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand on the band with an end in each hand.",
+        "Raise your arms out to the sides to shoulder height.",
+        "Lower slowly."
+      ],
+      "mistake": "Shrugging your shoulders."
+    },
+    {
+      "name": "Band Overhead Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps"
+      ],
+      "steps": [
+        "Stand on the band with your hands at your shoulders.",
+        "Press up until your arms are straight.",
+        "Lower slowly."
+      ],
+      "mistake": "Arching your back."
+    },
+    {
+      "name": "Band Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Stand on the band with the ends at your shoulders.",
+        "Squat down with your chest tall.",
+        "Stand up."
+      ],
+      "mistake": "Letting your knees cave in."
+    },
+    {
+      "name": "Band Good Morning",
+      "primary": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Stand on the band with the loop behind your neck.",
+        "Hinge forward with a flat back.",
+        "Stand back up by driving your hips forward."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Band Glute Kickback",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Anchor the band low and loop it around one ankle.",
+        "Kick that leg straight back, squeezing your glute.",
+        "Return slowly."
+      ],
+      "mistake": "Arching your lower back."
+    },
+    {
+      "name": "Band Fly",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Anchor the band behind you at chest height.",
+        "Keep a slight bend in your elbows and bring your hands together in front of you.",
+        "Open slowly."
+      ],
+      "mistake": "Bending your elbows into a press."
+    },
+    {
+      "name": "Band Overhead Triceps Extension",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand on the band and hold it behind your head.",
+        "Straighten your arms overhead.",
+        "Lower slowly."
+      ],
+      "mistake": "Letting your elbows flare."
+    },
+    {
+      "name": "Band Woodchop",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Anchor the band high to one side.",
+        "Pull it diagonally across your body to the opposite hip, turning your chest.",
+        "Return slowly."
+      ],
+      "mistake": "Twisting with your arms only."
+    },
+    {
+      "name": "Band Pallof Press",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Obliques"
+      ],
+      "steps": [
+        "Anchor the band at chest height to your side and hold it at your chest.",
+        "Press straight forward, resisting the pull.",
+        "Bring it back to your chest."
+      ],
+      "mistake": "Letting your body turn towards the anchor."
+    },
+    {
+      "name": "Dumbbell Pullover",
+      "primary": [
+        "Lats",
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps"
+      ],
+      "steps": [
+        "Lie on a bench holding one dumbbell over your chest with both hands.",
+        "With slightly bent elbows, lower it behind your head.",
+        "Pull it back over your chest."
+      ],
+      "mistake": "Going so deep that your shoulders strain."
+    },
+    {
+      "name": "Renegade Row",
+      "primary": [
+        "Upper back",
+        "Core"
+      ],
+      "secondary": [
+        "Lats",
+        "Biceps"
+      ],
+      "steps": [
+        "Start in a push-up position holding the dumbbells, feet wide.",
+        "Row one dumbbell to your hip without twisting.",
+        "Lower it and switch sides."
+      ],
+      "mistake": "Turning your hips."
+    },
+    {
+      "name": "Chest-Supported Dumbbell Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Rear delts",
+        "Biceps"
+      ],
+      "steps": [
+        "Lie face down on an incline bench.",
+        "Row the dumbbells to your ribs.",
+        "Lower them slowly."
+      ],
+      "mistake": "Lifting your chest off the pad."
+    },
+    {
+      "name": "Dumbbell Deadlift",
+      "primary": [
+        "Glutes",
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Quads",
+        "Lower back"
+      ],
+      "steps": [
+        "Stand with the dumbbells beside your feet.",
+        "Hinge, grip them, flatten your back and stand up.",
+        "Lower them the same way."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Dumbbell Front Raise",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the dumbbells in front of your thighs.",
+        "Raise them to shoulder height.",
+        "Lower slowly."
+      ],
+      "mistake": "Swinging."
+    },
+    {
+      "name": "Dumbbell Upright Row",
+      "primary": [
+        "Side delts",
+        "Traps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the dumbbells in front of your thighs.",
+        "Pull them up to chest height, elbows leading.",
+        "Lower slowly. Stop lower if it pinches your shoulders."
+      ],
+      "mistake": "Pulling higher than your chest."
+    },
+    {
+      "name": "Dumbbell Push Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Quads"
+      ],
+      "steps": [
+        "Hold the dumbbells at your shoulders.",
+        "Dip your knees slightly, then drive up and press the dumbbells overhead.",
+        "Lower them to your shoulders."
+      ],
+      "mistake": "Dipping too deep into a squat."
+    },
+    {
+      "name": "Dumbbell Sumo Squat",
+      "primary": [
+        "Adductors",
+        "Glutes"
+      ],
+      "secondary": [
+        "Quads"
+      ],
+      "steps": [
+        "Stand wide with toes out and a dumbbell hanging between your legs.",
+        "Squat down, knees out over your toes.",
+        "Stand up."
+      ],
+      "mistake": "Letting your knees cave in."
+    },
+    {
+      "name": "Dumbbell Glute Bridge",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Lie on your back with a dumbbell on your hips.",
+        "Push through your heels to lift your hips.",
+        "Squeeze, then lower."
+      ],
+      "mistake": "Arching your lower back."
+    },
+    {
+      "name": "Concentration Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with your elbow against your inner thigh.",
+        "Curl the dumbbell up.",
+        "Lower it slowly."
+      ],
+      "mistake": "Lifting with your shoulder."
+    },
+    {
+      "name": "Zottman Curl",
+      "primary": [
+        "Biceps",
+        "Forearms"
+      ],
+      "secondary": [],
+      "steps": [
+        "Curl the dumbbells up with palms facing up.",
+        "At the top, turn your palms to face down.",
+        "Lower slowly palms down, then turn them back at the bottom."
+      ],
+      "mistake": "Rushing the lowering."
+    },
+    {
+      "name": "Dumbbell Triceps Kickback",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hinge forward with your upper arm against your side.",
+        "Straighten your arm back.",
+        "Bend it back slowly."
+      ],
+      "mistake": "Swinging your upper arm."
+    },
+    {
+      "name": "Dumbbell Wrist Curl",
+      "primary": [
+        "Forearms"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with your forearms on your thighs, palms up, wrists past your knees.",
+        "Curl the dumbbells up using only your wrists.",
+        "Lower slowly."
+      ],
+      "mistake": "Moving your forearms."
+    },
+    {
+      "name": "Dumbbell Russian Twist",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Sit leaning back slightly, holding a dumbbell at your chest.",
+        "Turn to one side, then the other.",
+        "Keep your back straight."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Dumbbell Side Bend",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [],
+      "steps": [
+        "Stand with a dumbbell in one hand.",
+        "Bend sideways towards the dumbbell.",
+        "Stand back up, finish your reps, then switch hands."
+      ],
+      "mistake": "Leaning forward or back."
+    },
+    {
+      "name": "Dumbbell Squeeze Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps"
+      ],
+      "steps": [
+        "Lie on a bench pressing the dumbbells together over your chest.",
+        "Lower them to your chest while squeezing them together.",
+        "Press back up."
+      ],
+      "mistake": "Letting the dumbbells drift apart."
+    },
+    {
+      "name": "Decline Dumbbell Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Triceps",
+        "Front delts"
+      ],
+      "steps": [
+        "Lie on a decline bench with your feet secured.",
+        "Lower the dumbbells to your lower chest.",
+        "Press back up."
+      ],
+      "mistake": "Letting your elbows flare."
+    },
+    {
+      "name": "Cable Crossover",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Set the pulleys high, hold a handle in each hand and step forward.",
+        "Keep a slight bend in your elbows and bring your hands down and together in front of your hips.",
+        "Open slowly."
+      ],
+      "mistake": "Turning it into a press."
+    },
+    {
+      "name": "Low-to-High Cable Fly",
+      "primary": [
+        "Upper chest"
+      ],
+      "secondary": [
+        "Front delts"
+      ],
+      "steps": [
+        "Set the pulleys low and hold a handle in each hand.",
+        "Bring your hands up and together to chest height.",
+        "Lower slowly."
+      ],
+      "mistake": "Bending your elbows more as you lift."
+    },
+    {
+      "name": "Smith Machine Bench Press",
+      "primary": [
+        "Chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Position the bench so the bar lines up with your mid-chest.",
+        "Unhook the bar and lower it to your chest.",
+        "Press back up and hook it on."
+      ],
+      "mistake": "Setting the bench so the bar comes down over your neck."
+    },
+    {
+      "name": "Incline Machine Press",
+      "primary": [
+        "Upper chest"
+      ],
+      "secondary": [
+        "Front delts",
+        "Triceps"
+      ],
+      "steps": [
+        "Set the seat so the handles are at your upper chest.",
+        "Press forward until your arms are straight.",
+        "Return slowly."
+      ],
+      "mistake": "Letting your shoulders roll forward."
+    },
+    {
+      "name": "Single-Arm Cable Row",
+      "primary": [
+        "Lats",
+        "Upper back"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Stand or sit facing the cable with one handle.",
+        "Row it to your hip.",
+        "Return to a full stretch."
+      ],
+      "mistake": "Twisting your body."
+    },
+    {
+      "name": "Close-Grip Lat Pulldown",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Use a close-grip handle with your thighs under the pad.",
+        "Pull it to your upper chest.",
+        "Return slowly."
+      ],
+      "mistake": "Leaning far back."
+    },
+    {
+      "name": "T-Bar Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps",
+        "Lower back"
+      ],
+      "steps": [
+        "Straddle the bar and hinge with a flat back.",
+        "Row the handle to your chest.",
+        "Lower slowly."
+      ],
+      "mistake": "Standing up to move the weight."
+    },
+    {
+      "name": "Pendlay Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Lower back",
+        "Biceps"
+      ],
+      "steps": [
+        "Hinge until your back is nearly level with the floor, bar on the floor.",
+        "Row the bar quickly to your lower chest.",
+        "Return it to the floor each rep."
+      ],
+      "mistake": "Raising your chest as you pull."
+    },
+    {
+      "name": "Assisted Pull-Up Machine",
+      "primary": [
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Kneel or stand on the pad and grip the handles.",
+        "Pull your chest up towards the handles.",
+        "Lower slowly. More assistance weight makes it easier."
+      ],
+      "mistake": "Doing half reps."
+    },
+    {
+      "name": "Rack Pull",
+      "primary": [
+        "Upper back",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Lower back"
+      ],
+      "steps": [
+        "Set the bar at about knee height in a rack.",
+        "Grip it, flatten your back and stand up.",
+        "Lower it back to the pins."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Sumo Deadlift",
+      "primary": [
+        "Glutes",
+        "Adductors"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Quads",
+        "Lower back"
+      ],
+      "steps": [
+        "Take a wide stance with toes out and grip the bar inside your legs.",
+        "Push your knees out, flatten your back and push the floor away.",
+        "Lower the same way."
+      ],
+      "mistake": "Letting your hips rise before the bar moves."
+    },
+    {
+      "name": "Good Morning",
+      "primary": [
+        "Hamstrings",
+        "Glutes"
+      ],
+      "secondary": [
+        "Lower back"
+      ],
+      "steps": [
+        "Rest the bar on your upper back with your knees soft. Start light.",
+        "Hinge forward with a flat back.",
+        "Stand back up."
+      ],
+      "mistake": "Rounding your back."
+    },
+    {
+      "name": "Reverse Pec Deck",
+      "primary": [
+        "Rear delts"
+      ],
+      "secondary": [
+        "Upper back"
+      ],
+      "steps": [
+        "Sit facing the pad and hold the handles.",
+        "Pull your arms back and out.",
+        "Return slowly."
+      ],
+      "mistake": "Shrugging your shoulders."
+    },
+    {
+      "name": "Barbell Upright Row",
+      "primary": [
+        "Side delts",
+        "Traps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the bar with hands about shoulder width apart.",
+        "Pull it up to chest height, elbows leading.",
+        "Lower slowly. Stop lower if it pinches your shoulders."
+      ],
+      "mistake": "Pulling too high with a narrow grip."
+    },
+    {
+      "name": "Push Press",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Triceps",
+        "Quads"
+      ],
+      "steps": [
+        "Hold the bar at your collarbones.",
+        "Dip your knees slightly, then drive up and press the bar overhead.",
+        "Lower it to your collarbones."
+      ],
+      "mistake": "Dipping too deep."
+    },
+    {
+      "name": "Cable Rear Delt Fly",
+      "primary": [
+        "Rear delts"
+      ],
+      "secondary": [
+        "Upper back"
+      ],
+      "steps": [
+        "Set the pulleys at shoulder height and cross the cables in front of you.",
+        "Pull your arms out and back.",
+        "Return slowly."
+      ],
+      "mistake": "Bending your elbows into a row."
+    },
+    {
+      "name": "Barbell Shrug",
+      "primary": [
+        "Traps"
+      ],
+      "secondary": [
+        "Forearms"
+      ],
+      "steps": [
+        "Hold the bar at your thighs.",
+        "Lift your shoulders straight up towards your ears.",
+        "Lower slowly."
+      ],
+      "mistake": "Rolling your shoulders."
+    },
+    {
+      "name": "Preacher Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with the backs of your arms on the pad, holding the bar.",
+        "Curl the bar up.",
+        "Lower slowly until your arms are almost straight."
+      ],
+      "mistake": "Dropping fast at the bottom."
+    },
+    {
+      "name": "Machine Preacher Curl",
+      "primary": [
+        "Biceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with the backs of your arms on the pad and hold the handles.",
+        "Curl the handles up.",
+        "Lower slowly until your arms are almost straight."
+      ],
+      "mistake": "Dropping fast at the bottom."
+    },
+    {
+      "name": "Cable Hammer Curl",
+      "primary": [
+        "Biceps",
+        "Forearms"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold a rope on a low pulley with palms facing in.",
+        "Curl it up to your shoulders.",
+        "Lower slowly."
+      ],
+      "mistake": "Swinging your body."
+    },
+    {
+      "name": "Machine Triceps Dip",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [
+        "Chest"
+      ],
+      "steps": [
+        "Sit and grip the handles at your sides.",
+        "Push down until your arms are straight.",
+        "Return slowly."
+      ],
+      "mistake": "Leaning far forward."
+    },
+    {
+      "name": "Cable Triceps Kickback",
+      "primary": [
+        "Triceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hinge forward holding a handle from a low pulley, upper arm at your side.",
+        "Straighten your arm back.",
+        "Return slowly."
+      ],
+      "mistake": "Swinging your upper arm."
+    },
+    {
+      "name": "Reverse Barbell Curl",
+      "primary": [
+        "Forearms",
+        "Biceps"
+      ],
+      "secondary": [],
+      "steps": [
+        "Hold the bar with palms facing down.",
+        "Curl it up to your shoulders.",
+        "Lower slowly."
+      ],
+      "mistake": "Letting your wrists bend back."
+    },
+    {
+      "name": "Leg Press Calf Raise",
+      "primary": [
+        "Calves"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit in the leg press with the balls of your feet on the bottom edge. Keep the safeties on.",
+        "Push the platform away with your toes.",
+        "Lower slowly to a stretch."
+      ],
+      "mistake": "Bouncing."
+    },
+    {
+      "name": "Smith Machine Squat",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Adductors"
+      ],
+      "steps": [
+        "Rest the bar on your upper back with your feet slightly in front of it.",
+        "Unhook it and squat down.",
+        "Stand back up."
+      ],
+      "mistake": "Letting your heels lift."
+    },
+    {
+      "name": "Barbell Lunge",
+      "primary": [
+        "Quads",
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Rest the bar on your upper back.",
+        "Step forward and lower until both knees are at about 90 degrees.",
+        "Push back to standing."
+      ],
+      "mistake": "Taking short steps."
+    },
+    {
+      "name": "Barbell Glute Bridge",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Lie on the floor with a padded bar over your hips.",
+        "Push through your heels to lift your hips.",
+        "Lower slowly."
+      ],
+      "mistake": "Arching your lower back."
+    },
+    {
+      "name": "Hip Abduction Machine",
+      "primary": [
+        "Abductors"
+      ],
+      "secondary": [
+        "Glutes"
+      ],
+      "steps": [
+        "Sit with the pads on the outside of your knees.",
+        "Push your legs apart.",
+        "Return slowly."
+      ],
+      "mistake": "Letting the weight stack slam."
+    },
+    {
+      "name": "Hip Adduction Machine",
+      "primary": [
+        "Adductors"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit with the pads on the inside of your knees.",
+        "Squeeze your legs together.",
+        "Return slowly."
+      ],
+      "mistake": "Starting so wide that it strains your groin."
+    },
+    {
+      "name": "Glute Kickback Machine",
+      "primary": [
+        "Glutes"
+      ],
+      "secondary": [
+        "Hamstrings"
+      ],
+      "steps": [
+        "Set up with one foot on the platform or pad.",
+        "Push that leg back by squeezing your glute.",
+        "Return slowly."
+      ],
+      "mistake": "Arching your lower back."
+    },
+    {
+      "name": "Cable Woodchop",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Core"
+      ],
+      "steps": [
+        "Set a cable high to one side.",
+        "Pull it diagonally down across your body, turning your chest.",
+        "Return slowly."
+      ],
+      "mistake": "Pulling with your arms only."
+    },
+    {
+      "name": "Cable Pallof Press",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Obliques"
+      ],
+      "steps": [
+        "Set a cable at chest height to your side and hold it at your chest.",
+        "Press straight forward, resisting the pull.",
+        "Bring it back to your chest."
+      ],
+      "mistake": "Letting your body turn."
+    },
+    {
+      "name": "Decline Sit-Up",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Hip flexors"
+      ],
+      "steps": [
+        "Hook your feet under the pads of a decline bench.",
+        "Lower your back slowly.",
+        "Curl back up."
+      ],
+      "mistake": "Pulling on your neck."
+    },
+    {
+      "name": "Machine Crunch",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [],
+      "steps": [
+        "Sit and grip the handles.",
+        "Crunch forward by curling your ribs towards your hips.",
+        "Return slowly."
+      ],
+      "mistake": "Pulling with your arms."
+    },
+    {
+      "name": "Kettlebell Windmill",
+      "primary": [
+        "Obliques"
+      ],
+      "secondary": [
+        "Front delts",
+        "Hamstrings"
+      ],
+      "steps": [
+        "Press the kettlebell overhead and turn your feet away from it. Start light.",
+        "Push your hips out and slide your free hand down your leg, eyes on the kettlebell.",
+        "Return to standing."
+      ],
+      "mistake": "Bending the arm holding the kettlebell."
+    },
+    {
+      "name": "Kettlebell Turkish Get-Up",
+      "primary": [
+        "Core"
+      ],
+      "secondary": [
+        "Front delts",
+        "Glutes"
+      ],
+      "steps": [
+        "Learn this with no weight first. Lie down holding the kettlebell straight up.",
+        "Roll onto your elbow, then your hand, lift your hips and sweep your leg under you to kneel, then stand.",
+        "Reverse each step to lie down, arm straight and eyes on the kettlebell."
+      ],
+      "mistake": "Rushing the steps."
+    },
+    {
+      "name": "Kettlebell Row",
+      "primary": [
+        "Upper back",
+        "Lats"
+      ],
+      "secondary": [
+        "Biceps"
+      ],
+      "steps": [
+        "Put one hand on a bench and hold the kettlebell in the other.",
+        "Keep your back flat and pull it to your hip.",
+        "Lower it until your arm is straight."
+      ],
+      "mistake": "Twisting your body."
+    },
+    {
+      "name": "Kettlebell Halo",
+      "primary": [
+        "Front delts"
+      ],
+      "secondary": [
+        "Core",
+        "Upper back"
+      ],
+      "steps": [
+        "Hold the kettlebell upside down by the handle at your chest.",
+        "Circle it around your head.",
+        "Switch direction each rep."
+      ],
+      "mistake": "Arching your back."
+    },
+    {
+      "name": "Kettlebell Clean",
+      "primary": [
+        "Glutes",
+        "Hamstrings"
+      ],
+      "secondary": [
+        "Front delts",
+        "Forearms"
+      ],
+      "steps": [
+        "Hike the kettlebell back between your legs.",
+        "Snap your hips forward and guide it up close to your body to rest at your shoulder.",
+        "Lower it back into the swing and repeat."
+      ],
+      "mistake": "Letting it flip over and bang your forearm."
+    }
+  ]
+}

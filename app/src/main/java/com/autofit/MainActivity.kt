@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autofit.domain.model.isSimplifiedMode
 import com.autofit.domain.settings.AppSettings
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +71,8 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalSimplifiedMode provides simplified, LocalDemoLabel provides demoLabel) {
                 AutoFitTheme(theme) {
-                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    // Once at the root: every testTag below becomes an Android resource id for Maestro `id:` selectors.
+                    Scaffold(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { innerPadding ->
                         AutoFitNavHost(modifier = Modifier.padding(innerPadding))
                     }
                 }
