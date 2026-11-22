@@ -51,10 +51,14 @@ fun buildPrescriptionCallout(
     /** First-time only: an estimate from related lifts, or null. */
     suggestion: StartingSuggestion? = null,
     /** Top of the planned rep range, for the "about N reps" sentence (the ViewModel always passes the real one). */
-    repMax: Int = 12
+    repMax: Int = 12,
+    /** Plain-words reason (ReasonText.kt). When set it replaces [rationale] and the rounding note, which it already contains. */
+    reasonDetail: String? = null
 ): PrescriptionCallout {
+    val detail = reasonDetail ?: rationale
+    fun noteFor(i: PrescriptionInfo) = if (reasonDetail != null) null else roundedNote(i)
     if (info != null && info.basis == OverloadBasis.REPS && !isFirstTime) {
-        return PrescriptionCallout.Flagged(repsTitle(info), rationale)
+        return PrescriptionCallout.Flagged(repsTitle(info), detail)
     }
     // Bodyweight with nothing to load (first time, or last time logged without added kg).
     if (isBodyweight && (isFirstTime || info == null || info.previousWeightKg == 0f)) {
@@ -74,7 +78,7 @@ fun buildPrescriptionCallout(
     // A re-based prescription is an estimate for the rep range, not a change from the last set, so the title must
     // not compare it with the pre-re-base weight. The reason line carries the detail (and any Red reduction).
     info.rebasedRange?.let { range ->
-        return PrescriptionCallout.Flagged("Adjusted to the ${range.first}-${range.last} rep range", rationale, roundedNote(info))
+        return PrescriptionCallout.Flagged("Adjusted to the ${range.first}-${range.last} rep range", detail, noteFor(info))
     }
     val previous = formatKg(info.previousWeightKg)
     val title = when (info.actionType) {
@@ -88,7 +92,7 @@ fun buildPrescriptionCallout(
             "Deload: ${formatKg(info.recommendedWeightKg)} kg, " +
                 "${(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100).roundToInt()}% volume"
     }
-    return PrescriptionCallout.Flagged(title, rationale, roundedNote(info))
+    return PrescriptionCallout.Flagged(title, detail, noteFor(info))
 }
 
 /** "Rounded to 82.5 kg so it can be loaded with your plates." when rounding moved the weight noticeably. */

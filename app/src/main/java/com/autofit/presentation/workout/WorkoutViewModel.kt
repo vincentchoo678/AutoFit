@@ -17,6 +17,8 @@ import com.autofit.domain.model.MasterExercise
 import com.autofit.domain.model.OverloadBasis
 import com.autofit.domain.model.OverloadRecommendation
 import com.autofit.domain.model.PreviousSet
+import com.autofit.domain.model.PrescriptionReason
+import com.autofit.domain.model.ReasonModifier
 import com.autofit.domain.overload.LoadableSettings
 import com.autofit.domain.overload.SetAdjustment
 import com.autofit.domain.overload.daysBetween
@@ -176,7 +178,11 @@ data class ActiveExerciseUiState(
     /** Set when this exercise has stopped progressing and is not snoozed. A note only: the prescription is unchanged. */
     val plateau: Plateau? = null,
     /** First-time exercises only: an estimated first weight from related lifts. Offered, never prefilled. */
-    val startingSuggestion: StartingSuggestion? = null
+    val startingSuggestion: StartingSuggestion? = null,
+    /** Why this prescription is what it is (data; [reasonText] words it). Null for cardio and first-time exercises. */
+    val reason: PrescriptionReason? = null,
+    /** The last session's top set, for the expanded "Based on" line. */
+    val lastSession: LastSessionFacts? = null
 ) {
     /** True once something of this exercise is ticked (a working set, or the cardio card). */
     val anyDone: Boolean get() = cardio?.isDone ?: rows.any { it.isDone }
@@ -221,6 +227,9 @@ data class WorkoutUiState(
     val readinessIsDeload: Boolean = false,
     /** Simplified beginner on a Red that rests on how they felt only: weights are held (header wording). */
     val readinessBeginnerHold: Boolean = false,
+    /** The signal that set today's flag (for the "Why this weight?" sentences) and whether it came from Demo mode. */
+    val readinessCause: ReadinessCause = ReadinessCause.NoData,
+    val readinessIsDemo: Boolean = false,
     /** Finish pressed with zero ticked sets: asking before the empty session is discarded. */
     val showEmptyFinishConfirm: Boolean = false,
     val swapSheet: SwapSheetState = SwapSheetState.Hidden,
@@ -270,7 +279,9 @@ private data class Prescription(
     val reps: Int?,
     val rationale: String,
     val isFirstTime: Boolean,
-    val info: PrescriptionInfo? = null
+    val info: PrescriptionInfo? = null,
+    val reason: PrescriptionReason? = null,
+    val lastSession: LastSessionFacts? = null
 )
 
 class WorkoutViewModel(
@@ -413,6 +424,8 @@ class WorkoutViewModel(
                     readinessHasData = assessed.hasData,
                     readinessIsDeload = assessed.isDeload,
                     readinessBeginnerHold = simplified && assessed.redFromSelfReportOnly,
+                    readinessCause = readinessCauseOf(assessed),
+                    readinessIsDemo = assessed.isDemo,
                     allExercises = allExercises,
                     availableEquipment = equipment,
                     settings = settings,
@@ -608,6 +621,8 @@ class WorkoutViewModel(
             isFirstTimeExercise = prescription.isFirstTime,
             overloadRationale = prescription.rationale,
             prescription = prescription.info,
+            reason = prescription.reason,
+            lastSession = prescription.lastSession,
             plateau = plateauFor(exercise),
             // First-time exercises only. prescribedKg/Reps stay null (set below): it is the user's choice, not a prescription.
             startingSuggestion = if (prescription.isFirstTime && !isBodyweight) {
@@ -760,7 +775,10 @@ class WorkoutViewModel(
                 repMax = repRangeHigh,
                 topOfRange = recommendation.topOfRange
             )
-            return Prescription(null, recommendation.recommendedReps, recommendation.rationale, false, info)
+            return Prescription(
+                null, recommendation.recommendedReps, recommendation.rationale, false, info,
+                reasonWithDemo(recommendation.reason), lastSessionFacts(previous)
+            )
         }
         // Weighted path: `log` is non-null here (the entry point only returns WEIGHT for a non-null log).
         requireNotNull(log)
@@ -772,7 +790,26 @@ class WorkoutViewModel(
             computedWeightKg = recommendation.computedWeightKg,
             rebasedRange = if (recommendation.rebasedFrom != null) repRangeLow..repRangeHigh else null
         )
-        return Prescription(recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false, info)
+        return Prescription(
+            recommendation.recommendedWeightKg, recommendation.recommendedReps, recommendation.rationale, false, info,
+            reasonWithDemo(recommendation.reason), lastSessionFacts(previous)
+        )
+    }
+
+    /** Demo-mode readiness is labelled in the sentence ("Demo: ..."); the use case never sees the Demo flag. */
+    private fun reasonWithDemo(reason: PrescriptionReason): PrescriptionReason =
+        if (assessment?.isDemo == true) reason.copy(modifiers = reason.modifiers + ReasonModifier.DEMO) else reason
+
+    /** The top-weight set of the last session (fewest reps among ties, the conservative reading), for "Based on". */
+    private fun lastSessionFacts(previous: List<PreviousSet>): LastSessionFacts? {
+        val topKg = previous.maxOfOrNull { it.weightKg } ?: return null
+        val top = previous.filter { it.weightKg == topKg }.minByOrNull { it.reps } ?: return null
+        val tap = effortFromRir(top.rirAchieved, top.rirSource)
+        return LastSessionFacts(
+            weightKg = top.weightKg, reps = top.reps,
+            // A tap's estimated RIR is not a typed RIR: the beginner line says "felt Good" instead.
+            rir = top.rirAchieved.takeIf { tap == null }, effort = tap
+        )
     }
 
     // ---------------------------------------------------------------- set rows

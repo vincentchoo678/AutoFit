@@ -83,6 +83,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.autofit.domain.overload.SetAdjustment
 import androidx.compose.ui.semantics.contentDescription
@@ -483,6 +484,8 @@ fun WorkoutBody(
                         headerModifier = Modifier.reorderHeader(reorderState, index),
                         settings = state.settings,
                         simplified = state.simplified,
+                        cause = state.readinessCause,
+                        demo = state.readinessIsDemo,
                         editMode = state.editMode,
                         // The one-tap row shows once every working set is ticked, and an unrated one goes away when a later exercise starts.
                         effortRowVisible = state.simplified && exerciseState.rows.isNotEmpty() &&
@@ -600,6 +603,8 @@ private fun ExerciseBlock(
     headerModifier: Modifier,
     settings: AppSettings,
     simplified: Boolean,
+    cause: ReadinessCause,
+    demo: Boolean,
     editMode: Boolean,
     effortRowVisible: Boolean,
     onEffortTap: (com.autofit.domain.model.EffortTap) -> Unit,
@@ -722,7 +727,7 @@ private fun ExerciseBlock(
 
         // Prescription and target belong to a live session; a finished workout being edited has neither.
         if (!editMode) {
-            PrescriptionBox(state, isBodyweight, readiness, onUseStartingWeight)
+            PrescriptionBox(state, isBodyweight, readiness, simplified, cause, demo, onUseStartingWeight)
 
             // Set-adjust: nothing changes without a tap on Apply.
             state.setAdjust?.let { SetAdjustPrompt(it.adjustment, onApplySetAdjust, onDismissSetAdjust) }
@@ -820,12 +825,21 @@ private fun PrescriptionBox(
     state: ActiveExerciseUiState,
     isBodyweight: Boolean,
     readiness: ReadinessLevel,
+    simplified: Boolean,
+    cause: ReadinessCause,
+    demo: Boolean,
     onUseStartingWeight: () -> Unit
 ) {
+    // The plain-words reason replaces the engineer-speak rationale (cardio and first-time have no reason and keep theirs).
+    val reasonDetail = state.reason?.let {
+        reasonText(it, cause, simplified, roundedToKg = state.prescription?.recommendedWeightKg)
+    }
     val callout = buildPrescriptionCallout(
         state.prescription, state.overloadRationale, state.isFirstTimeExercise, isBodyweight,
-        suggestion = state.startingSuggestion, repMax = state.repRangeHigh
+        suggestion = state.startingSuggestion, repMax = state.repRangeHigh, reasonDetail = reasonDetail
     )
+    // Collapsed by default; rememberSaveable so it survives rotation. Keyed by exercise so each card has its own.
+    var expanded by rememberSaveable(state.exercise.id) { mutableStateOf(false) }
     when (callout) {
         is PrescriptionCallout.Neutral -> AppCard {
             Text(callout.text, style = MaterialTheme.typography.titleSmall)
@@ -838,7 +852,15 @@ private fun PrescriptionBox(
         is PrescriptionCallout.Flagged -> {
             // A deload is always Red; otherwise the callout takes today's readiness colour.
             val level = if (state.prescription?.actionType == OverloadActionType.DELOAD) ReadinessLevel.RED else readiness
-            FlagCard(level) {
+            val canExpand = reasonDetail != null
+            FlagCard(
+                level,
+                modifier = if (canExpand) {
+                    Modifier
+                        .testTag("why_this_weight")
+                        .clickable(onClickLabel = "Show what this is based on") { expanded = !expanded }
+                } else Modifier
+            ) {
                 StatusDotLine(
                     text = callout.title,
                     dotColor = level.flagColor(),
@@ -853,6 +875,14 @@ private fun PrescriptionBox(
                 )
                 callout.note?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (canExpand && expanded) {
+                    Text(
+                        basedOnText(state.lastSession, cause, level, simplified, demo),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AutoFitTheme.colors.TextSecondary,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
             }
         }
