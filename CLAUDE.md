@@ -107,6 +107,7 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - Domain code must stay unit-testable on plain JVM with fake repositories. Add or update tests when
   changing domain logic. Never delete a failing test to make the build pass; fix the cause or ask.
 - Keep comments short and explain WHY, especially at the guardrail/caching/pruning enforcement points.
+- New interactive UI gets a TestTags id (`presentation/common/TestTags.kt`).
 
 ## 7. How to work
 

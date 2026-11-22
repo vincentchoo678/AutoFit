@@ -4,7 +4,8 @@
 #
 # Differences from the written checklist (see the Write-up in the report):
 #  - Demo mode prefixes every reason with "Demo: " (spec 2.2, DEMO modifier). Steps 1-3 accept the prefix via "(Demo: )?".
-#  - Step 1 expects "Based on: last session ..." after tapping the callout (spec 2.3). The tap target is the reason text.
+#  - Step 1 expects "Based on: last session ..." after tapping the callout (spec 2.3). The tap target is the callout card id.
+#  - Selectors are stable ids from presentation/common/TestTags.kt (workout-test-tags spec); no point taps.
 #  - Step 4 check-in: "Run down" is answered at the sheet only if it is still asked today (optional tap).
 #  - Step 4 asserts no "RIR" anywhere on the workout screen (Some experience).
 appId: com.autofit
@@ -38,7 +39,8 @@ appId: com.autofit
       - waitForAnimationToEnd
 
 # ---- Setup: profile = Consistent (the Red / Yellow / Green prescriptions below are the Consistent ones)
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Edit"
 - waitForAnimationToEnd
@@ -56,7 +58,8 @@ appId: com.autofit
 - assertVisible: "Consistent"
 
 # ---- Step 1: Demo Green. Reason starts "Up", mentions recovery; tap it: "Based on: last session ..."
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Settings"
 - waitForAnimationToEnd
@@ -65,17 +68,18 @@ appId: com.autofit
     direction: DOWN
     timeout: 15000
 - tapOn:
-    text: "Green"
-    index: 0
+    id: "demo_green"
 - waitForAnimationToEnd
 - tapOn: "Back"
 - waitForAnimationToEnd
-- tapOn: "Today"
-- waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Run down"
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
 - extendedWaitUntil:
@@ -91,7 +95,8 @@ appId: com.autofit
 - tapOn: "Add \\(1\\)"
 - waitForAnimationToEnd
 - assertVisible: "(Demo: )?Up .*recovered.*"
-- tapOn: "(Demo: )?Up .*recovered.*"
+- tapOn:
+    id: "workout_ex_1_callout"
 - waitForAnimationToEnd
 - assertVisible: "Based on: last session.*"
 - takeScreenshot: why-this-weight-step1-based-on
@@ -101,7 +106,8 @@ appId: com.autofit
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Settings"
 - waitForAnimationToEnd
@@ -110,17 +116,18 @@ appId: com.autofit
     direction: DOWN
     timeout: 15000
 - tapOn:
-    text: "Yellow"
-    index: 0
+    id: "demo_yellow"
 - waitForAnimationToEnd
 - tapOn: "Back"
 - waitForAnimationToEnd
-- tapOn: "Today"
-- waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Run down"
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
 - extendedWaitUntil:
@@ -142,7 +149,8 @@ appId: com.autofit
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Settings"
 - waitForAnimationToEnd
@@ -151,17 +159,18 @@ appId: com.autofit
     direction: DOWN
     timeout: 15000
 - tapOn:
-    text: "Red"
-    index: 0
+    id: "demo_red"
 - waitForAnimationToEnd
 - tapOn: "Back"
 - waitForAnimationToEnd
-- tapOn: "Today"
-- waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Run down"
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
 - extendedWaitUntil:
@@ -184,7 +193,8 @@ appId: com.autofit
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Settings"
 - waitForAnimationToEnd
@@ -193,12 +203,12 @@ appId: com.autofit
     direction: DOWN
     timeout: 15000
 - tapOn:
-    text: "Off"
-    index: 0
+    id: "demo_off"
 - waitForAnimationToEnd
 - tapOn: "Back"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Edit"
 - waitForAnimationToEnd
@@ -214,12 +224,14 @@ appId: com.autofit
     optional: true
 - waitForAnimationToEnd
 - assertVisible: "Some.*"
-- tapOn: "Today"
-- waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Run down"
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
 - extendedWaitUntil:
@@ -242,7 +254,8 @@ appId: com.autofit
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Edit"
 - waitForAnimationToEnd

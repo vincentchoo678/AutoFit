@@ -16,6 +16,13 @@ install with `adb install -r`.
 | Robustness | Random UI stress | `scripts\monkey-check.ps1` (second emulator only) | `docs/reports/monkey-<seed>.txt` |
 | Manual system tests | Sections 2-6 below | this document | this document |
 
+**Stable UI selectors.** Interactive UI carries a Compose test tag, named `screen_element[_index]` in lower_snake_case with
+1-based indexes (for example `workout_ex_1_set_2_kg`, `today_start_empty`, `nav_profile`). All tags are defined in one file,
+`presentation/common/TestTags.kt` (object `TestTags`). `MainActivity` sets `testTagsAsResourceId` once at the root, so the tags
+are Android resource ids: Maestro flows use `id:` selectors (no screen-coordinate taps) and androidTests use `onNodeWithTag`.
+A tag changes no behaviour or layout. Where a card merges its children for TalkBack (the Today readiness card), the inner tag
+is only reachable with `useUnmergedTree = true`.
+
 ## 2. Compatibility
 
 Create the emulators in Device Manager (Create Virtual Device). Install the debug APK with

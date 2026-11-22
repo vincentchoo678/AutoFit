@@ -1,6 +1,8 @@
 # beginner-red-hold: owner checklist (docs/beginner-red-hold-spec.md section 6) as one flow.
 # Run on AutoFit_Fresh ONLY (check `adb devices` + `adb emu avd name` first). Never clearState: the flow works on top of existing data.
 #
+# Selectors: stable ids from presentation/common/TestTags.kt (workout-test-tags spec). No point taps.
+#
 # Differences from the written checklist (agreed with the owner):
 #  - One day, no clock change: "Run down" is answered at the check-in sheet BEFORE the first workout. Today's check-in then
 #    stays "Run down", so the second workout is a Red with no heart rate. On a re-run the sheet is not shown again (already asked).
@@ -31,17 +33,21 @@ env:
       - waitForAnimationToEnd
 
 # ---- Step 1: profile = Some experience, Health Connect not connected
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - assertVisible: "Not connected"
 - tapOn: "Edit"
 - waitForAnimationToEnd
-- tapOn: "Some experience"
+- tapOn:
+    id: "profile_level_some"
 - scrollUntilVisible:
-    element: "Save.*"
+    element:
+      id: "profile_save"
     direction: DOWN
     timeout: 15000
-- tapOn: "Save.*"
+- tapOn:
+    id: "profile_save"
 - waitForAnimationToEnd
 - tapOn:
     text: "Keep current routine"
@@ -50,16 +56,19 @@ env:
 - assertVisible: "Some.*"
 
 # ---- Step 1/2: session 1 of the lift, "Run down" answered at the check-in sheet
-- tapOn: "Today"
-- waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn:
-    text: "Run down"
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
     optional: true
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Add exercises"
+    visible:
+      id: "workout_add"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}
@@ -72,14 +81,13 @@ env:
 - tapOn: "Add \\(1\\)"
 - waitForAnimationToEnd
 
-# First time (no history): type 40 x 10, 10, 9. Percent points for the 1080x2400 emulator; the warm-up block appears after
-# the first weight and moves the rows (set 1 / 2 / 3 at 63 / 71 / 79 %). The keypad's check key (87%,91%) closes the keyboard.
+# First time (no history): type 40 x 10, 10, 9 into the set rows by id. The warm-up block moves the rows, ids do not move.
 - runFlow:
     when:
       visible: "First time.*"
     commands:
       - tapOn:
-          point: "52%,45%"
+          id: "workout_ex_1_set_1_kg"
       - repeat:
           times: 4
           commands:
@@ -87,10 +95,7 @@ env:
       - eraseText: 6
       - inputText: "40"
       - tapOn:
-          point: "87%,91%"
-      - waitForAnimationToEnd
-      - tapOn:
-          point: "70%,63%"
+          id: "workout_ex_1_set_1_reps"
       - repeat:
           times: 4
           commands:
@@ -98,10 +103,7 @@ env:
       - eraseText: 6
       - inputText: "10"
       - tapOn:
-          point: "87%,91%"
-      - waitForAnimationToEnd
-      - tapOn:
-          point: "52%,71%"
+          id: "workout_ex_1_set_2_kg"
       - repeat:
           times: 4
           commands:
@@ -109,10 +111,7 @@ env:
       - eraseText: 6
       - inputText: "40"
       - tapOn:
-          point: "87%,91%"
-      - waitForAnimationToEnd
-      - tapOn:
-          point: "70%,71%"
+          id: "workout_ex_1_set_2_reps"
       - repeat:
           times: 4
           commands:
@@ -120,10 +119,7 @@ env:
       - eraseText: 6
       - inputText: "10"
       - tapOn:
-          point: "87%,91%"
-      - waitForAnimationToEnd
-      - tapOn:
-          point: "52%,79%"
+          id: "workout_ex_1_set_3_kg"
       - repeat:
           times: 4
           commands:
@@ -131,55 +127,53 @@ env:
       - eraseText: 6
       - inputText: "40"
       - tapOn:
-          point: "87%,91%"
-      - waitForAnimationToEnd
-      - tapOn:
-          point: "70%,79%"
+          id: "workout_ex_1_set_3_reps"
       - repeat:
           times: 4
           commands:
             - pressKey: "Remote Dpad Right"
       - eraseText: 6
       - inputText: "9"
-      - tapOn:
-          point: "87%,91%"
+      - hideKeyboard
       - waitForAnimationToEnd
       # tick bottom-up so the rest timer panel never moves a row that is still to be ticked
       - tapOn:
-          point: "86%,79%"
+          id: "workout_ex_1_set_3_done"
       - waitForAnimationToEnd
       - tapOn:
-          point: "86%,71%"
+          id: "workout_ex_1_set_2_done"
       - waitForAnimationToEnd
       - tapOn:
-          point: "86%,63%"
+          id: "workout_ex_1_set_1_done"
       - waitForAnimationToEnd
 
-# Re-run (history exists, the app pre-fills the hold): only tick the three sets, bottom-up (set 1 / 2 / 3 at 65 / 73 / 80 %).
+# Re-run (history exists, the app pre-fills the hold): only tick the three sets, bottom-up.
 - runFlow:
     when:
       notVisible: "First time.*"
     commands:
       - tapOn:
-          point: "86%,80%"
+          id: "workout_ex_1_set_3_done"
       - waitForAnimationToEnd
       - tapOn:
-          point: "86%,73%"
+          id: "workout_ex_1_set_2_done"
       - waitForAnimationToEnd
       - tapOn:
-          point: "86%,65%"
+          id: "workout_ex_1_set_1_done"
       - waitForAnimationToEnd
 
 - extendedWaitUntil:
     visible: "How did that feel\\?"
     timeout: 10000
-- tapOn: "Good"
+- tapOn:
+    id: "workout_ex_1_effort_good"
 - waitForAnimationToEnd
-- tapOn: "Finish"
+- tapOn:
+    id: "workout_finish"
 - waitForAnimationToEnd
 # the sheet's own Finish button (the header Finish is dimmed behind it)
 - tapOn:
-    point: "50%,85%"
+    id: "finish_sheet_finish"
 - extendedWaitUntil:
     visible: "Workout complete"
     timeout: 10000
@@ -191,10 +185,12 @@ env:
 - assertVisible: "Hold load and reps"
 
 # ---- Step 3: second workout, same lift: held, new reason, last weight pre-filled
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "today_start_empty"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Add exercises"
+    visible:
+      id: "workout_add"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}
@@ -216,32 +212,38 @@ env:
 - takeScreenshot: beginner-red-hold-step3-hold
 
 # ---- Step 4: Consistent: the same lift is cut, not held
-- tapOn:
-    point: "7%,9%"
+- tapOn: "Back"
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Edit"
 - waitForAnimationToEnd
-- tapOn: "Consistent"
+- tapOn:
+    id: "profile_level_consistent"
 - scrollUntilVisible:
-    element: "Save.*"
+    element:
+      id: "profile_save"
     direction: DOWN
     timeout: 15000
-- tapOn: "Save.*"
+- tapOn:
+    id: "profile_save"
 - waitForAnimationToEnd
 - tapOn:
     text: "Keep current routine"
     optional: true
 - waitForAnimationToEnd
-- tapOn: "Today"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
-- tapOn: "Start an empty workout"
+- tapOn:
+    id: "today_start_empty"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Add exercises"
+    visible:
+      id: "workout_add"
     timeout: 10000
 - tapOn: "Search"
 - inputText: ${EXERCISE}
@@ -259,27 +261,31 @@ env:
 - takeScreenshot: beginner-red-hold-step4-cut
 
 # ---- Step 4 end / Step 5: back to Some experience, Readiness history row
-- tapOn:
-    point: "7%,9%"
+- tapOn: "Back"
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn: "Profile"
+- tapOn:
+    id: "nav_profile"
 - waitForAnimationToEnd
 - tapOn: "Edit"
 - waitForAnimationToEnd
-- tapOn: "Some experience"
+- tapOn:
+    id: "profile_level_some"
 - scrollUntilVisible:
-    element: "Save.*"
+    element:
+      id: "profile_save"
     direction: DOWN
     timeout: 15000
-- tapOn: "Save.*"
+- tapOn:
+    id: "profile_save"
 - waitForAnimationToEnd
 - tapOn:
     text: "Keep current routine"
     optional: true
 - waitForAnimationToEnd
-- tapOn: "Today"
+- tapOn:
+    id: "nav_today"
 - waitForAnimationToEnd
 - tapOn: "See details"
 - waitForAnimationToEnd
