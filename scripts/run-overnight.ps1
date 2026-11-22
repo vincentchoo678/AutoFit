@@ -30,6 +30,7 @@ $allowed = @(
   'Bash(git switch:*)','Bash(git add:*)','Bash(git commit:*)','Bash(git branch:*)','Bash(git status:*)','Bash(git diff:*)',
   'Bash(git log:*)','Bash(git show:*)','Bash(git rev-parse:*)','Bash(git merge-base:*)',
   'Bash(adb devices:*)','Bash(adb -s:*)',
+  'Bash(maestro test:*)','Bash(maestro --device:*)','Bash(maestro.bat test:*)','Bash(maestro.bat --device:*)',
   'Bash(ls:*)','Bash(cat:*)','Bash(head:*)','Bash(tail:*)','Bash(grep:*)','Bash(find:*)','Bash(wc:*)','Bash(mkdir:*)','Bash(mv:*)'
 ) -join ','
 
