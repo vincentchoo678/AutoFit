@@ -76,7 +76,19 @@ PASS: 1 tests
    Screens: `docs/reports/screens/done-as-planned/done-as-planned-set1-planned.png`, `-set2-edited.png`, `-set3-rir.png`.
    Note: on AutoFit_Fresh the second session was prescribed as a Red deload (the emulator's existing readiness streak, not this
    flow); the as-planned assertions do not depend on the weight.
-4. Regression `regression.ps1 -Quick`: **could not verify.** Started 14:42; Claude Code killed it at ~14:55 because the PC was low on memory
+4. Regression `regression.ps1 -Quick`, re-run 14:58-15:26 at the owner's request: **build PASS, unit PASS (1532), Maestro 11/12.**
+```
+- Unit tests: PASS (1532)
+- Maestro: FAIL (1 of 12 flows; docs
+eports	est-runs\maestro-2026-11-23_1458.xml)
+REGRESSION: FAIL (maestro)
+```
+   The one failure is `smoke-readiness-matrix` (Readiness/Settings, screens this spec does not touch). FLAKE RULE: re-run once, failed
+   again, so it is now a known failing flow. Diagnosis: `common/set-demo.yaml` sometimes misses its tap on `demo_<scenario>`. After the
+   failure the stored scenario (`shared_prefs/autofit_demo.xml`) still held the previous value (off, then yellow on a diagnostic run that
+   passed Green and Yellow and failed at Red). Run alone, set-demo works and Today shows "Fully recovered". This is flow flakiness, not
+   readiness logic (demo signals replace every real signal). Demo reset to Off afterwards. Passed on master at 13:35.
+   First attempt (killed): started 14:42; Claude Code killed it at ~14:55 because the PC was low on memory
    (1.3 GB of 16 GB free: emulator 2.2 GB, two Gradle/Kotlin daemons 2.9 GB, Android Studio 1.3 GB). The autopilot may not restart a
    process killed for memory, so it waits for the owner. Owner runs: `powershell -ExecutionPolicy Bypass -File scripts\regression.ps1 -Quick`.
 5. Re-run after review round 1: unit **1532** (+22), 0 failures; fresh-test `DoneAsPlannedFlowTest` `OK (2 tests)` (14:57).
@@ -114,7 +126,7 @@ not finished) are handled in this report.
 - Spec §3 row 2 and §5 step 2 assumed a blank RIR field; under option A an edited row saves LOGGED with no label (tests and flow use this).
 
 ## Could not verify
-- `regression.ps1 -Quick` (killed for low memory, see gate 4). The touched area's flows did pass: `maestro/done-as-planned.yaml`.
+- `smoke-readiness-matrix` is a known failing flow (flaky set-demo tap, see gate 4). Every other smoke flow passed, as did `maestro/done-as-planned.yaml`.
 
 ## Follow-ups
 - Word the "Based on" line "as planned" when the reference set is PLANNED (review note 7).
