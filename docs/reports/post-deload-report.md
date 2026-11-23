@@ -52,15 +52,60 @@ deloadDay_setDoneAsPrescribed_noHarderThanPlannedPrompt | expected null, was Pen
 ### Build + unit (after implementation)
 `.\gradlew.bat assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL; **unit total 1588, failures 0** (baseline 1566, +22).
 
+After the review r1 fixes (commit 5d884c7): `assembleDebug testDebugUnitTest compileDebugAndroidTestKotlin` BUILD SUCCESSFUL, **unit total 1588,
+failures 0, errors 0, skipped 0**.
+
 ### androidTest (fresh-test)
+First run 22:52 `OK (1 test)` (log `2026-11-23_2252-PostDeloadFlowTest.txt`). After r1 (adds the log assertion and the cross-midnight case):
 ```
-Running: am instrument -w -e class com.autofit.ui.PostDeloadFlowTest
-com.autofit.ui.PostDeloadFlowTest:.
-Time: 11.947
-OK (1 test)
-Log: docs\reports\test-runs\2026-11-23_2252-PostDeloadFlowTest.txt
-PASS: 1 tests
+Time: 16.414
+OK (2 tests)
+Log: docs\reports\test-runs\2026-11-23_2300-PostDeloadFlowTest.txt
+PASS: 2 tests
 ```
+
+### Maestro (maestro-tester subagent): MAESTRO: PASS
+`maestro/post-deload.yaml`, AutoFit_Fresh (only emulator), 1 attempt, not flaky. Deviation from §5: Demo "Deload" instead of the real history
+(DATA-DRIFT RULE: AutoFit_Fresh's red streak ~28 makes every recent session a deload, so the rule falls back to today's behaviour there);
+"no Adjusted to the after a real deload" is proven by `PostDeloadFlowTest` instead. Output lines:
+```
+Assert that "Demo mode: Deload" is visible... COMPLETED
+Assert that "Red, deload" is visible... COMPLETED      (set 1 prescribed 65 kg x 4, range 6-10)
+Assert that ".*Adjusted to the.*" is not visible... COMPLETED
+Assert that ".*holding weights.*" is not visible... COMPLETED
+Tap on id: workout_ex_1_set_1_done... COMPLETED
+Assert that ".*That set was harder than planned.*" is not visible... COMPLETED
+Tap on "Discard"... COMPLETED
+Assert that "Demo mode: .*" is not visible... COMPLETED
+```
+Screenshots: `docs/reports/screens/post-deload/post-deload-today-deload.png`, `post-deload-workout-prescribed.png`, `post-deload-set1-ticked.png`.
+
+### Regression (regression.ps1 -Quick, whole smoke suite: the diff touches data/ and domain/)
+`powershell -ExecutionPolicy Bypass -File scriptsegression.ps1 -Quick` (23:04-23:45, after r1 fixes):
+```
+- Unit tests: PASS (1588)
+- Maestro: PASS (12 flows)
+REGRESSION: PASS
+```
+No flaky or known-failing flows.
+
+### Docs
+CLAUDE.md §4 line (spec §6 text), `docs/training-principles.md` section, `docs/report/design-changes.md` DC 32, `docs/defects.md` DEL-01, ch5 note.
+
+## Review
+- r1 (spec-reviewer, opus): FIX-NEEDED. should-fix #1 the readiness row is filed under the FINISH day (FinishWorkoutUseCase), not the start
+  day -> query returns `completedAtMillis`, new cross-midnight androidTest. should-fix #2 no test pinned the PerformanceLog change -> androidTest
+  asserts 80 kg x 7. Notes #3 (beginner hold session counts as a deload) and #5 (deload-day DOWN when prescription >= repMin) -> DC 32 "Side
+  effects to know". Nits #7 (whitespace) and #8 (`val`) fixed. Notes #4 (fallback wording), #6 (java.time in domain) left. Fixed in 5d884c7.
+- r2 (opus): **CLEAN**. Notes only: report bookkeeping (done here), the Maestro demo deviation (noted above), and a long deload run makes the
+  reference an old session (what 2.2/2.4 ask for; a limit would be a follow-up).
+
+## Could not verify
+- The first §5 checklist item on the device with real history (see the Maestro deviation); covered by the androidTest.
+
+## Write-up
+- Design change: `docs/report/design-changes.md` DC 32 "Post-deload reference" (written).
+- Defect row: `docs/defects.md` DEL-01 (written; regression tests PostDeloadTest + PostDeloadViewModelTest failed before the fix, commit 2be8382).
 
 ## Auto-decided changes
 - `app/src/test/java/com/autofit/domain/overload/BeginnerRedHoldTest.kt:116` `case13_topSetBelowRange_rebasesAsToday` -> `case13_topSetBelowRange_rebasesAndHolds`:
