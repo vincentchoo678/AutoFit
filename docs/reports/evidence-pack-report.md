@@ -36,3 +36,21 @@ Blocked:
 
 To resume (owner says "rerun fresh-test"): `scripts\fresh-test.ps1`, `scripts\fresh-test.ps1 -Perf`, `scripts\perf-check.ps1`, then
 generate the inventory and finish steps 2-4.
+
+## Re-run at the owner's request (23 Nov 16:18-16:23), still blocked
+Run on spec/ui-ux-review (same app code plus the owner-approved `BeginnerRedHoldFlowTest` text fix, 36b0f62). Log
+`docs/reports/test-runs/2026-11-23_1619-full.txt`:
+```
+com.autofit.data.local.DaoRulesTest:.............................   (29)
+com.autofit.data.local.ImportRulesTest:...........                   (11)
+com.autofit.data.local.MigrationTest:....................            (20)
+com.autofit.ui.BeginnerRedHoldFlowTest:.                             (1, now passes)
+com.autofit.ui.DoneAsPlannedFlowTest:..                              (2)
+com.autofit.ui.PlateauFlowTest:...                                   (3)
+com.autofit.ui.SmokeTest:......  then "Activity never becomes requested state [DESTROYED]" and
+INSTRUMENTATION_ABORTED: System has crashed.
+```
+72 tests passed before the emulator's Android system crashed; SmokeTest (51 of 57 not reached), StartingWeightFlowTest,
+TestTagsSmokeTest and WhyThisWeightFlowTest did not run. A per-class retry of TestTagsSmokeTest then failed 2/2 with "Unable to resolve
+activity ... ComponentActivity" (both packages installed; the same compose rule passed minutes earlier): the emulator is degraded, not the
+app. DEVICE RULE: owner cold-boots AutoFit_Fresh; then `fresh-test.ps1`, `-Perf`, `perf-check.ps1` and the inventory finish this spec.
