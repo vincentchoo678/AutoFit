@@ -28,7 +28,8 @@ Never run against Pixel_8 (real data). Maestro runs only the top-level flows in 
 |---|---|---|
 | `launch-today.yaml` | none | Launch, wait for Today, discard an unfinished workout if one is shown |
 | `set-profile.yaml` | `LEVEL`: new, some, returning, consistent | Sets the experience level; always taps "Keep current routine" |
-| `set-demo.yaml` | `SCENARIO`: off, green, yellow, red, deload | Switches demo mode |
+| `set-demo.yaml` | `SCENARIO`: off, green, yellow, red, deload | Switches demo mode; checks Today's "Demo mode: <Scenario>" banner and selects once more if the tap was missed |
+| `set-demo-select.yaml` | `SCENARIO` | One selection pass for set-demo (centred chip, tap, back to Today); not called by flows directly |
 | `start-empty-workout.yaml` | none | Starts an empty workout from Today |
 | `add-exercise.yaml` | `EXERCISE` | Adds a library exercise to the open workout |
 | `log-set.yaml` | `EX`, `SET`, `KG`, `REPS`, `RIR` (optional) | Types and ticks one set (1-based indexes) |

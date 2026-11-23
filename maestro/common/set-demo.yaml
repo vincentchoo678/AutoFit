@@ -1,22 +1,25 @@
 # Subflow: set the debug Demo readiness scenario in Settings. env SCENARIO = off | green | yellow | red | deload.
 # Debug builds only. Ends on Today. Run common/launch-today.yaml first.
+# The chip tap sometimes did not register (the stored scenario kept its old value; smoke-readiness-matrix 23 Nov). So the chip is
+# scrolled fully into view and centred before the tap, and the result is checked on Today's "Demo mode: <Scenario>" banner (the chip
+# itself exposes no selected state). If the banner is wrong, the selection is done once more; the caller's own asserts then decide.
 appId: com.autofit
 ---
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
-- tapOn: "Settings"
-- waitForAnimationToEnd
-- scrollUntilVisible:
-    element:
-      id: "demo_${SCENARIO}"
-    direction: DOWN
-    timeout: 15000
-- tapOn:
-    id: "demo_${SCENARIO}"
-- waitForAnimationToEnd
-- tapOn: "Back"
-- waitForAnimationToEnd
-- tapOn:
-    id: "nav_today"
-- waitForAnimationToEnd
+- runFlow:
+    file: set-demo-select.yaml
+    env:
+      SCENARIO: ${SCENARIO}
+- runFlow:
+    when:
+      true: ${SCENARIO != 'off'}
+      notVisible: "Demo mode: ${SCENARIO}"
+    file: set-demo-select.yaml
+    env:
+      SCENARIO: ${SCENARIO}
+- runFlow:
+    when:
+      true: ${SCENARIO == 'off'}
+      visible: "Demo mode: .*"
+    file: set-demo-select.yaml
+    env:
+      SCENARIO: ${SCENARIO}

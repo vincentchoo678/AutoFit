@@ -1,0 +1,24 @@
+# Helper for common/set-demo.yaml (one selection pass): Profile -> Settings -> tap demo_<SCENARIO> -> back to Today.
+appId: com.autofit
+---
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "demo_${SCENARIO}"
+    direction: DOWN
+    timeout: 15000
+    visibilityPercentage: 100
+    centerElement: true
+- waitForAnimationToEnd
+- tapOn:
+    id: "demo_${SCENARIO}"
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn:
+    id: "nav_today"
+- waitForAnimationToEnd
