@@ -58,3 +58,4 @@ C. Keep the exclusion and extend the "no-data Yellow does not freeze progression
 Decision: AUTO-DECIDED (autopilot, overnight rules) option A. It is the owner's literal decision and the spec's stated intent, it
 changes no load maths (only which evidence readiness sees), and it is the easiest to reverse: option B is a two-line fallback in
 `sessionRirDelta` / `buildSessionSummary` plus one test (`anAllPlannedSession_hasNoRirSignal`). OWNER: please confirm A or pick B/C.
+OWNER CONFIRMED option A in chat, 23 Nov ~14:58.

@@ -59,10 +59,11 @@ The other 10 pin unchanged behaviour (edited weight/reps, typed RIR, no prescrip
   and ghost mark the row touched; untick clears the label; resume restores `touched`/`savedAsPlanned` from the stored source.
 - `presentation/workout/EditWorkoutViewModel.kt`: an edited PLANNED set saves LOGGED; untouched keeps PLANNED.
 - `presentation/workout/WorkoutScreen.kt`: "as planned" label under a ticked PLANNED row (live session, RIR shown); `TestTags.setPlanned`.
-- Tests: `DoneAsPlannedDomainTest` (5), `DoneAsPlannedViewModelTest` (14), androidTest `DoneAsPlannedFlowTest`, `maestro/done-as-planned.yaml`.
+- Tests: `DoneAsPlannedDomainTest` (5), `DoneAsPlannedViewModelTest` (17), androidTest `DoneAsPlannedFlowTest` (2), `maestro/done-as-planned.yaml`.
 - Docs: CLAUDE.md §4 line, PROJECT_STATE §5, design-changes DC 31, user guide paragraph.
 
 ## Gate output
+Items 1-3 are the first verify pass (before review round 1); item 5 is the final re-run.
 1. Build + unit: `assembleDebug testDebugUnitTest` green; unit total **1529** (baseline 1510, +19), 0 failures.
 2. androidTest via fresh-test (AutoFit_Fresh):
 ```
@@ -94,12 +95,15 @@ Round 1 (spec-reviewer, opus): STOP with 9 findings.
 | 8 | note | Simplified-mode edit of a PLANNED weight turns it LOGGED | Accepted (decision: any edit -> LOGGED) |
 | 9 | note | Flow comment said "agreed deviation" | Reworded |
 
+Round 2 (same reviewer, on ef49a9d): **CLEAN** (code and tests). Its two report notes (stale counts, missing sections, regression
+not finished) are handled in this report.
+
 ## Auto-decided changes
 - Owner-approved saved-value change (decision 22 Nov, not auto-decided): an untouched non-beginner tick now saves `rirSource = PLANNED`
   instead of LOGGED (`WorkoutViewModel.onToggleSet`). No existing test asserted the old value, so no existing assertion changed.
 - AUTO-DECIDED (Stage 1): calibration keeps scoring PLANNED sets (`WorkoutRepositoryImpl.getRecentSessionOutcomes` unchanged). Why: the
   decision says prescription outputs must not change. Pinned by the real-Room androidTest.
-- AUTO-DECIDED (review round 1, option A): a session where every set is PLANNED has no RIR signal; without heart rate or a check-in the next
+- AUTO-DECIDED (review round 1, option A), **CONFIRMED by the owner 23 Nov ~14:58 in chat ("Confirm option A")**: a session where every set is PLANNED has no RIR signal; without heart rate or a check-in the next
   readiness is Yellow "no data" instead of Green, so a non-beginner holds or adds a rep instead of adding load. Why: the owner's wording and
   spec §2 ("assumed RIR must not move readiness"), CLAUDE.md rule 6. Reverse (option B): fall back to PLANNED sets in `sessionRirDelta` and
   the effort figure when no other targeted set exists, and flip `anAllPlannedSession_hasNoRirSignal`. Details: follow-up spec, last section.
