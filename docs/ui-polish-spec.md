@@ -1,5 +1,7 @@
 # Spec: ui-polish (quick wins from the 23 Nov UI/UX review)
 
+**SUPERSEDED (23 Nov) by `docs/ui-polish-v2-spec.md`. Do not run this draft.**
+
 **Status: DRAFT, not queued.** Built from the quick wins (#1-#6) in `docs/reports/ui-ux-review-report.md`. The owner ticks the items to keep,
 then queues it. `/ship-spec docs/ui-polish-spec.md`. Report: `docs/reports/ui-polish-report.md`. Schema change: no. AI change: no.
 plan-review: no.
