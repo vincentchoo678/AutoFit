@@ -280,8 +280,10 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
         return
     }
     val hold = LocalSimplifiedMode.current && a.redFromSelfReportOnly
-    val prescription = prescriptionHeadline(a.level, a.consecutiveReds, hold)
-    val cardDescription = "${stateHeadline(a.level)}, $prescription. Opens readiness details."
+    // Rule 8: a no-data Yellow says so. Simplified beginners still progress on a no-data Yellow, so their line is unchanged.
+    val prescription = prescriptionHeadline(a.level, a.consecutiveReds, hold, hasData = a.hasData || LocalSimplifiedMode.current)
+    val headline = stateHeadline(a.level, a.hasData)
+    val cardDescription = "$headline, $prescription. Opens readiness details."
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The whole card opens Readiness; "Connect heart rate" below is its own, separate click target.
         FlagCard(
@@ -293,7 +295,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
                 .semantics(mergeDescendants = true) { contentDescription = cardDescription }
         ) {
             Text(
-                stateHeadline(a.level), style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor(),
+                headline, style = MaterialTheme.typography.headlineMedium, color = a.level.flagColor(),
                 modifier = Modifier.testTag(TestTags.TODAY_READINESS_HEADLINE)
             )
             Text(
@@ -357,7 +359,7 @@ private fun WeekSection(week: WeekProgress, streakWeeks: Int, cardioDoneMin: Int
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("This week", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text("${week.count} of ${week.goal}", style = MaterialTheme.typography.labelMedium)
+            Text(weekCountText(week.count, week.goal), style = MaterialTheme.typography.labelMedium)
         }
         val letters = listOf("M", "T", "W", "T", "F", "S", "S")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

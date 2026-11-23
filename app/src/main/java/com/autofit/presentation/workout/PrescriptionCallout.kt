@@ -54,7 +54,8 @@ fun buildPrescriptionCallout(
     repMax: Int = 12,
     /** Plain-words reason (ReasonText.kt). When set it replaces [rationale] and the rounding note, which it already contains. */
     reasonDetail: String? = null,
-    @Suppress("UNUSED_PARAMETER") reasonPercent: Float? = null
+    /** The rule's own percent (PrescriptionReason.percent), shown in the title when the plates moved the weight (rule 3). */
+    reasonPercent: Float? = null
 ): PrescriptionCallout {
     val detail = reasonDetail ?: rationale
     fun noteFor(i: PrescriptionInfo) = if (reasonDetail != null) null else roundedNote(i)
@@ -81,6 +82,13 @@ fun buildPrescriptionCallout(
     info.rebasedRange?.let { range ->
         return PrescriptionCallout.Flagged("Adjusted to the ${range.first}-${range.last} rep range", detail, noteFor(info))
     }
+    // ui-polish-v2 rule 3: when the plates moved the weight, the title carries the ONE percentage (the rule's own) and
+    // the final weight; the reason line then leaves both out (reasonText percentInTitle), so no second number appears.
+    if (roundedNote(info) != null && info.actionType in SNAP_TITLE_TYPES) {
+        val pct = String.format(Locale.US, if (info.actionType == OverloadActionType.INCREASE_LOAD) "%.1f" else "%.0f", abs(reasonPercent ?: info.percentChange))
+        val verb = if (info.actionType == OverloadActionType.INCREASE_LOAD) "Up" else "Down"
+        return PrescriptionCallout.Flagged("$verb $pct%, rounded to ${formatKg(info.recommendedWeightKg)} kg for your plates", detail)
+    }
     val previous = formatKg(info.previousWeightKg)
     val title = when (info.actionType) {
         OverloadActionType.INCREASE_LOAD ->
@@ -95,6 +103,13 @@ fun buildPrescriptionCallout(
     }
     return PrescriptionCallout.Flagged(title, detail, noteFor(info))
 }
+
+/** The actions whose snapped title says "Up/Down X%, rounded to ..." (rule 3). */
+private val SNAP_TITLE_TYPES = setOf(OverloadActionType.INCREASE_LOAD, OverloadActionType.REDUCE_LOAD)
+
+/** True when [buildPrescriptionCallout] puts the percentage and the rounded weight in the title (rule 3). */
+fun percentInSnappedTitle(info: PrescriptionInfo?): Boolean =
+    info != null && info.basis == OverloadBasis.WEIGHT && info.rebasedRange == null && info.actionType in SNAP_TITLE_TYPES && roundedNote(info) != null
 
 /** "Rounded to 82.5 kg so it can be loaded with your plates." when rounding moved the weight noticeably. */
 fun roundedNote(info: PrescriptionInfo): String? {
@@ -136,17 +151,22 @@ fun readinessLine(level: ReadinessLevel, hasData: Boolean, isDeload: Boolean = f
 fun workoutProgress(tickedSets: Int, totalSets: Int): Float =
     if (totalSets <= 0) 0f else (tickedSets.toFloat() / totalSets).coerceIn(0f, 1f)
 
-/** "3 sets of 6-10 reps at RIR 2.0"; with a null [rir] (simplified mode) just "3 sets of 6-10 reps". */
-fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float?, @Suppress("UNUSED_PARAMETER") deloadReps: Int? = null): String {
+/** "3 sets of 6-10 reps at RIR 2.0"; with a null [rir] (simplified mode) just "3 sets of 6-10 reps". [deloadReps]: ", today: 4 reps (deload)". */
+fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float?, deloadReps: Int? = null): String {
     val base = "${plural(sets, "set", "sets")} of $repLow-$repHigh reps"
-    return if (rir == null) base else "$base at RIR ${String.format(Locale.US, "%.1f", rir)}"
+    val withRir = if (rir == null) base else "$base at RIR ${String.format(Locale.US, "%.1f", rir)}"
+    // ui-polish-v2 rule 4: a deload prescribes fewer reps than the range, so the header says so.
+    return if (deloadReps == null) withRir else "$withRir, today: ${plural(deloadReps, "rep", "reps")} (deload)"
 }
 
-/** STUB (ui-polish-v2 failing tests). */
-fun restAdjustLabel(step: Int): String = if (step < 0) "$step" else "+$step"
+/** Rest timer step buttons: "-5 s" / "+5 s" (rule 5). */
+fun restAdjustLabel(step: Int): String = if (step < 0) "-${-step} s" else "+$step s"
 
-/** STUB (ui-polish-v2 failing tests). */
-fun restAdjustDescription(step: Int): String = ""
+/** TalkBack for the rest step buttons: "Remove 5 seconds" / "Add 5 seconds". */
+fun restAdjustDescription(step: Int): String {
+    val n = abs(step)
+    return "${if (step < 0) "Remove" else "Add"} $n ${if (n == 1) "second" else "seconds"}"
+}
 
-/** STUB (ui-polish-v2 failing tests). */
-fun keepTrainingFirst(unticked: Int, total: Int): Boolean = false
+/** Finish sheet: more than half the sets unticked makes "Keep training" the primary action (rule 12). */
+fun keepTrainingFirst(unticked: Int, total: Int): Boolean = total > 0 && unticked * 2 > total

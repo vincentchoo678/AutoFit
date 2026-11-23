@@ -262,13 +262,9 @@ private fun ExerciseBlock(workout: CompletedWorkout, ex: CompletedExercise, prs:
                 Text(set.setNumber.toString(), style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary, modifier = Modifier.width(28.dp))
                 Text(formatSetText(ex, set), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 if (PrKey(workout.id, ex.exerciseId, set.setNumber) in prs) PrPill(Modifier.padding(end = 10.dp))
-                // Imported sets without RPE have no RIR: show nothing rather than a made-up number.
-                // Simplified mode never shows RIR, and a tapped effort is only an estimate, never a number.
-                set.rir?.takeIf { !LocalSimplifiedMode.current && set.rirSource != RirSource.EFFORT_TAP }?.let { rir ->
-                    Text(
-                        if (rir % 1f != 0f) "RIR ${String.format(Locale.US, "%.1f", rir)}" else "RIR ${String.format(Locale.US, "%.0f", rir)}",
-                        style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary
-                    )
+                // "RIR 1.5", "as planned" for an assumed RIR, or nothing (no RIR, a tapped estimate, simplified mode).
+                detailRirLabel(set.rir, set.rirSource, LocalSimplifiedMode.current)?.let { label ->
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
                 }
             }
         }

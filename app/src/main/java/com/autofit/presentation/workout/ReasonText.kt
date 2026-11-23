@@ -100,7 +100,8 @@ fun reasonText(
     simplified: Boolean,
     kg: (Float) -> String = ::formatKg,
     roundedToKg: Float? = null,
-    @Suppress("UNUSED_PARAMETER") percentInTitle: Boolean = false
+    /** ui-polish-v2 rule 3: the callout title already says "Up X%, rounded to Y kg", so the sentence drops both. */
+    percentInTitle: Boolean = false
 ): String {
     val red = reason.code in setOf(ReasonCode.RED_REDUCE, ReasonCode.BW_RED)
     val why = causeClause(cause, simplified, red)
@@ -108,7 +109,7 @@ fun reasonText(
     val days = reason.days
     val sentence = when (reason.code) {
         ReasonCode.GREEN_INCREASE -> {
-            val up = "Up ${pct(abs(percent ?: 0f))}%: you're recovered and "
+            val up = if (percentInTitle) "You're recovered and " else "Up ${pct(abs(percent ?: 0f))}%: you're recovered and "
             val last = if (!simplified && (reason.rirSurplus ?: 0f) > 0f) "last time had a rep to spare." else "hit your target last time."
             val push = if (ReasonModifier.CALIBRATION_PUSH in reason.modifiers) " Your recent sets were easy, so a slightly bigger step." else ""
             up + last + push
@@ -127,9 +128,11 @@ fun reasonText(
         }
         ReasonCode.YELLOW_HOLD_TOP_OF_RANGE ->
             "Same weight and reps: " + (why?.let { "$it, and " } ?: "") + "you're at the top of your rep range, so more weight waits for a fully recovered day."
-        ReasonCode.RED_REDUCE -> "Lighter today ($MINUS${pct(abs(percent ?: 0f))}%): ${why ?: "you need an easier day"}."
+        ReasonCode.RED_REDUCE ->
+            if (percentInTitle) "Lighter today: ${why ?: "you need an easier day"}."
+            else "Lighter today ($MINUS${pct(abs(percent ?: 0f))}%): ${why ?: "you need an easier day"}."
         ReasonCode.DELOAD ->
-            "Recovery session: ${reason.redStreak ?: 2} tough days in a row, so $MINUS${pct(abs(percent ?: 0f))}% and fewer reps."
+            "${recoveryLead(reason.redStreak)}, so $MINUS${pct(abs(percent ?: 0f))}% and fewer reps."
         ReasonCode.LONG_BREAK_HOLD -> "Same as last time: it's been ${days ?: 0} days, easing you back in."
         ReasonCode.LONG_BREAK_REDUCE ->
             "A bit lighter ($MINUS${abs(percent ?: 0f).roundToInt()}%): it's been ${days ?: 0} days since you last did this."
@@ -148,18 +151,25 @@ fun reasonText(
         ReasonCode.BW_YELLOW -> "Aim for ${reason.targetReps ?: 0} reps: ${why ?: "you're not fully fresh"}, so only a small step."
         ReasonCode.BW_RED -> "Fewer reps today ($MINUS${pct(abs(percent ?: 0f))}%): ${why ?: "you need an easier day"}."
         ReasonCode.BW_DELOAD ->
-            "Recovery session: ${reason.redStreak ?: 2} tough days in a row, so $MINUS${pct(abs(percent ?: 0f))}% reps."
+            "${recoveryLead(reason.redStreak)}, so $MINUS${pct(abs(percent ?: 0f))}% reps."
         ReasonCode.BW_TOP_OF_RANGE -> "You're at the top of your rep range (${reason.repMax ?: 0}): add a little weight or keep the reps."
         ReasonCode.BW_LONG_BREAK_HOLD -> "Same reps as last time: it's been ${days ?: 0} days, easing you back in."
     }
     // A re-based set that then went through Red or a long break still says why the weight is an estimate.
     val rebased = if (reason.code != ReasonCode.REBASED && reason.rebasedFromKg != null) " ${rebasedSentence(reason, kg)}" else ""
-    val snap = if (ReasonModifier.LOADABLE_SNAP in reason.modifiers && roundedToKg != null) {
+    val snap = if (!percentInTitle && ReasonModifier.LOADABLE_SNAP in reason.modifiers && roundedToKg != null) {
         " Rounded to ${kg(roundedToKg)} kg so your plates can make it."
     } else ""
     val demo = if (ReasonModifier.DEMO in reason.modifiers) "Demo: " else ""
     return demo + sentence + rebased + snap
 }
+
+/**
+ * ui-polish-v2 rules 6-7: one phrase ("fatigued days in a row") and one number, the assessment's consecutiveReds (today
+ * included), which the ViewModel copies into the log and so into [PrescriptionReason.redStreak]. Unknown: no number.
+ */
+private fun recoveryLead(streak: Int?): String =
+    if (streak == null) "Recovery session after fatigued days in a row" else "Recovery session: $streak fatigued days in a row"
 
 private fun rebasedSentence(reason: PrescriptionReason, kg: (Float) -> String): String {
     val from = reason.rebasedFromKg ?: 0f

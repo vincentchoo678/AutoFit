@@ -44,7 +44,9 @@ object EffortWording {
 
     /** "Last session effort: mostly Good (Mon, Push A)" instead of an RIR number. */
     fun lastSessionEffort(mostly: EffortTap?, rirDelta: Float?, date: LocalDate?, sessionName: String?): String {
-        val word = effortWord(mostly, rirDelta) ?: return NO_RATED_SESSION
+        // ui-polish-v2 rule 2: a recent session with no tap is not "no session".
+        val word = effortWord(mostly, rirDelta)
+            ?: return if (date != null) com.autofit.presentation.readiness.NO_EFFORT_TYPED_TEXT else NO_RATED_SESSION
         val whenWhat = listOfNotNull(date?.format(DayFormat), sessionName).joinToString(", ")
         val phrase = if (mostly != null) "mostly $word" else word
         return "Last session effort: $phrase" + if (whenWhat.isNotEmpty()) " ($whenWhat)" else ""

@@ -27,7 +27,7 @@ class ReadinessPresentationTest {
         assertEquals("Hold load and reps", prescriptionHeadline(ReadinessLevel.RED, 2, beginnerHold = true))
         assertEquals("Loads held (based on how you felt)", historyEffectText(ReadinessLevel.RED, false, beginnerHold = true))
         assertEquals("Volume cut to 70% as well", deloadVolumeTitle())
-        assertEquals("Two red days in a row triggers a full deload.", deloadExplanation())
+        assertEquals("Two fatigued days in a row trigger a full deload.", deloadExplanation())
     }
 
     @Test fun deloadNeedsRedAndEnoughStreak() {

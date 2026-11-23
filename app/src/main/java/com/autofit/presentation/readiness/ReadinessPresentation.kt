@@ -19,9 +19,10 @@ fun isDeload(level: ReadinessLevel, consecutiveRedFlags: Int): Boolean =
 private fun percentText(value: Float): String = String.format(Locale.US, "%d%%", abs(value).roundToInt())
 
 /** The Green % is NOT computed here (it needs per-exercise history), so no number is shown for it. */
-fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int, beginnerHold: Boolean = false, @Suppress("UNUSED_PARAMETER") hasData: Boolean = true): String = when (level) {
+/** [hasData] false: Yellow only because nothing is known (rule 8), so the line says loads are held, not "add one rep". */
+fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int, beginnerHold: Boolean = false, hasData: Boolean = true): String = when (level) {
     ReadinessLevel.GREEN -> "Increase load"
-    ReadinessLevel.YELLOW -> "Hold load, add one rep"
+    ReadinessLevel.YELLOW -> if (hasData) "Hold load, add one rep" else "Holding loads"
     ReadinessLevel.RED ->
         if (beginnerHold) {
             "Hold load and reps"
@@ -36,7 +37,7 @@ fun deloadVolumeTitle(): String =
     "Volume cut to ${percentText(AutoFitConstants.DELOAD_VOLUME_MULTIPLIER * 100f)} as well"
 
 fun deloadExplanation(): String =
-    "${numberWord(AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD)} red days in a row triggers a full deload."
+    "${numberWord(AutoFitConstants.CONSECUTIVE_RED_FLAGS_FOR_DELOAD)} fatigued days in a row trigger a full deload."
 
 private fun numberWord(n: Int): String = when (n) {
     2 -> "Two"
@@ -44,9 +45,10 @@ private fun numberWord(n: Int): String = when (n) {
     else -> n.toString()
 }
 
-fun stateHeadline(level: ReadinessLevel, @Suppress("UNUSED_PARAMETER") hasData: Boolean = true): String = when (level) {
+/** [hasData] false: a Yellow that is only the "no data" default (rule 6) says so instead of "Moderate fatigue" (rule 8). */
+fun stateHeadline(level: ReadinessLevel, hasData: Boolean = true): String = when (level) {
     ReadinessLevel.GREEN -> "Fully recovered"
-    ReadinessLevel.YELLOW -> "Moderate fatigue"
+    ReadinessLevel.YELLOW -> if (hasData) "Moderate fatigue" else "No data yet: holding steady"
     ReadinessLevel.RED -> "Fatigued"
 }
 
@@ -55,6 +57,9 @@ fun stateBody(level: ReadinessLevel): String = when (level) {
     ReadinessLevel.YELLOW -> "Hold your weights steady today."
     ReadinessLevel.RED -> "Back off today so next week can go up."
 }
+
+/** A recent session with no typed effort (all PLANNED, or a beginner with no tap). No "RIR": simplified mode uses it too. */
+const val NO_EFFORT_TYPED_TEXT = "Last session: no effort typed (done as planned)"
 
 const val NOT_ENOUGH_DATA_TEXT = "Not enough data yet, so loads are held (Yellow). Finish a workout or connect Health Connect."
 
@@ -152,11 +157,13 @@ fun rhrBasedOnText(deviationPct: Float?, baselineBpm: Int?, hcReading: Boolean):
 
 /** "Last session effort: RIR +0.5 vs target (Mon, Push A)" / "No session in the last 7 days". */
 fun rirBasedOnText(delta: Float?, date: java.time.LocalDate?, sessionName: String?): String {
+    // ui-polish-v2 rule 2: a recent session whose sets were all done as planned has a date but no effort signal.
+    if (delta == null && date != null) return NO_EFFORT_TYPED_TEXT
     if (delta == null) return "No session in the last ${AutoFitConstants.RIR_SIGNAL_MAX_AGE_DAYS} days"
     val whenWhat = listOfNotNull(date?.format(DayFormat), sessionName).joinToString(", ")
     return "Last session effort: RIR ${formatSignedDelta(delta.toDouble())} vs target" +
         if (whenWhat.isNotEmpty()) " ($whenWhat)" else ""
 }
 
-/** STUB (ui-polish-v2 failing tests). */
-fun streakPillText(consecutiveReds: Int): String = "$consecutiveReds fatigued sessions in a row"
+/** Readiness pill next to a Red flag: the assessment's consecutiveReds, today included (rules 6-7). */
+fun streakPillText(consecutiveReds: Int): String = "$consecutiveReds fatigued days in a row"

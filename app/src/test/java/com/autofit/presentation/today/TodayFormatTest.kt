@@ -33,7 +33,7 @@ class TodayFormatTest {
     }
 
     @Test fun insightSentences() {
-        assertEquals("Two red flags in a row: your next session is a deload.", insightText(Insight.DeloadDue))
+        assertEquals("After fatigued days in a row, your next session is a deload.", insightText(Insight.DeloadDue))
         assertEquals("Weekly goal reached: 3 of 3 workouts.", insightText(Insight.WeeklyGoal(3, 3)))
         assertEquals("Squat is up 12% in 4 weeks.", insightText(Insight.BestImprover("Squat", 12.4)))
         assertEquals("3 weeks in a row on target.", insightText(Insight.Streak(3)))

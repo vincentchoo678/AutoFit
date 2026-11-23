@@ -32,10 +32,12 @@ fun formatMeasurementChange(type: MeasurementType, change: Double, days: Int): S
  */
 fun readinessSignalsCaption(a: Assessment, simplified: Boolean = false): String {
     if (simplified) {
+        checkInOnlyCaption(a)?.let { return it }
         return EffortWording.signalsCaption(
             a.rhrDeviationPct?.let { "Resting HR ${formatSignedPercent(it.toDouble())}" }, a.lastEffort, a.rirDelta
         )
     }
+    checkInOnlyCaption(a)?.let { return it }
     val rhr = a.rhrDeviationPct?.let { "Resting HR ${formatSignedPercent(it.toDouble())}" }
     val rir = a.rirDelta?.let { "last session RIR ${formatSignedDelta(it.toDouble())}" }
     return when {
@@ -46,9 +48,20 @@ fun readinessSignalsCaption(a: Assessment, simplified: Boolean = false): String 
     }
 }
 
+/**
+ * ui-polish-v2 rule 1: when today's check-in is the only signal, the caption names it instead of "Not enough data yet"
+ * (which sat next to a Red "Fatigued"). No heart-rate reading = "heart rate not connected", as in the effort-only caption.
+ */
+private fun checkInOnlyCaption(a: Assessment): String? {
+    val answer = a.checkIn ?: return null
+    if (a.rirDelta != null || a.lastEffort != null || a.rhrDeviationPct != null) return null
+    return "You said: ${com.autofit.domain.readiness.checkInWording(answer)}, heart rate not connected"
+}
+
 /** Template sentences filled with local numbers (never generated text). */
 fun insightText(insight: Insight): String = when (insight) {
-    Insight.DeloadDue -> "Two red flags in a row: your next session is a deload."
+    // Only the saved streak is known here, so no number (ui-polish-v2 rule 7).
+    Insight.DeloadDue -> "After fatigued days in a row, your next session is a deload."
     is Insight.WeeklyGoal -> "Weekly goal reached: ${insight.count} of ${plural(insight.goal, "workout", "workouts")}."
     is Insight.BestImprover -> "${insight.exerciseName} is up ${insight.percent.roundToInt()}% in 4 weeks."
     is Insight.Stalled -> "${insight.exerciseName} has stalled for ${insight.sessions} sessions"
@@ -93,5 +106,6 @@ fun cardioWeekText(doneMinutes: Int, plannedMinutes: Int): String = "$doneMinute
 /** Shown once under the cardio line. */
 const val CARDIO_WEEK_CAPTION = "Small and steady counts."
 
-/** STUB (ui-polish-v2 failing tests). */
-fun weekCountText(count: Int, goal: Int): String = "$count of $goal"
+/** "2 of 3"; once the goal is passed "16 workouts (goal 3)" instead of "16 of 3" (rule 10). */
+fun weekCountText(count: Int, goal: Int): String =
+    if (count > goal) "${plural(count, "workout", "workouts")} (goal $goal)" else "$count of $goal"

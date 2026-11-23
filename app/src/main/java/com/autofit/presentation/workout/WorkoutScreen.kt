@@ -292,6 +292,7 @@ fun WorkoutScreen(
     uiState.finishSheetUnticked?.let { unticked ->
         FinishWorkoutSheet(
             unticked = unticked,
+            totalSets = uiState.exercises.sumOf { it.rows.size },
             startedAtMillis = uiState.startedAtMillis,
             nowMillis = nowMillis,
             onFinish = viewModel::onConfirmFinish,
@@ -739,7 +740,10 @@ private fun ExerciseBlock(
 
             Text(
                 // Simplified mode: "3 sets of 10-12 reps", no RIR.
-                targetSummary(state.targetSets, state.repRangeLow, state.repRangeHigh, if (simplified) null else state.targetRir),
+                targetSummary(
+                    state.targetSets, state.repRangeLow, state.repRangeHigh, if (simplified) null else state.targetRir,
+                    deloadReps = state.recommendedReps.takeIf { state.prescription?.actionType == OverloadActionType.DELOAD }
+                ),
                 style = MaterialTheme.typography.labelMedium
             )
         }
@@ -836,11 +840,15 @@ private fun PrescriptionBox(
 ) {
     // The plain-words reason replaces the engineer-speak rationale (cardio and first-time have no reason and keep theirs).
     val reasonDetail = state.reason?.let {
-        reasonText(it, cause, simplified, roundedToKg = state.prescription?.recommendedWeightKg)
+        reasonText(
+            it, cause, simplified, roundedToKg = state.prescription?.recommendedWeightKg,
+            percentInTitle = percentInSnappedTitle(state.prescription)
+        )
     }
     val callout = buildPrescriptionCallout(
         state.prescription, state.overloadRationale, state.isFirstTimeExercise, isBodyweight,
-        suggestion = state.startingSuggestion, repMax = state.repRangeHigh, reasonDetail = reasonDetail
+        suggestion = state.startingSuggestion, repMax = state.repRangeHigh, reasonDetail = reasonDetail,
+        reasonPercent = state.reason?.percent
     )
     // Collapsed by default; rememberSaveable so it survives rotation. Keyed by exercise so each card has its own.
     var expanded by rememberSaveable(state.exercise.id) { mutableStateOf(false) }
@@ -1147,14 +1155,19 @@ private fun SetRow(
             }
         }
         // done-as-planned: the RIR on this row is the target, assumed (not typed). Live session only; untick to correct it.
+        // ui-polish-v2 rule 13: one step larger and centred under the RIR value it explains (same column weights as the row).
         if (row.isDone && row.savedAsPlanned && showRir && !editable) {
-            Text(
-                "as planned",
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp).testTag(TestTags.setPlanned(ex, n)),
-                textAlign = TextAlign.End,
-                style = MaterialTheme.typography.labelSmall,
-                color = AutoFitTheme.colors.TextSecondary
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(Modifier.weight(W_SET + W_PREV + 2 * W_FIELD))
+                Text(
+                    "as planned",
+                    modifier = Modifier.weight(W_FIELD).testTag(TestTags.setPlanned(ex, n)),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AutoFitTheme.colors.TextSecondary
+                )
+                Spacer(Modifier.weight(W_TICK))
+            }
         }
     }
 }
@@ -1310,13 +1323,13 @@ private fun RestDivider(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HoldText("-$step", onStep = { onAdjust(-step) })
+            HoldText(restAdjustLabel(-step), restAdjustDescription(-step), onStep = { onAdjust(-step) })
             Text(
                 formatClock(remainingSeconds),
                 style = MaterialTheme.typography.titleMedium,
                 color = AutoFitTheme.colors.Ink
             )
-            HoldText("+$step", onStep = { onAdjust(step) })
+            HoldText(restAdjustLabel(step), restAdjustDescription(step), onStep = { onAdjust(step) })
             TextAction("Skip", onClick = onSkip)
         }
     }
@@ -1324,9 +1337,11 @@ private fun RestDivider(
 
 /** Text button for the running timer that repeats while held. */
 @Composable
-private fun HoldText(label: String, onStep: () -> Unit) {
+private fun HoldText(label: String, description: String, onStep: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).repeatOnHold(onStep).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp))
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .repeatOnHold(onStep).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, style = MaterialTheme.typography.labelLarge, color = AutoFitTheme.colors.Ink) }
 }
@@ -1359,12 +1374,18 @@ private fun RestTimeDialog(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HoldButton("-$step s", onStep = { onAdjust(-step) })
+                    HoldButton(
+                        restAdjustLabel(-step), onStep = { onAdjust(-step) },
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = restAdjustDescription(-step) }
+                    )
                     Text(
                         if (seconds == AutoFitConstants.REST_NONE_SECONDS) "No rest" else formatClock(seconds.toLong()),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    HoldButton("+$step s", onStep = { onAdjust(step) })
+                    HoldButton(
+                        restAdjustLabel(step), onStep = { onAdjust(step) },
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = restAdjustDescription(step) }
+                    )
                 }
                 // "No rest" -> restore the exercise default; a changed rest -> back to the default; at default -> nothing.
                 when (val slot = restDialogSlot(seconds, defaultSeconds)) {

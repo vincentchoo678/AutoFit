@@ -39,6 +39,7 @@ import com.autofit.presentation.common.format.plural
 import com.autofit.presentation.common.ui.AutoFitSheet
 import com.autofit.presentation.common.ui.ChoiceChip
 import com.autofit.presentation.common.ui.PrimaryButton
+import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.history.formatDurationMinutes
 import com.autofit.presentation.theme.AutoFitTheme
@@ -162,6 +163,8 @@ private fun minuteOf(millis: Long, zone: ZoneId): Int {
 @Composable
 fun FinishWorkoutSheet(
     unticked: Int,
+    /** Working sets in the session; with [unticked] it decides which button is primary (rule 12). */
+    totalSets: Int = 0,
     startedAtMillis: Long,
     nowMillis: Long,
     onFinish: (WorkoutTimes?) -> Unit,
@@ -200,16 +203,26 @@ fun FinishWorkoutSheet(
             } else {
                 Text(formatTimeRange(startedAtMillis, nowMillis, zone), style = MaterialTheme.typography.bodyLarge)
             }
-            PrimaryButton(
-                "Finish",
-                onClick = { onFinish(if (manual) manualTimes else null) },
-                enabled = !manual || error == null,
-                modifier = Modifier.testTag(TestTags.FINISH_SHEET_FINISH)
-            )
-            TextAction(
-                "Keep training", onClick = onDismiss,
-                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(TestTags.FINISH_SHEET_KEEP)
-            )
+            val finish = { onFinish(if (manual) manualTimes else null) }
+            // ui-polish-v2 rule 12: with most sets unticked, carrying on is the likelier intent, so it is the filled button.
+            if (keepTrainingFirst(unticked, totalSets)) {
+                PrimaryButton("Keep training", onClick = onDismiss, modifier = Modifier.testTag(TestTags.FINISH_SHEET_KEEP))
+                SecondaryButton(
+                    "Finish", onClick = finish, enabled = !manual || error == null,
+                    modifier = Modifier.testTag(TestTags.FINISH_SHEET_FINISH)
+                )
+            } else {
+                PrimaryButton(
+                    "Finish",
+                    onClick = finish,
+                    enabled = !manual || error == null,
+                    modifier = Modifier.testTag(TestTags.FINISH_SHEET_FINISH)
+                )
+                TextAction(
+                    "Keep training", onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).testTag(TestTags.FINISH_SHEET_KEEP)
+                )
+            }
         }
     }
 }

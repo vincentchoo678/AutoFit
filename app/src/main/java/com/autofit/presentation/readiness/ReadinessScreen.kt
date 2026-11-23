@@ -292,14 +292,18 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
     FlagCard(level) {
         SegmentedFlagBar(level)
         Text(
-            stateHeadline(level),
+            stateHeadline(level, assessment.hasData),
             style = MaterialTheme.typography.headlineMedium,
             color = level.flagColor(),
             modifier = Modifier.padding(top = 16.dp).testTag(TestTags.READINESS_HEADLINE)
         )
         // What it means for loads today: the same line Today shows (replaces the separate prescription card).
         Text(
-            prescriptionHeadline(level, assessment.consecutiveReds, LocalSimplifiedMode.current && assessment.redFromSelfReportOnly),
+            prescriptionHeadline(
+                level, assessment.consecutiveReds, LocalSimplifiedMode.current && assessment.redFromSelfReportOnly,
+                // Rule 8 (no-data wording); simplified beginners still progress on a no-data Yellow.
+                hasData = assessment.hasData || LocalSimplifiedMode.current
+            ),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 4.dp)
         )
@@ -317,7 +321,7 @@ private fun StateCard(level: ReadinessLevel, assessment: Assessment) {
             FlagPill(level)
             if (level == ReadinessLevel.RED && assessment.consecutiveReds >= 2) {
                 Text(
-                    "${assessment.consecutiveReds} fatigued sessions in a row",
+                    streakPillText(assessment.consecutiveReds),
                     style = MaterialTheme.typography.labelSmall
                 )
             }

@@ -60,7 +60,7 @@ class ReasonTextTest {
             text(r(ReasonCode.RED_REDUCE, percent = -15f), ReadinessCause.CheckInAnswer(CheckIn.RUN_DOWN)))
 
     @Test fun deload() =
-        assertEquals("Recovery session: 2 tough days in a row, so ${M}20% and fewer reps.",
+        assertEquals("Recovery session: 2 fatigued days in a row, so ${M}20% and fewer reps.",
             text(r(ReasonCode.DELOAD, percent = -20f, streak = 2), ReadinessCause.Rhr(9f)))
 
     @Test fun yellowAddRep_tired() =

@@ -60,8 +60,12 @@ fun cardioSetText(set: LoggedSet): String {
     return set.distanceMeters?.let { "$base, ${formatDistanceKm(it)} km" } ?: base
 }
 
-/** STUB (ui-polish-v2 failing tests). */
+/**
+ * Session detail, right of a set: "RIR 1.5", or "as planned" for an assumed RIR (RirSource.PLANNED, rule 9). Null = show
+ * nothing: no RIR (imported without RPE), a tapped effort (an estimate, never a number) or simplified mode (never RIR).
+ */
 fun detailRirLabel(rir: Float?, source: com.autofit.domain.model.RirSource?, simplified: Boolean): String? =
-    rir?.takeIf { !simplified && source != com.autofit.domain.model.RirSource.EFFORT_TAP }?.let {
+    if (rir != null && !simplified && source == com.autofit.domain.model.RirSource.PLANNED) "as planned"
+    else rir?.takeIf { !simplified && source != com.autofit.domain.model.RirSource.EFFORT_TAP }?.let {
         if (it % 1f != 0f) "RIR ${String.format(java.util.Locale.US, "%.1f", it)}" else "RIR ${String.format(java.util.Locale.US, "%.0f", it)}"
     }

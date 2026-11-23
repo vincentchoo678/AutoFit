@@ -519,15 +519,11 @@ fun RoutineHomeContent(
 @Composable
 private fun DayGrid(days: List<RoutineDay>, state: RoutineUiState, zone: ZoneId, onOpenDay: (Int) -> Unit) {
     val now = System.currentTimeMillis()
+    // ui-polish-v2 rule 11: one full-width card per day (a half-width grid left a gap and wrapped "+1 more").
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        days.withIndex().chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                pair.forEach { (index, day) ->
-                    Box(Modifier.weight(1f)) {
-                        DayCard(day, lastDoneText(state.lastDoneByDay[day.dayName], now, zone)) { onOpenDay(index) }
-                    }
-                }
-                if (pair.size == 1) Box(Modifier.weight(1f))
+        days.forEachIndexed { index, day ->
+            Box(Modifier.fillMaxWidth()) {
+                DayCard(day, lastDoneText(state.lastDoneByDay[day.dayName], now, zone)) { onOpenDay(index) }
             }
         }
     }
@@ -587,7 +583,7 @@ fun NewRoutineOptions(
 
 @Composable
 private fun DayCard(day: RoutineDay, lastDone: String, onClick: () -> Unit) {
-    AppCard(onClick = onClick) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Text(day.dayName, style = MaterialTheme.typography.titleMedium)
         Text(
             summarizeExercises(day.exercises.map { it.exerciseName }),

@@ -84,8 +84,9 @@ fun ProfileSetupScreen(
 
     Column(modifier.fillMaxSize()) {
         // First-run setup has no back: there is nowhere to go back to without a profile.
-        if (uiState.isLoaded && uiState.isEditing && onBack != null) {
-            BackTopAppBar(title = "Profile", onBack = onBack)
+        val hasTopBar = uiState.isLoaded && uiState.isEditing && onBack != null
+        if (hasTopBar) {
+            BackTopAppBar(title = PROFILE_EDIT_TOP_BAR, onBack = onBack)
         }
         if (!uiState.isLoaded) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -105,7 +106,8 @@ fun ProfileSetupScreen(
                 onToggleEquipment = viewModel::toggleHomeEquipment,
                 onTogglePool = viewModel::toggleHasPool,
                 onSave = viewModel::save,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                headerTitle = profileHeaderTitle(uiState.isEditing, hasTopBar)
             )
         }
     }
@@ -127,7 +129,9 @@ fun ProfileContent(
     onToggleEquipment: (Equipment) -> Unit,
     onTogglePool: () -> Unit,
     onSave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Null when the top bar already names the page (rule 14); the subtitle still shows. */
+    headerTitle: String? = profileHeaderTitle(state.isEditing, hasTopBar = false)
 ) {
     Column(
         modifier = modifier
@@ -136,10 +140,11 @@ fun ProfileContent(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        ScreenHeader(
-            title = if (state.isEditing) "Your profile" else "Set up your profile",
-            subtitle = "Shapes every routine AutoFit builds for you."
-        )
+        if (headerTitle != null) {
+            ScreenHeader(title = headerTitle, subtitle = PROFILE_SUBTITLE)
+        } else {
+            Text(PROFILE_SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextBody)
+        }
 
         SectionDivider()
         Section("Experience level") {
@@ -310,8 +315,14 @@ private fun ProfileHomeEquipmentPreview() = ProfilePreviewHost(
     )
 )
 
-/** STUB (ui-polish-v2 failing tests). */
-const val PROFILE_EDIT_TOP_BAR = "Profile"
+private const val PROFILE_SUBTITLE = "Shapes every routine AutoFit builds for you."
 
-/** STUB (ui-polish-v2 failing tests). */
-fun profileHeaderTitle(isEditing: Boolean, hasTopBar: Boolean): String? = if (isEditing) "Your profile" else "Set up your profile"
+/** Top bar title when editing an existing profile (rule 14). */
+const val PROFILE_EDIT_TOP_BAR = "Edit profile"
+
+/** The page title under the top bar: none when the top bar already names the page (rule 14: one title). */
+fun profileHeaderTitle(isEditing: Boolean, hasTopBar: Boolean): String? = when {
+    isEditing && hasTopBar -> null
+    isEditing -> "Your profile"
+    else -> "Set up your profile"
+}
