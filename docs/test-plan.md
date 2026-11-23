@@ -23,6 +23,25 @@ are Android resource ids: Maestro flows use `id:` selectors (no screen-coordinat
 A tag changes no behaviour or layout. Where a card merges its children for TalkBack (the Today readiness card), the inner tag
 is only reachable with `useUnmergedTree = true`.
 
+**Automated smoke suite** (`maestro test maestro --include-tags smoke`, run by `scripts\regression.ps1`; AutoFit_Fresh only, no AI
+calls; see `maestro/README.md`). Full suite about 27 min, accepted by the owner on 23 Nov (the 15 min target was waived); per-spec
+runs use only the affected flows and the full suite runs once at the end of the day.
+
+| Flow | Area | What it checks |
+|---|---|---|
+| `smoke-today` | today | Readiness card and Up next (or empty state) |
+| `smoke-readiness-matrix` | readiness | Demo Green / Yellow / Red / deload: Today and Readiness headlines per scenario |
+| `smoke-workout-log-finish` | workout | Start empty, add a machine exercise, log 3 sets, finish, summary shown |
+| `smoke-history` | history | The finished session appears in History with its sets |
+| `smoke-progress` | progress | Chart renders, range chips 1M / 3M switch |
+| `smoke-routine-editor` | routine | Add an exercise, reorder, remove it (net no change) |
+| `smoke-swap-offline` | swap | Airplane mode, local candidate list, pick one, no network or AI state |
+| `smoke-settings` | settings | Dark mode, Show RIR, weight step, each restored |
+| `smoke-checkin` | checkin | Sheet appears before a workout; Settings switch to stop asking works and is restored |
+| `smoke-beginner-no-jargon` | profile | Beginner workout never shows "RIR", "e1RM", "baseline" |
+| `smoke-rotation` | workout | Rotation does not crash or lose the workout (the typed, unticked value is reset; see R01) |
+| `smoke-plates` | plates | Barbell exercise opens the plates sheet with a loadable weight |
+
 ## 2. Compatibility
 
 Create the emulators in Device Manager (Create Virtual Device). Install the debug APK with

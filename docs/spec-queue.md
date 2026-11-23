@@ -10,7 +10,7 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
 | 8 | workout-test-tags | review (all gates green: unit 1510, regression -Quick PASS, 2 Maestro flows; last reviewer must-fix, the stray exercise_guides.json, untracked by the owner 23 Nov 00:10) | — | Vincent: merge from ship card | no |
-| 9 | maestro-smoke-suite | stopped (night 23 Nov: TIMEOUT at 120 min while debugging flows on the emulator; 12 smoke flows + 7 subflows + refactor of the two spec flows written, NOT yet verified; WIP commit on spec/maestro-smoke-suite. Resume: verify flow by flow, commit each passing flow, mark a flow skipped after 3 failed attempts) | workout-test-tags shipped | — | no |
+| 9 | maestro-smoke-suite | review (smoke suite 12/12 twice, regression -Quick PASS; open: rotation flow asserts reset, owner to confirm; report docs/reports/maestro-smoke-suite-report.md) | workout-test-tags shipped | — | no |
 | 7 | done-as-planned | ready (owner decision 22 Nov 23:40: option A, untouched tick saves RirSource.PLANNED via a touched flag; prescription readers unchanged. The "Decision" section of docs/done-as-planned-followup-spec.md overrides done-as-planned-spec.md §1/§2) | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
 | 10 | evidence-pack | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |

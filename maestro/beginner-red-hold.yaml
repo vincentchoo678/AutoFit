@@ -211,3 +211,5 @@ env:
 - assertVisible: "Choose today's workout"
 - assertNotVisible: "Start deload session"
 - takeScreenshot: beginner-red-hold-step5-history
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"
