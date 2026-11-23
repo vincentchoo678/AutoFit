@@ -59,3 +59,9 @@ fun cardioSetText(set: LoggedSet): String {
     val base = cardioText(CardioResult(set.durationSec ?: 0, set.distanceMeters, set.effort).minutes, set.effort)
     return set.distanceMeters?.let { "$base, ${formatDistanceKm(it)} km" } ?: base
 }
+
+/** STUB (ui-polish-v2 failing tests). */
+fun detailRirLabel(rir: Float?, source: com.autofit.domain.model.RirSource?, simplified: Boolean): String? =
+    rir?.takeIf { !simplified && source != com.autofit.domain.model.RirSource.EFFORT_TAP }?.let {
+        if (it % 1f != 0f) "RIR ${String.format(java.util.Locale.US, "%.1f", it)}" else "RIR ${String.format(java.util.Locale.US, "%.0f", it)}"
+    }

@@ -99,7 +99,8 @@ fun reasonText(
     cause: ReadinessCause,
     simplified: Boolean,
     kg: (Float) -> String = ::formatKg,
-    roundedToKg: Float? = null
+    roundedToKg: Float? = null,
+    @Suppress("UNUSED_PARAMETER") percentInTitle: Boolean = false
 ): String {
     val red = reason.code in setOf(ReasonCode.RED_REDUCE, ReasonCode.BW_RED)
     val why = causeClause(cause, simplified, red)

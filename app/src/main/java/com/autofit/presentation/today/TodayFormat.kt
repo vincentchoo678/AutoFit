@@ -92,3 +92,6 @@ fun cardioWeekText(doneMinutes: Int, plannedMinutes: Int): String = "$doneMinute
 
 /** Shown once under the cardio line. */
 const val CARDIO_WEEK_CAPTION = "Small and steady counts."
+
+/** STUB (ui-polish-v2 failing tests). */
+fun weekCountText(count: Int, goal: Int): String = "$count of $goal"

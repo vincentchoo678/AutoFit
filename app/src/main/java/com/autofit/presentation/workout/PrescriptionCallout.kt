@@ -53,7 +53,8 @@ fun buildPrescriptionCallout(
     /** Top of the planned rep range, for the "about N reps" sentence (the ViewModel always passes the real one). */
     repMax: Int = 12,
     /** Plain-words reason (ReasonText.kt). When set it replaces [rationale] and the rounding note, which it already contains. */
-    reasonDetail: String? = null
+    reasonDetail: String? = null,
+    @Suppress("UNUSED_PARAMETER") reasonPercent: Float? = null
 ): PrescriptionCallout {
     val detail = reasonDetail ?: rationale
     fun noteFor(i: PrescriptionInfo) = if (reasonDetail != null) null else roundedNote(i)
@@ -136,7 +137,16 @@ fun workoutProgress(tickedSets: Int, totalSets: Int): Float =
     if (totalSets <= 0) 0f else (tickedSets.toFloat() / totalSets).coerceIn(0f, 1f)
 
 /** "3 sets of 6-10 reps at RIR 2.0"; with a null [rir] (simplified mode) just "3 sets of 6-10 reps". */
-fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float?): String {
+fun targetSummary(sets: Int, repLow: Int, repHigh: Int, rir: Float?, @Suppress("UNUSED_PARAMETER") deloadReps: Int? = null): String {
     val base = "${plural(sets, "set", "sets")} of $repLow-$repHigh reps"
     return if (rir == null) base else "$base at RIR ${String.format(Locale.US, "%.1f", rir)}"
 }
+
+/** STUB (ui-polish-v2 failing tests). */
+fun restAdjustLabel(step: Int): String = if (step < 0) "$step" else "+$step"
+
+/** STUB (ui-polish-v2 failing tests). */
+fun restAdjustDescription(step: Int): String = ""
+
+/** STUB (ui-polish-v2 failing tests). */
+fun keepTrainingFirst(unticked: Int, total: Int): Boolean = false

@@ -309,3 +309,9 @@ private fun ProfileHomeEquipmentPreview() = ProfilePreviewHost(
         homeEquipment = setOf(Equipment.DUMBBELLS, Equipment.BENCH)
     )
 )
+
+/** STUB (ui-polish-v2 failing tests). */
+const val PROFILE_EDIT_TOP_BAR = "Profile"
+
+/** STUB (ui-polish-v2 failing tests). */
+fun profileHeaderTitle(isEditing: Boolean, hasTopBar: Boolean): String? = if (isEditing) "Your profile" else "Set up your profile"

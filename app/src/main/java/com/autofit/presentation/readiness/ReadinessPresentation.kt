@@ -19,7 +19,7 @@ fun isDeload(level: ReadinessLevel, consecutiveRedFlags: Int): Boolean =
 private fun percentText(value: Float): String = String.format(Locale.US, "%d%%", abs(value).roundToInt())
 
 /** The Green % is NOT computed here (it needs per-exercise history), so no number is shown for it. */
-fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int, beginnerHold: Boolean = false): String = when (level) {
+fun prescriptionHeadline(level: ReadinessLevel, consecutiveRedFlags: Int, beginnerHold: Boolean = false, @Suppress("UNUSED_PARAMETER") hasData: Boolean = true): String = when (level) {
     ReadinessLevel.GREEN -> "Increase load"
     ReadinessLevel.YELLOW -> "Hold load, add one rep"
     ReadinessLevel.RED ->
@@ -44,7 +44,7 @@ private fun numberWord(n: Int): String = when (n) {
     else -> n.toString()
 }
 
-fun stateHeadline(level: ReadinessLevel): String = when (level) {
+fun stateHeadline(level: ReadinessLevel, @Suppress("UNUSED_PARAMETER") hasData: Boolean = true): String = when (level) {
     ReadinessLevel.GREEN -> "Fully recovered"
     ReadinessLevel.YELLOW -> "Moderate fatigue"
     ReadinessLevel.RED -> "Fatigued"
@@ -157,3 +157,6 @@ fun rirBasedOnText(delta: Float?, date: java.time.LocalDate?, sessionName: Strin
     return "Last session effort: RIR ${formatSignedDelta(delta.toDouble())} vs target" +
         if (whenWhat.isNotEmpty()) " ($whenWhat)" else ""
 }
+
+/** STUB (ui-polish-v2 failing tests). */
+fun streakPillText(consecutiveReds: Int): String = "$consecutiveReds fatigued sessions in a row"
