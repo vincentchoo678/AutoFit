@@ -75,3 +75,48 @@ PASS: 1 tests
    Screens: `docs/reports/screens/done-as-planned/done-as-planned-set1-planned.png`, `-set2-edited.png`, `-set3-rir.png`.
    Note: on AutoFit_Fresh the second session was prescribed as a Red deload (the emulator's existing readiness streak, not this
    flow); the as-planned assertions do not depend on the weight.
+4. Regression `regression.ps1 -Quick`: **could not verify.** Started 14:42; Claude Code killed it at ~14:55 because the PC was low on memory
+   (1.3 GB of 16 GB free: emulator 2.2 GB, two Gradle/Kotlin daemons 2.9 GB, Android Studio 1.3 GB). The autopilot may not restart a
+   process killed for memory, so it waits for the owner. Owner runs: `powershell -ExecutionPolicy Bypass -File scripts\regression.ps1 -Quick`.
+5. Re-run after review round 1: unit **1532** (+22), 0 failures; fresh-test `DoneAsPlannedFlowTest` `OK (2 tests)` (14:57).
+
+## Review
+Round 1 (spec-reviewer, opus): STOP with 9 findings.
+| # | Class | Finding | Handled |
+|---|---|---|---|
+| 1 | must-fix | Carry-forward marked bodyweight rows touched (blank weight carries 0), so set 2+ of push-ups saved LOGGED | Fixed: touched only when the carried weight differs from the plan; regression test fails without the fix |
+| 2 | should-fix (STOP) | All-PLANNED session gives readiness no RIR signal (Yellow instead of Green) | AUTO-DECIDED option A, see below; owner to confirm |
+| 3 | should-fix | "Prescription input unchanged" test used a fake, never the real reference-set/calibration path | Added real-Room androidTest `plannedSets_stillFeedCalibrationAndThePerformanceLog` |
+| 4 | should-fix | Touched-paths (ghost, set-adjust, carry-forward) untested | Tests for set-adjust and carry-forward; ghost is defensive (a prescribed weighted row is never blank unless the user cleared it, which already sets touched) |
+| 5 | note | Report sections missing | Added (this section, Auto-decided changes, Write-up) |
+| 6 | note | Correction is untick or edit mode; edit mode shows no label | Accepted (user guide says so); follow-up |
+| 7 | note | "Based on" callout shows a PLANNED RIR as "RIR 2" | Accepted; follow-up (word it "as planned") |
+| 8 | note | Simplified-mode edit of a PLANNED weight turns it LOGGED | Accepted (decision: any edit -> LOGGED) |
+| 9 | note | Flow comment said "agreed deviation" | Reworded |
+
+## Auto-decided changes
+- Owner-approved saved-value change (decision 22 Nov, not auto-decided): an untouched non-beginner tick now saves `rirSource = PLANNED`
+  instead of LOGGED (`WorkoutViewModel.onToggleSet`). No existing test asserted the old value, so no existing assertion changed.
+- AUTO-DECIDED (Stage 1): calibration keeps scoring PLANNED sets (`WorkoutRepositoryImpl.getRecentSessionOutcomes` unchanged). Why: the
+  decision says prescription outputs must not change. Pinned by the real-Room androidTest.
+- AUTO-DECIDED (review round 1, option A): a session where every set is PLANNED has no RIR signal; without heart rate or a check-in the next
+  readiness is Yellow "no data" instead of Green, so a non-beginner holds or adds a rep instead of adding load. Why: the owner's wording and
+  spec §2 ("assumed RIR must not move readiness"), CLAUDE.md rule 6. Reverse (option B): fall back to PLANNED sets in `sessionRirDelta` and
+  the effort figure when no other targeted set exists, and flip `anAllPlannedSession_hasNoRirSignal`. Details: follow-up spec, last section.
+- No existing test was edited, removed or skipped.
+
+## Choices beyond the spec
+- The "as planned" label shows in the live session only (edit mode rows all start untouched, so it would mislabel).
+- Spec §3 row 2 and §5 step 2 assumed a blank RIR field; under option A an edited row saves LOGGED with no label (tests and flow use this).
+
+## Could not verify
+- `regression.ps1 -Quick` (killed for low memory, see gate 4). The touched area's flows did pass: `maestro/done-as-planned.yaml`.
+
+## Follow-ups
+- Word the "Based on" line "as planned" when the reference set is PLANNED (review note 7).
+- Optionally show "as planned" in edit mode from the stored source (review note 6).
+
+KMP rules: domain changes are pure Kotlin (enum value, two filters); no android.*/java.time added in domain.
+
+## Write-up
+Design-changes DC 31 added in `docs/report/design-changes.md` (done as planned; includes the readiness consequence).
