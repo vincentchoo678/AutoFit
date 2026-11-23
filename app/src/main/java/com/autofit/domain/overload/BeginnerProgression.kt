@@ -11,6 +11,9 @@ import com.autofit.domain.model.ReadinessLevel
 import com.autofit.domain.model.effortFromRir
 import kotlin.math.roundToInt
 
+/** Rationale of the beginner Red hold (also used by the re-based hold, post-deload 2.5). */
+internal const val BEGINNER_RED_HOLD_TEXT = "You're not feeling your best today, so weight and reps stay the same."
+
 /** The last tap Easy / Good / Hard found in [previousSets] (estimated effort only; typed RIR is not an effort tap). */
 fun lastEffortOf(previousSets: List<PreviousSet>): EffortTap? =
     previousSets.firstNotNullOfOrNull { effortFromRir(it.rirAchieved, it.rirSource) }
@@ -76,7 +79,7 @@ fun prescribeBeginner(
     if (readiness == ReadinessLevel.RED) {
         return rec(
             OverloadActionType.MAINTAIN, topKg, minReps.coerceIn(repMin, repMax.coerceAtLeast(repMin)), 0f,
-            "You're not feeling your best today, so weight and reps stay the same.",
+            BEGINNER_RED_HOLD_TEXT,
             PrescriptionReason(ReasonCode.BEGINNER_RED_HOLD)
         )
     }

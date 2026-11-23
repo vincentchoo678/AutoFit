@@ -112,7 +112,8 @@ class LoadScenarioPreviewUseCase(
             exercises += PreviewExercise(
                 name = master.name,
                 log = log,
-                previousSets = workoutRepository.getPreviousSessionSets(master.id, NO_WORKOUT),
+                // post-deload: the same reference session the Workout screen uses (a deload session is skipped).
+                previousSets = workoutRepository.getReferenceSessionSets(master.id, NO_WORKOUT),
                 isBodyweight = master.equipmentType.equals("Bodyweight", ignoreCase = true),
                 repRangeLow = item.repRangeLow,
                 repRangeHigh = item.repRangeHigh,

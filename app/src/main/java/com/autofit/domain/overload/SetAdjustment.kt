@@ -16,7 +16,7 @@ private const val EPS = 1e-4
  * In-session autoregulation: the set just logged is the most direct readiness signal there is, so it can suggest a
  * different weight for the remaining sets. Local maths only; the user still has to accept it.
  *
- * - DOWN: reps below [repMin], or a typed RIR more than [AutoFitConstants.SET_ADJUST_HARD_RIR_GAP] below [targetRir]
+ * - DOWN: reps below [repMin] (on a deload day: below the prescribed reps), or a typed RIR more than [AutoFitConstants.SET_ADJUST_HARD_RIR_GAP] below [targetRir]
  *   (the gap that makes readiness Red). Logged x 0.95 rounded DOWN, at least one step below.
  * - UP: only on a Green, non-deload day, with a typed RIR at least [AutoFitConstants.SET_ADJUST_EASY_RIR_GAP] above
  *   target and reps in range. Logged x 1.025 rounded UP, at least one step above.
@@ -37,13 +37,16 @@ fun suggestSetAdjustment(
     loadable: LoadableSettings?,
     /** Real weight step of the exercise's equipment (weightStepFor); only used when [loadable] is null. */
     stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
-    @Suppress("UNUSED_PARAMETER") prescribedReps: Int? = null
+    /** The row's prescribed reps; on a deload day the reps test uses it (deload reps sit below the range by design). */
+    prescribedReps: Int? = null
 ): SetAdjustment? {
     if (remainingSets <= 0 || loggedKg <= 0f || stepsAlreadyApplied >= AutoFitConstants.SET_ADJUST_MAX_STEPS) return null
     val step = stepKg.toDouble()
     val logged = loggedKg.toDouble()
 
-    val harder = loggedReps < repMin ||
+    // post-deload 2.6: a deload prescribes 70 % of the reps, so "below repMin" is the plan, not a miss.
+    val repsShort = if (isDeload && prescribedReps != null) loggedReps < prescribedReps else loggedReps < repMin
+    val harder = repsShort ||
         (loggedRir != null && loggedRir < targetRir - AutoFitConstants.SET_ADJUST_HARD_RIR_GAP - EPS.toFloat())
     if (harder) {
         val target = logged * (1.0 + AutoFitConstants.SET_ADJUST_DOWN_PERCENT / 100.0)

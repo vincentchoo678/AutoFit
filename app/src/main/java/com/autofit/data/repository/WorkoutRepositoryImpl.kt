@@ -32,8 +32,12 @@ import com.autofit.domain.repository.ReadinessRepository
 import com.autofit.domain.history.SetOutcome
 import com.autofit.domain.history.setOutcome
 import com.autofit.domain.repository.WorkoutRepository
+import com.autofit.domain.overload.SessionRef
+import com.autofit.domain.overload.selectReferenceSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Depends on [ReadinessRepository] (the domain interface) rather than
@@ -186,6 +190,28 @@ class WorkoutRepositoryImpl(
             PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
         }
 
+    override suspend fun getReferenceSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> {
+        val skippedTo = referenceSessionAfterDeload(exerciseId, excludeWorkoutId)
+            ?: return getPreviousSessionSets(exerciseId, excludeWorkoutId)
+        return exercisePerformanceDao.getForWorkout(skippedTo).filter { it.exerciseId == exerciseId }.map {
+            PreviousSet(it.setNumber, it.weightKg, it.reps, it.rirAchieved, rirSourceFromDb(it.rirSource))
+        }
+    }
+
+    /**
+     * post-deload 2.2: the workout id of the session to use INSTEAD of the previous one, or null when the previous
+     * session is itself the reference (not a deload, no readiness row, or every session was a deload). Null keeps the
+     * existing reads byte-identical. A session's day is its start date (the readiness row that drove it).
+     */
+    private suspend fun referenceSessionAfterDeload(exerciseId: Long, excludeWorkoutId: Long): Long? {
+        val zone = ZoneId.systemDefault()
+        val sessions = exercisePerformanceDao.getCompletedSessionsForExercise(exerciseId, excludeWorkoutId).map {
+            SessionRef(it.workoutLogId, Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).toLocalDate())
+        }
+        val chosen = selectReferenceSession(sessions) { readinessRepository.getAssessmentForDate(it) } ?: return null
+        return chosen.workoutId.takeIf { chosen != sessions.first() }
+    }
+
     override suspend fun getRecentSessionOutcomes(exerciseId: Long, excludeWorkoutId: Long): List<List<SetOutcome>> =
         exercisePerformanceDao.getLastTwoSessionsSets(exerciseId, excludeWorkoutId)
             .groupBy { it.workoutLogId } // LinkedHashMap: newest session first, as queried
@@ -218,7 +244,11 @@ class WorkoutRepositoryImpl(
         targetRir: Float,
         experienceLevel: ExperienceLevel
     ): PerformanceLog? {
-        val lastPerformance = exercisePerformanceDao.getLastPerformanceForExercise(exerciseId)
+        // post-deload 2.2: after a deload the log starts from the last set of the reference session, not the deload.
+        val afterDeload = referenceSessionAfterDeload(exerciseId, NO_WORKOUT)?.let { id ->
+            exercisePerformanceDao.getForWorkout(id).filter { it.exerciseId == exerciseId }.maxByOrNull { it.timestampMillis }
+        }
+        val lastPerformance = afterDeload ?: exercisePerformanceDao.getLastPerformanceForExercise(exerciseId)
             ?: return null
 
         val streak = readinessRepository.getConsecutiveRedFlagsStreak()
@@ -268,5 +298,10 @@ class WorkoutRepositoryImpl(
             masterExerciseDao.getById(id)?.name ?: "Unknown Exercise"
         }
         return workout.toSessionSummary(namesById)
+    }
+
+    private companion object {
+        /** No workout to exclude (workout ids start at 1). */
+        const val NO_WORKOUT = -1L
     }
 }

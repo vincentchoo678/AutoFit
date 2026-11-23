@@ -587,6 +587,8 @@ class WorkoutViewModel(
             experienceLevel = experienceLevel
         )
         val previous = workoutRepository.getPreviousSessionSets(exercise.id, workoutId)
+        // post-deload: the prescription works from the last non-deload session; the Previous column keeps `previous`.
+        val reference = workoutRepository.getReferenceSessionSets(exercise.id, workoutId)
         val isBodyweight = exercise.equipmentType.equals("Bodyweight", ignoreCase = true)
         // The saved streak excludes today's assessment; consecutiveReds adds it when today is Red.
         val streakAdjusted = log?.let { l -> assessment?.let { l.copy(consecutiveRedFlags = it.consecutiveReds) } ?: l }
@@ -608,7 +610,7 @@ class WorkoutViewModel(
             calibrationFor(workoutRepository.getRecentSessionOutcomes(exercise.id, workoutId))
         }
         val prescription = resolvePrescription(
-            streakAdjusted, previous, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast,
+            streakAdjusted, reference, isBodyweight, repRangeLow, repRangeHigh, targetRir, loadable, daysSinceLast,
             weightStepFor(exercise, settings), calibration
         )
         val restSeconds = defaultRestSeconds(exercise.isCompound, settings)
@@ -946,7 +948,9 @@ class WorkoutViewModel(
             loadable = if (Equipment.BARBELL in exerciseState.exercise.requiredEquipment) {
                 LoadableSettings(settings.barWeightKg, settings.availablePlatesKg)
             } else null,
-            stepKg = weightStepFor(exerciseState.exercise, settings)
+            stepKg = weightStepFor(exerciseState.exercise, settings),
+            // post-deload 2.6: on a deload day a set done as prescribed is not "harder than planned".
+            prescribedReps = row.prescribedReps
         )
 
         updateExercise(exerciseIndex) { ex ->

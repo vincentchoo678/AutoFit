@@ -219,7 +219,7 @@ class PrescribeOverloadUseCase(
         val pushBonus = if (plainGreen && calibration == Calibration.PUSH) AutoFitConstants.CALIBRATION_PUSH_BONUS_PERCENT else 0f
         val weightedResult = when {
             beginner != null -> beginner
-            rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness, stepKg)
+            rebased != null -> prescribeRebased(source, rebased, repMin, rangeTop, targetRir, readiness, stepKg, holdOnRed && simplified)
             else -> capYellowAtRangeTop(
                 weighted(base, readiness, stepKg, pushBonus), base, readiness, repMax
             )
@@ -269,7 +269,8 @@ class PrescribeOverloadUseCase(
             else -> HeldSet(base.lastWeightKg, base.lastReps)
         }
         // A beginner hold has not cut anything, so the long-break rule treats it like Yellow (other Reds already cut).
-        val breakReadiness = if (holdOnRed && beginner != null && readiness == ReadinessLevel.RED) ReadinessLevel.YELLOW else readiness
+        val heldOnRed = holdOnRed && readiness == ReadinessLevel.RED && (beginner != null || (simplified && rebased != null))
+        val breakReadiness = if (heldOnRed) ReadinessLevel.YELLOW else readiness
         val result = applyLongBreak(calibrated, held, breakReadiness, daysSinceLast, rebased != null, stepKg)
         // The base the rule actually worked from: the beginner rule uses the TOP working weight of the last session,
         // the weighted rule uses the last logged set (re-based into the rep range when it was outside it). Snapping
@@ -441,11 +442,27 @@ class PrescribeOverloadUseCase(
         repMax: Int,
         targetRir: Float,
         readiness: ReadinessLevel,
-        step: Float
+        step: Float,
+        holdOnRed: Boolean
     ): OverloadRecommendation {
-        val why = "Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
+        val why ="Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
             "Weight re-estimated for ${rebased.lastReps} reps at RIR ${"%.1f".format(Locale.US, targetRir)}."
         val from = RebasedFrom(log.lastWeightKg, log.lastReps)
+        // post-deload 2.5: the beginner Red hold (CLAUDE.md §4, 22 Nov) applies here too: hold the re-based set, never cut.
+        if (readiness == ReadinessLevel.RED && holdOnRed) {
+            return OverloadRecommendation(
+                actionType = OverloadActionType.MAINTAIN,
+                recommendedWeightKg = Math.round(rebased.lastWeightKg / step) * step,
+                recommendedReps = rebased.lastReps,
+                percentChange = 0f,
+                rationale = "$why $BEGINNER_RED_HOLD_TEXT",
+                rebasedFrom = from,
+                reason = PrescriptionReason(
+                    ReasonCode.BEGINNER_RED_HOLD, repMin = repMin, repMax = repMax,
+                    rebasedFromKg = log.lastWeightKg, rebasedFromReps = log.lastReps
+                )
+            )
+        }
         if (readiness == ReadinessLevel.RED) {
             val reduced = weighted(rebased, readiness, step)
             return reduced.copy(

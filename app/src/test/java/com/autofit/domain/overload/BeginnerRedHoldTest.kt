@@ -113,14 +113,20 @@ class BeginnerRedHoldTest {
     @Test fun case12_noData_yellow_beginnerProgressionUnchanged() =
         assertRec(run(assessment(ReadinessLevel.YELLOW, reds = 0)), OverloadActionType.INCREASE_REPS, 40f, 10)
 
-    @Test fun case13_topSetBelowRange_rebasesAsToday() {
+    // post-deload 2.5 (23 Nov) replaced "re-bases and cuts as today": the re-based set is now HELD, never cut.
+    @Test fun case13_topSetBelowRange_rebasesAndHolds() {
         val low = sets(40f, EffortTap.GOOD, 6, 6, 5)
         val r = run(runDown, previous = low)
+        // Re-based from 40 x 6: e1RM 48, for 8 reps at RIR 1.5 = 36.46, held at 36.25 (was cut 15 % to 31.25).
+        assertRec(r, OverloadActionType.MAINTAIN, 36.25f, 8)
+        assertEquals(com.autofit.domain.model.ReasonCode.BEGINNER_RED_HOLD, r.reason.code)
+        assertNotNull(r.rebasedFrom)
+        // Without the hold (heart rate Red) the existing cut still applies.
         val without = use(
             PerformanceLog("X", 40f, 5, good, 1.5f, ExperienceLevel.SOME, 1), low, false, 8, 12, 1.5f,
             ReadinessLevel.RED, simplified = true, daysSinceLast = 3
         )!!
-        assertEquals(without, r)
+        assertEquals(OverloadActionType.REDUCE_LOAD, without.actionType)
     }
 
     @Test fun redFromSelfReportOnly_truthTable() {

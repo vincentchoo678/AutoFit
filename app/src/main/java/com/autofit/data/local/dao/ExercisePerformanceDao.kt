@@ -6,6 +6,9 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 
+/** One completed session of an exercise (query result, not a table). */
+data class ExerciseSessionRow(val workoutLogId: Long, val startedAtMillis: Long)
+
 @Dao
 abstract class ExercisePerformanceDao {
 
@@ -99,6 +102,24 @@ abstract class ExercisePerformanceDao {
         """
     )
     abstract suspend fun getLastTwoSessionsSets(exerciseId: Long, excludeWorkoutId: Long): List<ExercisePerformanceEntity>
+
+    /**
+     * post-deload: every COMPLETED session of [exerciseId] (not [excludeWorkoutId]), newest first (same order as
+     * [getPreviousSessionSets]), with its start time so the caller can find that day's readiness row. Read only.
+     */
+    @Query(
+        """
+        SELECT q.workoutLogId AS workoutLogId, w.startedAtMillis AS startedAtMillis
+        FROM exercise_performances q
+        JOIN workout_logs w ON w.id = q.workoutLogId
+        WHERE q.exerciseId = :exerciseId
+          AND q.workoutLogId != :excludeWorkoutId
+          AND w.completedAtMillis IS NOT NULL
+        GROUP BY q.workoutLogId
+        ORDER BY w.completedAtMillis DESC
+        """
+    )
+    abstract suspend fun getCompletedSessionsForExercise(exerciseId: Long, excludeWorkoutId: Long): List<ExerciseSessionRow>
 
     /** When the session [getPreviousSessionSets] selects was completed (same subquery); null = no previous session. Read only. */
     @Query(
