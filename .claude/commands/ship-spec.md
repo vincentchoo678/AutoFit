@@ -42,6 +42,11 @@ STAGE 4 VERIFY (all must pass; paste the real filtered output into the report):
 5. Docs the spec lists (CLAUDE.md, PROJECT_STATE, design-changes, training-principles) updated.
 A failing gate goes to Stage 6 like a must-fix finding.
 
+TIME BOX (overnight; the runner kills a session at 120 min and everything uncommitted is at risk). Commit work as soon as it
+builds (`<name>: wip <part>` is fine), never sit on uncommitted work for more than 30 min. Maestro flows: at most 3 attempts per
+flow; then mark it skipped in the flow file and the report with the failure reason and move on. Commit each flow as it passes.
+At 90 min since the session started, stop fixing: finish Stage 7 with what passes and list the rest under "could not verify".
+
 STAGE 5 REVIEW. Use the `spec-reviewer` subagent with the spec path and branch. If the queue row says `plan-review: yes`, also use
 the pr-review-toolkit agents for test coverage and silent failures on the diff.
 
