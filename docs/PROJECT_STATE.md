@@ -78,6 +78,10 @@ Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchiev
   No RHR = RIR-only. Not evaluated today = YELLOW. `consecutiveRedFlags` counts evaluations. Reasoning text regenerated from numbers.
 - Why this weight (22 Nov, DC 30): every `OverloadRecommendation` carries a `PrescriptionReason` (`ReasonCode` + numbers + modifiers); `presentation/workout/ReasonText.kt`
   words it and the Workout callout expands to a "Based on" line. `rationale` is kept (existing tests) but the screen shows the reason. Today's "Up next" card is unchanged.
+- Done as planned (23 Nov, DC 31): non-beginner untouched tick of a prescribed row = `RirSource.PLANNED` (TEXT column, no schema change), label
+  "as planned". Excluded from prescription accuracy, `sessionRirDelta` and the session effort figure (so an all-PLANNED session gives readiness
+  no RIR signal: Yellow "no data" unless heart rate or a check-in exists). Prescription inputs unchanged (reference set, bodyweight, history
+  routine, calibration). Edits (row `touched` flag) save LOGGED; edit mode turns an edited PLANNED set into LOGGED.
 - Overload: Green +2.5 to 5 % (BEGINNER tier 5.0 base; CONSISTENT = INTERMEDIATE tier, capped at 4.0 %); Yellow +1 rep if RIR target met else
   hold; Red -15 %; 2+ consecutive Reds deload (-20 % load, reps x0.7). Exception (22 Nov, DC 29): a simplified beginner's Red with no Red
   heart rate (check-in/effort only, `Assessment.redFromSelfReportOnly`) holds weight and reps, deload included (`prescribeBeginner(holdOnRed)`). Bodyweight progression is rep-based. Barbell results snap to loadable weights.

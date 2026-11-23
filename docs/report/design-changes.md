@@ -483,3 +483,21 @@ study; the report must justify each one or cite a source.
   what it was based on; a code per branch also lets tests check the reason branch by branch.
 - **Not changed:** Today's "Up next" card (it does not compute per-exercise prescriptions); note for later.
 - **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
+
+## 31. Done as planned (spec `docs/done-as-planned-spec.md` + owner decision in `docs/done-as-planned-followup-spec.md`, 23 Nov)
+
+- **Spec said:** an untouched prescribed row with an EMPTY RIR field fills the target RIR on tick, saved as `RirSource.PLANNED`.
+- **Code had:** the RIR field is already prefilled with the target, so an untouched tick was saved as a typed (LOGGED) RIR and counted as
+  evidence. **Owner decision (option A, 22 Nov):** keep the prefill; a `touched` flag on the row (any typed, set-adjusted, carried-forward
+  or ghosted change) separates "as planned" from typed; retyping the same number counts as typed.
+- **Built:** `RirSource.PLANNED` (existing TEXT column, no schema change); the tick in non-simplified mode saves PLANNED for an untouched
+  prescribed row and shows "as planned" under it; untick clears it; resume restores it from the stored source; edit mode turns an edited
+  PLANNED set into LOGGED. `LoggedSet.outcome()` returns null for PLANNED (accuracy card, per-exercise line, evaluation CSV);
+  `sessionRirDelta` and the session effort figure skip PLANNED.
+- **Not changed:** prescription inputs. Reference set, bodyweight overload and history routine read PLANNED sets as before (owner decision);
+  calibration (`getRecentSessionOutcomes`) still scores them (auto-decided 23 Nov, follow-up spec: "prescription outputs must not change").
+  Beginners unchanged.
+- **Consequence to know:** a session where every set is PLANNED has no RIR signal, so without heart rate or a check-in the next readiness is
+  Yellow ("no data", CLAUDE.md rule 6) instead of the Green an assumed on-target RIR used to give.
+- **Why:** an assumed RIR is not evidence; counting it inflated accuracy (every untouched set scored HIT) and kept readiness Green on no data.
+- **Supervisor approval:** tell the supervisor. No schema, AI or payload change.

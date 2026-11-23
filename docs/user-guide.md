@@ -30,6 +30,11 @@ It comes from your resting heart rate versus your 7-day average (if you connect 
 
 New exercises have no suggested weight: enter a starting weight yourself.
 
+**Done as planned.** If you did a set exactly as suggested (weight, reps and the effort number already filled in), just tick it.
+The row shows "as planned". AutoFit keeps the set in your history and volume, but does not treat the pre-filled effort number as a
+measurement, so it does not change your readiness or your accuracy score. If it felt different, untick the set, type the real number and
+tick it again (or correct it later in the workout's edit mode).
+
 **Why this weight?** Under each exercise the coloured card gives one plain sentence on what changes and why, for example
 "Lighter today (-15%): your resting heart rate is 8% above your normal." Tap the card to see what it was based on: your last session
 for that exercise and the signal that set today's flag (heart rate, your check-in, or how hard last time was). Tap again to hide it.

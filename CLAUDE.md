@@ -77,6 +77,9 @@ and autoregulation. It is a university Final Year Project. Prefer clear, explain
 - Beginners (experience NEW / SOME, unless "Show RIR (advanced)" is on) never see or enter RIR. They progress by rep
   completion (`prescribeBeginner`); an optional Easy/Good/Hard tap is stored as estimated RIR (`rirSource = EFFORT_TAP`).
   A Yellow that comes only from "no data" does not freeze beginner progression. Other levels are unchanged.
+- Done as planned (23 Nov, DC 31): a non-beginner ticking a prescribed row with weight, reps and the prefilled RIR all untouched saves
+  `rirSource = PLANNED` (assumed RIR, label "as planned"). Accuracy, the session RIR delta and the effort figure skip PLANNED; prescription
+  inputs (reference set, bodyweight, calibration) still read it. Any edit (a `touched` flag, not a text compare) saves LOGGED.
 - Cardio is tracked as duration (+ optional distance) and effort; it is excluded from all strength maths.
 - Finished workouts can be edited in the Workout screen's edit mode; edits never change saved readiness rows.
 - The Claude API key ships in the APK via BuildConfig. Accepted FYP trade-off; keep it noted in the report.
