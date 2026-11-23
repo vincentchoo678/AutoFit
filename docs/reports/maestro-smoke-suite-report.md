@@ -55,7 +55,7 @@ pending owner confirmation."
 KMP rules line: no domain, data or build changes; layering untouched (presentation test tags only).
 
 ## Owner decisions 23 Nov (after review round 2)
-- **Rotation:** option A accepted (flow keeps asserting the reset). Defect D01 added to `docs/defects.md`; queue row 12
+- **Rotation:** option A accepted (flow keeps asserting the reset). Defect ROT-01 added to `docs/defects.md`; queue row 12
   `rotation-keeps-input` (needs-spec) added.
 - **beginner-red-hold:** the "Not connected" precondition was dropped (Health Connect keeps reconnecting on AutoFit_Fresh); the flow
   now has to pass with Health Connect connected and no heart-rate data. Re-run on AutoFit_Fresh after the edit: every step
