@@ -78,6 +78,14 @@ interface WorkoutRepository {
     suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet>
 
     /**
+     * Sets of the session the next prescription works from (post-deload, 23 Nov): the previous session, or, when that
+     * was a deload session, the most recent non-deload one (see selectReferenceSession). The "Previous" column keeps
+     * [getPreviousSessionSets]. Default: the previous session, which keeps older implementations valid.
+     */
+    suspend fun getReferenceSessionSets(exerciseId: Long, excludeWorkoutId: Long): List<PreviousSet> =
+        getPreviousSessionSets(exerciseId, excludeWorkoutId)
+
+    /**
      * When the previous COMPLETED session of this exercise (the one [getPreviousSessionSets] returns) finished, in epoch
      * millis; null when there is none. Feeds the long-break rule. Default null keeps older implementations valid.
      */

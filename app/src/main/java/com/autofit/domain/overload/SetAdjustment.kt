@@ -36,7 +36,8 @@ fun suggestSetAdjustment(
     stepsAlreadyApplied: Int,
     loadable: LoadableSettings?,
     /** Real weight step of the exercise's equipment (weightStepFor); only used when [loadable] is null. */
-    stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG
+    stepKg: Float = AutoFitConstants.DEFAULT_WEIGHT_INCREMENT_KG,
+    @Suppress("UNUSED_PARAMETER") prescribedReps: Int? = null
 ): SetAdjustment? {
     if (remainingSets <= 0 || loggedKg <= 0f || stepsAlreadyApplied >= AutoFitConstants.SET_ADJUST_MAX_STEPS) return null
     val step = stepKg.toDouble()
