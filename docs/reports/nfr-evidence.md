@@ -2,6 +2,20 @@
 
 Status of each number: **measured** (by a test or the debug log), **owner to fill** (needs the emulator), or **not measured**.
 
+## Current evidence per NFR (23 Nov 2026, evidence-pack)
+
+Each NFR points to what proves it today. JVM tests are from the 23 Nov full run (1,566 tests, 0 failures, `test-inventory.md`);
+Maestro results from the 23 Nov 14:58 smoke run (`docs/reports/test-runs/maestro-2026-11-23_1458.xml`).
+
+| NFR | Proof today | Last result | Status |
+|---|---|---|---|
+| NFR-01 maths < 50 ms | `app/src/androidTest/java/com/autofit/perf/MathsTimingTest.kt` (`fresh-test.ps1 -Perf`) | 13 Nov: p95 3.269 ms overall (table below) | measured 13 Nov; **23 Nov re-run pending** (device runs killed for low memory, owner to rerun) |
+| NFR-02 AI payload tokens | JVM `NfrTokenBudgetTest` (1), `RoutinePayloadAllowedListsTest` (7); real-call table below | 23 Nov JVM pass; real calls 12-13 Nov | measured (no AI change since 13 Nov) |
+| App performance (cold start, memory, scroll, APK) | `scripts/perf-check.ps1` -> `perf-results.md` | 13 Nov (section below) | **23 Nov re-run pending** (same reason) |
+| NFR-03 offline | Maestro `smoke-swap-offline` (airplane mode, local candidates, no network/AI state); 13 Nov manual 9-step script below | `smoke-swap-offline` SUCCESS 23 Nov 14:58 | measured (automated + manual) |
+| NFR-04 biometric data stays local | JVM `RoutinePayloadAllowedListsTest` (7), `RoutinePayloadProfileTest` (4), `RoutinePayloadCustomExerciseTest` (2), `ClaudeAiClientTest` (20) | 23 Nov JVM pass | measured |
+| NFR-05 Android 8.0+ | `minSdk = 26` in `app/build.gradle.kts`; `test-plan.md` C01-C03 | no API 26 device run | **no device evidence** (build setting only) |
+
 ## NFR-01: maths under 50 ms
 - Test: `app/src/androidTest/java/com/autofit/perf/MathsTimingTest.kt` (one session start = assess readiness + prescribe 6 exercises with loadable barbell weights + plan warm-ups; 100 warm-up runs, 1,000 timed runs, `System.nanoTime()`). Asserts p95 < `NFR_MATHS_BUDGET_MS` (50).
 - Result: **measured** 13 Nov 2026, debug build, Pixel 8 emulator (API 37), realistic history so every exercise takes the full overload path; one loop per readiness flag, 100 warm-up + 1,000 timed runs each. Re-run: `adb shell am instrument -w -e class com.autofit.perf.MathsTimingTest com.autofit.test/androidx.test.runner.AndroidJUnitRunner` (output and logcat tag `NFR01`).
