@@ -528,3 +528,13 @@ study; the report must justify each one or cite a source.
   (MAINTAIN 36.25 kg x 8, BEGINNER_RED_HOLD).
 - **Why:** a deload is planned recovery; compounding it punishes the user for following the plan.
 - **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
+
+## 33. No-data readiness headline (spec `docs/ui-polish-v2-spec.md` rule 8, ui-ux-review #10, 23 Nov)
+
+- **Spec said:** when readiness is Yellow only because nothing is known (`hasData` false), the headline reads "No data yet: holding steady"
+  instead of "Moderate fatigue", and the effect line agrees ("Holding loads"). The Yellow default itself (CLAUDE.md rule 6) is unchanged.
+- **Built:** `stateHeadline(level, hasData)` and `prescriptionHeadline(..., hasData)` in `ReadinessPresentation.kt`, used on Today and Readiness.
+- **Choice beyond the spec:** the effect line keeps "Hold load, add one rep" in simplified mode, because a no-data Yellow does not freeze
+  beginner progression (CLAUDE.md §4), so "Holding loads" would be untrue there. The headline is the same for everyone.
+- **Why:** "Moderate fatigue" claimed a body state the app had no evidence for; the rule is unchanged, only its wording is honest now.
+- **Supervisor approval:** tell the supervisor. Wording only; no prescription, readiness decision, schema or AI change.

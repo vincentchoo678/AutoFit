@@ -85,6 +85,17 @@ class UiPolishV2Test {
         assertEquals(all, 1, Regex("%").findAll(all).count())
     }
 
+    @Test fun r3_snappedLongBreakReduce_onePercentage() {
+        // Review r1 #1: a long-break reduce is REDUCE_LOAD too, so its reason line must not repeat the percent.
+        val info = PrescriptionInfo(OverloadActionType.REDUCE_LOAD, -12.5f, 80f, 70f, computedWeightKg = 72.5f)
+        val reason = PrescriptionReason(ReasonCode.LONG_BREAK_REDUCE, percent = -9.4f, days = 30, modifiers = setOf(ReasonModifier.LOADABLE_SNAP))
+        val detail = reasonText(reason, ReadinessCause.None, simplified = false, roundedToKg = 70f, percentInTitle = true)
+        val callout = buildPrescriptionCallout(info, "", false, false, reasonDetail = detail, reasonPercent = -9.4f) as PrescriptionCallout.Flagged
+        assertEquals("Down 9%, rounded to 70.0 kg for your plates", callout.title)
+        val all = listOfNotNull(callout.title, callout.detail, callout.note).joinToString(" ")
+        assertEquals(all, 1, Regex("%").findAll(all).count())
+    }
+
     @Test fun r3_notSnapped_titleUnchanged() {
         val info = PrescriptionInfo(OverloadActionType.INCREASE_LOAD, 2.5f, 80f, 82f)
         assertEquals("Up 2.5% from 80.0 kg", (buildPrescriptionCallout(info, "r", false, false, reasonPercent = 2.5f) as PrescriptionCallout.Flagged).title)

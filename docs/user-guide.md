@@ -17,7 +17,12 @@ Readiness is a Green, Yellow or Red flag for today.
 - **Yellow:** keep it steady.
 - **Red:** weights come down; after repeated Red sessions you get a lighter deload session.
 
-It comes from your resting heart rate versus your 7-day average (if you connect Health Connect) and from how hard your last session felt. With no data it shows Yellow. Health Connect is optional: tap connect on the Readiness screen when you want it, and the app works without it.
+It comes from your resting heart rate versus your 7-day average (if you connect Health Connect) and from how hard your last session felt. With no data it shows Yellow, titled "No data yet: holding steady". Health Connect is optional: tap connect on the Readiness screen when you want it, and the app works without it.
+
+The Today card says what the flag is based on: for example "Resting HR +1.7%, last session RIR +0.5", or "You said: run down, heart rate not
+connected" when your morning check-in is the only signal. After two or more Red days you see "2 fatigued days in a row" on the Readiness
+screen, and the Workout card's reason uses the same number ("Recovery session: 2 fatigued days in a row ..."). The day after a deload starts
+from your last normal session again, not from the lighter deload sets.
 
 `[screenshot: readiness screen]`
 

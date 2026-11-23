@@ -135,7 +135,8 @@ fun reasonText(
             "${recoveryLead(reason.redStreak)}, so $MINUS${pct(abs(percent ?: 0f))}% and fewer reps."
         ReasonCode.LONG_BREAK_HOLD -> "Same as last time: it's been ${days ?: 0} days, easing you back in."
         ReasonCode.LONG_BREAK_REDUCE ->
-            "A bit lighter ($MINUS${abs(percent ?: 0f).roundToInt()}%): it's been ${days ?: 0} days since you last did this."
+            if (percentInTitle) "A bit lighter: it's been ${days ?: 0} days since you last did this."
+            else "A bit lighter ($MINUS${abs(percent ?: 0f).roundToInt()}%): it's been ${days ?: 0} days since you last did this."
         ReasonCode.REBASED -> rebasedSentence(reason, kg)
         ReasonCode.BEGINNER_LOAD_UP ->
             "Heavier: you hit ${reason.repMax ?: 0} reps on every set, so the weight goes up and you start at ${reason.repMin ?: 0}."
