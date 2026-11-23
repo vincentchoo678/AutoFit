@@ -6,7 +6,7 @@ Spec: `docs/ui-ux-review-spec.md`. Review only: **no file under `app/` changed**
 Stage 2 (failing tests) skipped: review-only spec, no tests.
 
 ## Method
-- Device screenshots (14) on AutoFit_Fresh with Maestro CLI `takeScreenshot` into `docs/reports/screens/ui-review/`: Today (device, Red from
+- Device screenshots (14 files) on AutoFit_Fresh with Maestro CLI `takeScreenshot` into `docs/reports/screens/ui-review/`: Today (device, Red from
   the check-in), Readiness (Red from the check-in), Workout Consistent (start, mid-session with rest timer and set-adjust), Finish sheet,
   summary, History, session detail, Routines, Profile, Profile edit, Workout beginner (start). Consistent profile; beginner via
   `common/set-profile.yaml` SOME and back to CONSISTENT. Routine built earlier by hand (no AI). No clearState, demo Off.
@@ -15,8 +15,9 @@ Stage 2 (failing tests) skipped: review-only spec, no tests.
   and dark). These cover the light/dark pairs the spec asks for (Today, Workout, Progress).
 - Every image was opened and reviewed against the spec's seven criteria; each finding was checked in the Compose / presentation code
   (file named below) and against CLAUDE.md §4 and the beginner-wording rule.
-- Not captured: the check-in sheet (today's check-in was already answered by the smoke flows, and clearing it would need app-data
-  changes); onboarding (not reachable without clearState). Both are noted, not guessed.
+- Not captured: the check-in sheet (today's check-in was already answered by the smoke flows, so tapping Start went straight to the
+  Workout; that shot is kept as `workout-deload-start.png`, and clearing the answer would need app-data changes); onboarding (not
+  reachable without clearState). Both are noted, not guessed.
 
 ## Top 5 (biggest user impact)
 1. A deload set done exactly as planned immediately says "That set was harder than planned. Lower the remaining sets?" (needs owner decision).
@@ -35,7 +36,7 @@ Stage 2 (failing tests) skipped: review-only spec, no tests.
 | 3 | Workout callout (expanded) | "Up 3.1% from 80.0 kg" above "Up 2.5%: you're recovered...". Two percentages for one change. | Show the rule and the result once: "Up 2.5%, rounded to 82.5 kg for your plates". | M | S | `presentation/workout/PrescriptionCallout.kt`, `presentation/workout/ReasonText.kt` | `app/src/test/screenshots/workout_based_on_light.png` | [ ] |
 | 4 | Workout set table | Header says "4 sets of 6-10 reps at RIR 1.5" while a deload prescribes 4 reps. | Under deload, add "today: 4 reps (deload)" to the header line. | M | S | `presentation/workout/WorkoutScreen.kt` (exercise header line) | `ui-review/workout-consistent-start.png` | [ ] |
 | 5 | Rest timer | "-5 / +5" with no unit. | "-5 s" / "+5 s" and TalkBack "Remove 5 seconds" / "Add 5 seconds". | M | S | `presentation/workout/WorkoutScreen.kt:1313-1319` (`HoldText`) | `ui-review/workout-consistent-mid.png` | [ ] |
-| 6 | Readiness / Workout wording | The same streak is "28 fatigued sessions in a row" (Readiness), "27 tough days in a row" (Workout) and "Two red days in a row" (deload card). Different words and different numbers. | One phrase everywhere ("fatigued check-ins in a row" or "sessions"); see #12 for the number. | M | S | `presentation/readiness/ReadinessScreen.kt:320`, `presentation/workout/ReasonText.kt:131,150` | `ui-review/readiness-checkin-red-device.png`, `ui-review/workout-consistent-start.png` | [ ] |
+| 6 | Readiness / Workout / Today wording | The same streak is "28 fatigued sessions in a row" (Readiness pill), "27 tough days in a row" (Workout), "Two red days in a row triggers a full deload" (Readiness deload card) and "Two red flags in a row: your next session is a deload" (Today insight). Four phrasings, two numbers. | One phrase everywhere ("fatigued days" or "fatigued sessions"); see #12 for the number. | M | S | `presentation/readiness/ReadinessScreen.kt:320`, `presentation/readiness/ReadinessPresentation.kt:39`, `presentation/today/TodayFormat.kt:51`, `presentation/workout/ReasonText.kt:131,150` | `ui-review/readiness-checkin-red-device.png`, `ui-review/workout-consistent-start.png` | [ ] |
 
 ### Needs owner decision (behaviour, numbers or wording rules; not a UI fix)
 | # | Screen | Problem | Suggested direction | Impact | Effort | File | Screenshot | Tick |
@@ -72,11 +73,26 @@ Flow: open app -> logged and finished workout = Start workout, (check-in tap), t
 spec/roborazzi-screenshots..HEAD -- app/:
 (end)
 ```
-`git status --short app/` is empty too. Unit tests and flows unchanged (no app or test file touched; last full unit run 1566 green at 15:53
-on the same app code).
+`git status --short app/` was empty too. Unit tests: inherited result, the full `testDebugUnitTest` of 23 Nov 15:53 (1,566 green) on the
+same app code; nothing was re-run for this review-only spec.
+
+**Owner exception (23 Nov 16:18, in chat):** after the review, the owner asked to fix `BeginnerRedHoldFlowTest` line 162 and commit it on
+this branch, so the branch now has one file under `app/` that is NOT part of the review (commit 36b0f62).
+
+## Pre-approved test edits
+- `app/src/androidTest/java/com/autofit/ui/BeginnerRedHoldFlowTest.kt:162` (now 163): match "you're not feeling your best today" instead of
+  "You're ...": why-this-weight replaced the Workout sentence on purpose with "Same weight and reps: you're not feeling your best
+  today." (`ReasonText.kt:145`). CLAUDE.md §8 UI-text assertion; the owner approved it in chat. Verified: the 16:19 run shows
+  `com.autofit.ui.BeginnerRedHoldFlowTest:.` (pass).
 
 ## Draft spec
 `docs/ui-polish-spec.md` (status DRAFT, not queued) from quick wins #1-#6.
+
+## Review
+spec-reviewer (sonnet): FINDINGS, no must-fix. Fixed: (1) `checkin-sheet.png` showed the Workout, renamed `workout-deload-start.png`
+and the Method text corrected; (2) finding #6 now quotes all four phrasings with their files; (3) ui-polish-spec got expected rows for rule
+6 and the simplified caption; nit 5 row 11 set to review; nit 6 screens list added; nit 7 gate wording says "inherited". Not changed: nit
+4 (`SetAdjustment.kt:26` is the `fun suggestSetAdjustment(` line).
 
 ## Write-up
 Ch 5: heuristic review (Nielsen-style criteria from the spec), 21 findings, 6 quick wins, 7 owner decisions. Queue log line only.

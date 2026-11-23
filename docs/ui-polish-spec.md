@@ -20,7 +20,9 @@ text or layout change with a JVM wording test.
 - [ ] 3. Workout callout: one percentage. "Up 2.5%, rounded to 82.5 kg for your plates" when LOADABLE_SNAP changes the result.
 - [ ] 4. Workout exercise header: under deload, append "today: <n> reps (deload)".
 - [ ] 5. Rest timer buttons: "-5 s" / "+5 s"; TalkBack "Remove 5 seconds" / "Add 5 seconds".
-- [ ] 6. Streak wording: one phrase on Readiness, Workout and the deload card (owner picks: "fatigued days" or "fatigued sessions").
+- [ ] 6. Streak wording: one phrase on the Readiness pill, the Readiness deload card, the Today deload insight and the Workout callout
+      (owner picks: "fatigued days" or "fatigued sessions"). Files: `ReadinessScreen.kt:320`, `ReadinessPresentation.kt:39`,
+      `TodayFormat.kt:51`, `ReasonText.kt:131,150`.
 
 ## 3. Expected text (JVM tests)
 | # | Situation | Expected |
@@ -31,6 +33,8 @@ text or layout change with a JVM wording test.
 | 3 | GREEN +2.5%, 80 kg -> 82.5 kg snapped | one line containing "2.5%" and "82.5 kg"; no "3.1%" |
 | 4 | deload, reps 4, range 6-10 | header contains "today: 4 reps (deload)" |
 | 5 | rest controls | texts "-5 s", "+5 s"; content descriptions as above |
+| 1c | RED, checkIn RUN_DOWN, simplified | simplified caption names the check-in, contains no "RIR" |
+| 6 | redStreak 3 on Readiness pill, deload card, Today insight, Workout callout | the same chosen phrase in all four texts |
 
 ## 4. End-to-end test
 Extend `WhyThisWeightFlowTest` or a new `UiPolishFlowTest`: Demo Red, Today caption and Readiness "Based on" lines.
@@ -39,10 +43,13 @@ Extend `WhyThisWeightFlowTest` or a new `UiPolishFlowTest`: Demo Red, Today capt
 Check-in run down on a no-heart-rate profile: Today card says "You said: run down"; Readiness "Based on" says what was used; a Consistent
 workout with a snapped weight shows one percentage; rest timer shows "+5 s".
 
-## 5b. Must show
+## 5b. Screens that show this behaviour
+Today (readiness card, deload insight), Readiness (Based on, streak pill, deload card), Workout (callout, exercise header, rest timer).
+
+## 5c. Must show
 "You said: run down" on Today after a run-down check-in; "+5 s" on the rest timer.
 
-## 5c. Must NOT show
+## 5d. Must NOT show
 "Not enough data yet" next to Fatigued; two different percentages in one callout; RIR in simplified mode.
 
 ## 6. Docs
