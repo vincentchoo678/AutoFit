@@ -33,3 +33,14 @@ say if those must skip it too (it would change prescription inputs).
   (existing prescription tests stay green unmodified).
 - Tests: untouched tick -> PLANNED; edited RIR -> LOGGED; retyped-same-value -> LOGGED; PLANNED excluded from outcome and
   sessionRirDelta; one test that a prescription input is unchanged with PLANNED sets present.
+
+## Sub-question found 23 Nov (autopilot, Stage 1): calibration
+`getRecentSessionOutcomes` scores the last two sessions with `setOutcome` and feeds `calibrationFor` (PUSH / EASE / NORMAL),
+which changes the prescribed weight. The decision says both "setOutcome returns null for PLANNED" and "prescription outputs
+must not change". Excluding PLANNED there would change calibration (for example 2 typed MISS + 2 PLANNED HIT becomes 100% MISS
+-> EASE).
+A. Keep calibration scoring PLANNED sets (only the accuracy card, the per-exercise line and the CSV exclude them).
+B. Exclude PLANNED from calibration too (changes prescription inputs).
+Decision: AUTO-DECIDED (autopilot, overnight rules) option A. It keeps the owner's "prescription outputs must not change" rule,
+matches the reasoning given for ReferenceSet/BodyweightOverload, and is the smaller change; reversing it is one `filter` in
+`WorkoutRepositoryImpl.getRecentSessionOutcomes`. The exclusion lives in `LoggedSet.outcome()`; `setOutcome` stays pure.

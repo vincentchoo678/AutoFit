@@ -13,8 +13,11 @@ enum class EffortTap(val label: String, val estimatedRir: Float) {
     HARD("Hard", AutoFitConstants.EFFORT_HARD_RIR)
 }
 
-/** Where a stored RIR came from, so measured effort and estimated effort can be told apart. Null in the DB = unknown. */
-enum class RirSource { LOGGED, EFFORT_TAP, IMPORTED_RPE }
+/**
+ * Where a stored RIR came from, so measured effort and estimated effort can be told apart. Null in the DB = unknown.
+ * PLANNED: a non-beginner ticked the prefilled row without touching weight, reps or RIR, so the RIR is the target, assumed.
+ */
+enum class RirSource { LOGGED, EFFORT_TAP, IMPORTED_RPE, PLANNED }
 
 /** The tap that would have produced [rir]; only meaningful when [source] is [RirSource.EFFORT_TAP], otherwise null. */
 fun effortFromRir(rir: Float?, source: RirSource?): EffortTap? {

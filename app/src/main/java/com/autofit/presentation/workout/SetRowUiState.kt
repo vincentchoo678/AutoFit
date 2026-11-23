@@ -21,7 +21,14 @@ data class SetRowUiState(
      * prescribed (first-time exercise, blank weight, set added by the user). Saved with the set; never edited.
      */
     val prescribedKg: Float? = null,
-    val prescribedReps: Int? = null
+    val prescribedReps: Int? = null,
+    /**
+     * True once weight, reps or RIR changed after the row was built (typed, set-adjusted, carried forward, ghosted).
+     * A flag, not a text compare: retyping the target RIR still counts as typed (done-as-planned decision, option A).
+     */
+    val touched: Boolean = false,
+    /** This ticked row was saved as RirSource.PLANNED; the live session shows "as planned" under it. */
+    val savedAsPlanned: Boolean = false
 )
 
 /** 40.0 -> "40", 42.5 -> "42.5". */

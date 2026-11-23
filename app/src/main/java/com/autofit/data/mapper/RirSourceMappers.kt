@@ -7,6 +7,7 @@ fun RirSource.toDb(): String = when (this) {
     RirSource.LOGGED -> "LOGGED"
     RirSource.EFFORT_TAP -> "EFFORT_TAP"
     RirSource.IMPORTED_RPE -> "IMPORTED_RPE"
+    RirSource.PLANNED -> "PLANNED"
 }
 
 /** Null or unknown text = source unknown (null), never a guess. */
