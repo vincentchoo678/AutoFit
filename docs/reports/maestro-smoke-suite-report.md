@@ -43,7 +43,7 @@ stacked on: spec/workout-test-tags
   follow-up spec to keep the typed value across rotation, then flip the flow's assertion. Owner to confirm.
 
 ## Could not verify
-- Second spec-reviewer round (docs-only fixes since round 1).
+- (none left from review: round 2 ran, see below)
 - Nightly `-Full` run with html report (not part of this spec's gate).
 
 ## Write-up
@@ -60,3 +60,8 @@ on Profile (Health Connect state on AutoFit_Fresh is not "Not connected"). The f
 device-state precondition, not a flow edit. The flow is tagged `spec`, not `smoke`, so `regression -Quick` does not run it. Not fixed:
 Health Connect state on the emulator is the owner's. Owner action: set Health Connect to not connected on AutoFit_Fresh, or tell me
 to drop the precondition from the flow, then re-run this flow.
+
+## Review round 2 (spec-reviewer, HEAD d17ee52): CLEAN
+Round 1 #1, #2, #3, #5 confirmed fixed. #4 (rotation) judged resolved enough not to block: the spec forbids app changes, R01 allows
+"kept or clearly reset", the deviation is documented with option A recommended and option B (follow-up spec) named. The
+`beginner-red-hold` Health Connect precondition is a device-state item, not a flow defect. Owner confirms rotation option A at merge.
