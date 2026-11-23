@@ -52,6 +52,7 @@ class DoneAsPlannedViewModelTest {
 
     private val bench = MasterExercise(1, "Barbell Bench Press", "Chest", "Barbell", true, setOf(Equipment.BARBELL, Equipment.BENCH))
     private val fly = MasterExercise(2, "Cable Fly", "Chest", "Cable", false, setOf(Equipment.CABLE_STATION))
+    private val pushUp = MasterExercise(3, "Push-Up", "Chest", "Bodyweight", true, emptySet())
 
     private fun plan(ex: MasterExercise, sets: Int = 3) = PlannedExercise(ex, sets, 6, 10, 2f)
 
@@ -161,6 +162,46 @@ class DoneAsPlannedViewModelTest {
         vm.onToggleSet(0, 1)
         assertEquals(SetField.RIR, vm.rows[0].errorField)
         assertTrue(repo.logSetCalls.isEmpty())
+    }
+
+    // ------------------------------------------------------------------ app-made changes (review round 1)
+
+    private fun withBodyweightHistory() = FakeWorkoutRepo().apply {
+        performanceLogs[pushUp.id] = PerformanceLog(pushUp.name, 0f, 10, 2f, 2f, ExperienceLevel.CONSISTENT)
+        previousSets[pushUp.id] = (1..3).map { PreviousSet(it, 0f, 10, 2f, RirSource.LOGGED) }
+    }
+
+    @Test fun bodyweight_carriedZeroWeight_keepsLaterRowsAsPlanned() = runTest(main.dispatcher) {
+        val repo = withBodyweightHistory()
+        val vm = viewModel(repo, listOf(plan(pushUp)))
+        assertTrue(vm.rows[1].isUntouchedPrescription)
+        vm.onToggleSet(0, 1)
+        vm.onToggleSet(0, 2)
+        assertEquals(listOf(RirSource.PLANNED, RirSource.PLANNED), repo.logSetCalls.map { it.rirSource })
+        assertTrue(vm.rows[1].savedAsPlanned)
+    }
+
+    @Test fun carriedForwardWeight_thatDiffersFromThePlan_marksLaterRowsTouched() = runTest(main.dispatcher) {
+        // Set 1 done with a 10 kg vest: the 10 is carried into set 2, which is then no longer the plan.
+        val repo = withBodyweightHistory()
+        val vm = viewModel(repo, listOf(plan(pushUp)))
+        vm.onSetFieldChanged(0, 1, SetField.WEIGHT, "10")
+        vm.onToggleSet(0, 1)
+        assertEquals("10", vm.rows[1].kgText)
+        vm.onToggleSet(0, 2)
+        assertEquals(RirSource.LOGGED, repo.logSetCalls.last().rirSource)
+        assertFalse(vm.rows[1].savedAsPlanned)
+    }
+
+    @Test fun appliedSetAdjust_marksTheRemainingRowsTouched() = runTest(main.dispatcher) {
+        val repo = withHistory()
+        val vm = viewModel(repo, listOf(plan(bench)))
+        vm.onSetFieldChanged(0, 1, SetField.RIR, "0") // much harder than the target 2: a "lower" suggestion
+        vm.onToggleSet(0, 1)
+        assertTrue("expected a set-adjust suggestion", vm.uiState.value.exercises[0].setAdjust != null)
+        vm.onApplySetAdjust(0)
+        vm.onToggleSet(0, 2)
+        assertEquals(RirSource.LOGGED, repo.logSetCalls.last().rirSource)
     }
 
     // ------------------------------------------------------------------ row 6: beginners unchanged

@@ -48,3 +48,30 @@ editMode_untouchedPlannedSet_staysPlanned_anEditedOneBecomesLogged :: expected:<
 editMode_aWeightEdit_alsoBecomesLogged :: expected:<LOGGED> but was:<PLANNED>
 ```
 The other 10 pin unchanged behaviour (edited weight/reps, typed RIR, no prescription, added set, blank RIR, beginner, prescription).
+
+## Changes
+- `domain/model/Effort.kt`: `RirSource.PLANNED`. `data/mapper/RirSourceMappers.kt`: "PLANNED" both ways (TEXT column, no schema change).
+- `domain/history/PrescriptionAccuracy.kt`: `LoggedSet.outcome()` null for PLANNED; `setOutcome` unchanged (calibration path).
+- `domain/workout/SessionSummary.kt`: `sessionRirDelta` and the effort figure skip PLANNED (volume and set counts keep them).
+- `presentation/workout/SetRowUiState.kt`: `touched`, `savedAsPlanned`, `isUntouchedPrescription`.
+- `presentation/workout/WorkoutRowOps.kt`: `withField` sets `touched` (typing, set-adjust apply, starting-weight use).
+- `presentation/workout/WorkoutViewModel.kt`: tick saves PLANNED when non-simplified, no ghost and untouched prescription; carry-forward
+  and ghost mark the row touched; untick clears the label; resume restores `touched`/`savedAsPlanned` from the stored source.
+- `presentation/workout/EditWorkoutViewModel.kt`: an edited PLANNED set saves LOGGED; untouched keeps PLANNED.
+- `presentation/workout/WorkoutScreen.kt`: "as planned" label under a ticked PLANNED row (live session, RIR shown); `TestTags.setPlanned`.
+- Tests: `DoneAsPlannedDomainTest` (5), `DoneAsPlannedViewModelTest` (14), androidTest `DoneAsPlannedFlowTest`, `maestro/done-as-planned.yaml`.
+- Docs: CLAUDE.md §4 line, PROJECT_STATE §5, design-changes DC 31, user guide paragraph.
+
+## Gate output
+1. Build + unit: `assembleDebug testDebugUnitTest` green; unit total **1529** (baseline 1510, +19), 0 failures.
+2. androidTest via fresh-test (AutoFit_Fresh):
+```
+com.autofit.ui.DoneAsPlannedFlowTest:.
+Time: 5.256
+OK (1 test)
+PASS: 1 tests
+```
+3. Maestro (`maestro-tester`): `maestro/done-as-planned.yaml` PASS on first attempt (49 commands, "All flows executed successfully").
+   Screens: `docs/reports/screens/done-as-planned/done-as-planned-set1-planned.png`, `-set2-edited.png`, `-set3-rir.png`.
+   Note: on AutoFit_Fresh the second session was prescribed as a Red deload (the emulator's existing readiness streak, not this
+   flow); the as-planned assertions do not depend on the weight.

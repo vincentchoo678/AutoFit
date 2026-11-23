@@ -44,3 +44,17 @@ B. Exclude PLANNED from calibration too (changes prescription inputs).
 Decision: AUTO-DECIDED (autopilot, overnight rules) option A. It keeps the owner's "prescription outputs must not change" rule,
 matches the reasoning given for ReferenceSet/BodyweightOverload, and is the smaller change; reversing it is one `filter` in
 `WorkoutRepositoryImpl.getRecentSessionOutcomes`. The exclusion lives in `LoggedSet.outcome()`; `setOutcome` stays pure.
+
+## Reviewer STOP, 23 Nov (autopilot, review round 1): readiness after an all-PLANNED session
+Excluding PLANNED from `sessionRirDelta` (the decision's wording) means a session where every set is an untouched tick has no RIR
+signal. Without heart rate or a check-in, the next readiness is Yellow "no data" instead of the Green a delta of 0 used to give, so a
+non-beginner's next prescription holds or adds a rep instead of adding load. The reviewer points out this conflicts with "prescription
+outputs must not change".
+A. Keep as built (the decision as written; spec §2 "assumed RIR must not move readiness"; CLAUDE.md rule 6: no evidence is never Green).
+B. All-PLANNED fallback: when no non-PLANNED targeted set exists, use the PLANNED sets (delta 0, Green as before). Mixed sessions still
+   exclude PLANNED. Makes readiness Green from an assumed value again.
+C. Keep the exclusion and extend the "no-data Yellow does not freeze progression" exemption to non-beginners whose last session was all
+   PLANNED (changes a documented overload decision; biggest change).
+Decision: AUTO-DECIDED (autopilot, overnight rules) option A. It is the owner's literal decision and the spec's stated intent, it
+changes no load maths (only which evidence readiness sees), and it is the easiest to reverse: option B is a two-line fallback in
+`sessionRirDelta` / `buildSessionSummary` plus one test (`anAllPlannedSession_hasNoRirSignal`). OWNER: please confirm A or pick B/C.

@@ -21,6 +21,7 @@ import com.autofit.data.repository.SwapCacheRepositoryImpl
 import com.autofit.data.repository.WorkoutRepositoryImpl
 import com.autofit.data.settings.SharedPreferencesSettingsRepository
 import com.autofit.domain.exercise.CustomExerciseManager
+import com.autofit.domain.history.SetOutcome
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.CheckIn
 import com.autofit.domain.model.Equipment
@@ -173,6 +174,30 @@ class DoneAsPlannedFlowTest {
         assertEquals(RirSource.LOGGED, savedSources(vm)[2])
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodesWithTag(TestTags.setPlanned(1, 2)).fetchSemanticsNodes().size)
+    }
+
+    /**
+     * Prescription inputs read PLANNED rows exactly like typed ones (owner decision + calibration auto-decision): two finished
+     * sessions of PLANNED sets still give calibration their outcomes and the overload maths their weight, reps and RIR.
+     */
+    @Test fun plannedSets_stillFeedCalibrationAndThePerformanceLog() = runBlocking {
+        repeat(2) { k ->
+            val end = System.currentTimeMillis() - (2 - k) * day
+            val id = workouts.startWorkout("Push", null)
+            (1..3).forEach { n ->
+                workouts.logSet(
+                    workoutId = id, exerciseId = press.id, setNumber = n, weightKg = 42.5f, reps = 10, rirAchieved = 2f,
+                    targetRir = 2f, rirSource = RirSource.PLANNED, prescribedWeightKg = 42.5f, prescribedReps = 10
+                )
+            }
+            workouts.completeWorkoutBetween(id, end - hour, end)
+        }
+        val outcomes = workouts.getRecentSessionOutcomes(press.id, -1L)
+        assertEquals(listOf(List(3) { SetOutcome.HIT }, List(3) { SetOutcome.HIT }), outcomes)
+        val log = checkNotNull(workouts.buildPerformanceLogForExercise(press.id, press.name, 2f, ExperienceLevel.CONSISTENT))
+        assertEquals(42.5f, log.lastWeightKg)
+        assertEquals(10, log.lastReps)
+        assertEquals(2f, log.lastRirAchieved)
     }
 
     private companion object {

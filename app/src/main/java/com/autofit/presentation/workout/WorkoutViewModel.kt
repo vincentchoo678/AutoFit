@@ -959,9 +959,13 @@ class WorkoutViewModel(
                             isDone = true, errorField = null, kgText = effectiveKgText,
                             touched = r.touched || ghostKg != null, savedAsPlanned = asPlanned
                         )
-                        // Carry the weight forward so the user types it once per exercise (a change, so the row is touched).
+                        // Carry the weight forward so the user types it once per exercise. It only counts as a change when it
+                        // differs from the row's plan (a blank bodyweight row carries 0 and stays "as planned").
                         r.setNumber > setNumber && !r.isDone && r.kgText.isBlank() ->
-                            r.copy(kgText = formatNumber(parsed.weightKg), touched = true)
+                            r.copy(
+                                kgText = formatNumber(parsed.weightKg),
+                                touched = r.touched || parsed.weightKg != (r.prescribedKg ?: 0f)
+                            )
                         else -> r
                     }
                 }
