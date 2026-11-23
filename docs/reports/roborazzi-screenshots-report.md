@@ -20,3 +20,47 @@ Spec: `docs/roborazzi-screenshots-spec.md`. Run by autopilot 23 Nov (overnight r
 
 Risks: Roborazzi is built against AGP 8.13 (AGP here 9.3.3); Robolectric SDK support for targetSdk 36 / compileSdk 37 (fallback
 `@Config(sdk = [35])`); `isIncludeAndroidResources` applies to all unit tests (check the whole suite stays green and not much slower).
+
+## Changes
+- `build.gradle.kts`: Roborazzi plugin 1.79.0 `apply false`. `app/build.gradle.kts`: applies it; `roborazzi { outputDir = src/test/screenshots }`;
+  `testOptions.unitTests { isIncludeAndroidResources = true; robolectric.pixelCopyRenderMode = hardware }`; test deps Compose BOM +
+  `ui-test-junit4`, Robolectric 4.18.1, `roborazzi`, `roborazzi-compose`, `roborazzi-junit-rule` 1.79.0.
+- `gradle.properties`: `roborazzi.test.verify=true` (testDebugUnitTest compares).
+- `app/src/test/java/com/autofit/screenshots/`: `ScreenshotTest` (base: parameterized light / `+night`, `snap`, `render`, `capture`),
+  `ScreenshotFixtures` (fixed date 4 Nov 2026, UTC, readiness assessments), and Today (5), Readiness (3), Workout (3), History
+  (summary, history list, progress chart), Routine editor (1), Settings (1), Profile "How the AI is used" (1) tests.
+- `app/src/test/screenshots/`: 34 PNGs (17 screens x light/dark).
+- `docs/test-plan.md`: visual regression row and section (how to re-record).
+
+No production code change: no screen had to be split. Workout and Routine editor use the real ViewModels with the JVM fakes.
+
+## Gate output
+1. Build + unit, run twice with `--rerun-tasks` (stability, spec §3):
+```
+run 1: rc=0 179s unit total 1566 failures 0 screenshot tests 34
+run 2: rc=0 149s unit total 1566 failures 0 screenshot tests 34
+```
+   Baseline 1532, +34. Roborazzi results (`app/build/test-results/roborazzi/debug/results/*.json`): `{'unchanged': 34}`, so the
+   verify comparison ran for every image.
+2. androidTest: not applicable (spec §4, JVM only). 3. Maestro: not applicable (no UI change; `-NoDevice`). 4. Regression smoke:
+   not run (no UI change; the autopilot's tiered rule runs no Maestro for it).
+5. Docs: `docs/test-plan.md` updated.
+
+## Choices beyond the spec
+- Locale qualifier `en-rUS` added to the spec's `w411dp-h891dp-xxhdpi` (the spec asks for en-US).
+- Workout images capture the exercise card node, not the whole screen: the header's elapsed-time clock reads the real time.
+- Plus one screen not in the list: Profile "How the AI is used" (static; used to prove the toolchain first).
+- Fixed readiness values come from the existing previews' samples, so the images match what the previews show.
+
+## Observations for ui-ux-review
+- The expanded Workout callout reads "Up 3.1% from 80.0 kg" over "Up 2.5%: you're recovered ..." (the barbell snap to 82.5 kg); the
+  two percentages can confuse (`workout_based_on_light.png`).
+
+## Could not verify
+- That a changed image fails the test was not demonstrated by mutating a reference (the runner denied the temporary file swap). Evidence
+  that verify is on: 34 "unchanged" comparison results, and Roborazzi's documented verify behaviour.
+
+KMP rules: no production change; test code only.
+
+## Write-up
+Design-changes: none (test tooling only). Ch 5 testing: visual regression, 34 screenshot tests; Ch 4 4.6 can use the PNGs.
