@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.autofit.presentation.theme.AutoFitTheme
@@ -26,11 +27,21 @@ abstract class ScreenshotTest(private val night: Boolean) {
     }
 
     protected fun snap(name: String, content: @Composable () -> Unit) {
+        render(content)
+        capture(name, compose.onRoot())
+    }
+
+    protected fun render(content: @Composable () -> Unit) {
         compose.setContent {
             AutoFitTheme { Surface(Modifier.fillMaxSize()) { content() } }
         }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (night) "dark" else "light"}.png")
+    }
+
+    /** Captures one node (for example a single exercise card, when the rest of the screen shows a live clock). */
+    protected fun capture(name: String, node: SemanticsNodeInteraction) {
+        compose.waitForIdle()
+        node.captureRoboImage("src/test/screenshots/${name}_${if (night) "dark" else "light"}.png")
     }
 
     companion object {
