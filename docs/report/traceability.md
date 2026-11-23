@@ -132,6 +132,37 @@ Features that the proposal does not mention. "Evidence file" is the implementati
 | FR-06 | Exercise Caching | "The system shall store successful exercise substitution pairs in the local Room DB cache for identical future swap requests offline at zero latency." | built as proposed | `domain/swap/SuggestExerciseSwapUseCase.kt:32-35,49`, `data/repository/SwapCacheRepositoryImpl.kt:15-22`, `data/local/entity/ExerciseSwapCacheEntity.kt` | `SuggestExerciseSwapUseCaseTest.validCacheHit_noAiCall`, `cachedExerciseNoLongerAvailable_callsAi`, `unknownName_isHallucinated_nothingCached` | `docs/reports/nfr-evidence.md` (NFR-03 step 5) | A cached pair is used only if it is still doable with today's equipment and not already in the workout. "Zero latency" was not timed: **unverified** as a number |
 | FR-07 | Master List Guardrail | "The system shall validate all AI generated exercise names against a local master_exercises table before rendering or persisting data." | built as proposed | `domain/validation/ValidateGeneratedRoutineUseCase.kt:18-37`, `data/local/dao/MasterExerciseDao.kt:33,37`, `data/repository/CloudAiRepositoryImpl.kt:120-132`, `domain/swap/SuggestExerciseSwapUseCase.kt:45-46` | `CloudAiRepositoryRepairTest.aHallucinatedName_isNeverRetried`, `SuggestExerciseSwapUseCaseTest.unknownName_isHallucinated_nothingCached`, `ViewModelsTest` | `docs/reports/code-review-fable.md` section 3 row 3, `docs/reports/ai-evaluation-results.md` (0 hallucinated names in 36 runs) | Fail-closed: one unknown name rejects the whole routine. The only save is after success (`presentation/routine/RoutineViewModel.kt:243`) |
 
+## Table E: specs since 13 Nov (FR -> spec -> tests -> Maestro), added 23 Nov (evidence-pack)
+
+JVM counts from the 23 Nov full run (1,566 tests, 0 failures; `docs/reports/test-inventory.md`). "FR" is the closest portfolio requirement
+(B = beyond the proposal). The Maestro column names the flow that exercises the screen; spec flows check the spec's own checklist.
+
+| Spec (report) | Date | FR | JVM tests (count) | androidTest | Maestro flow | Design change |
+|---|---|---|---|---|---|---|
+| rep-range-clamp | 13 Nov | FR-04 | `RepRangeClampTest` (15) | - | `smoke-workout-log-finish` | - |
+| routine-editor-polish | 15 Nov | B (routine editing) | `RoutineEditorPolishTest` (10) | - | `smoke-routine-editor` | - |
+| progression-fix | 17 Nov | FR-04 | `ProgressionFixTest` (25) | - | `smoke-workout-log-finish` | DC 18 |
+| set-weight-fill | 17 Nov | B (logging) | `GhostWeightTest` (8) | - | `smoke-workout-log-finish` | - |
+| readiness-screen-refresh | 17 Nov | FR-03 | `ReadinessEmptyTextTest` (3) | - | `smoke-readiness-matrix` | - |
+| readiness-history | 17 Nov | FR-03 | `ReadinessHistoryPresenterTest` (10) | - | `smoke-readiness-matrix` | - |
+| long-break | 17 Nov | FR-04 | `LongBreakTest` (14) | - | - | DC 19 |
+| set-adjust | 17 Nov | FR-04 | `SetAdjustmentTest` (16) | - | - | DC 20 |
+| overshoot-hold | 17 Nov | FR-04 | `OvershootHoldTest` (12) | - | - | DC 21 |
+| weight-steps | 18 Nov | FR-04 | `WeightStepsTest` (11), `WeightStepForTest` (7) | - | `smoke-settings` | DC 22 |
+| check-in | 18 Nov | FR-03 | `CheckInAssessTest` (5) | - | `smoke-checkin` | DC 23 |
+| check-in-access | 18 Nov | FR-03 | `TodayCheckInTest` (5), `CanEditCheckInTodayTest` (1) | - | `smoke-checkin` | - |
+| prescription-accuracy | 18 Nov | FR-04 (B: accuracy) | `PrescriptionAccuracyTest` (18), `CalibrationTest` (14) | - | `smoke-history` | DC 24 |
+| plateau | 18 Nov | B (plateau note) | `PlateauTest` (18) | `PlateauFlowTest` | `smoke-progress` | DC 25 |
+| starting-weight | 18 Nov | FR-04 (first-time weight) | `StartingWeightTest` (13) | `StartingWeightFlowTest` | - | DC 26 |
+| workflow-tooling | 21 Nov | tooling | - | - | - | - |
+| beginner-red-hold | 22 Nov | FR-04 | `BeginnerRedHoldTest` (14), `ReadinessHistoryHoldTest` (3), `TodayDeloadInsightTest` (2) | `BeginnerRedHoldFlowTest` (**fails since why-this-weight**: stale case-sensitive text) | `beginner-red-hold` | DC 29 |
+| why-this-weight | 22 Nov | FR-04 (explainability) | `ReasonCodeTest` (31), `ReasonTextTest` (31) | `WhyThisWeightFlowTest` | `why-this-weight` | DC 30 |
+| workout-test-tags | 22 Nov | tooling | `TestTagsTest` (2) | `TestTagsSmokeTest` | all flows (id selectors) | - |
+| maestro-smoke-suite | 23 Nov | testing | - | - | 12 `smoke-*` flows | - |
+| done-as-planned | 23 Nov | B (one-tap logging) | `DoneAsPlannedDomainTest` (5), `DoneAsPlannedViewModelTest` (17) | `DoneAsPlannedFlowTest` (2) | `done-as-planned` | DC 31 |
+| roborazzi-screenshots | 23 Nov | testing | 7 screenshot classes (34) | - | - | - |
+| evidence-pack | 23 Nov | report | - | - | - | - |
+
 ## Unverified items (collected)
 
 1. Health Connect with a real wearable (A02, A23, FR-02): only seeded data was used.
@@ -143,3 +174,5 @@ Features that the proposal does not mention. "Evidence file" is the implementati
 7. Real FYP2 deadlines (A39).
 8. The SDG health outcome (A40) and the competitor statements (A42).
 9. NFR-01 on a physical phone or release build; NFR-05 on an API 26 device.
+10. Table E: the androidTest column is not re-run on 23 Nov (the full instrumented run was killed for low memory); the
+    BeginnerRedHoldFlowTest failure is from the partial run.
