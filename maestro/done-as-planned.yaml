@@ -1,0 +1,125 @@
+# done-as-planned (spec docs/done-as-planned-spec.md, section 5), adapted by docs/done-as-planned-followup-spec.md option A:
+# the RIR field stays PREFILLED with the target RIR, so an untouched row keeps the RIR and is saved PLANNED.
+# Checklist covered:
+#  1. Consistent profile, a lift with history (session A typed, finished), then session B.
+#  2. Session B set 1: ticked with no typing -> row done, "as planned" label visible.
+#  3. Session B set 2: weight edited and ticked, RIR untouched -> saved as LOGGED, NO "as planned" label (must-not-show rule).
+#  4. Session B set 3: RIR changed to 1 and ticked -> saved, no "as planned" label.
+# Agreed deviation: no RIR error step (the field is prefilled, so a tick never blocks).
+# Routines are not AI-generated; the lift is added by hand from the empty workout. Never calls the AI.
+tags:
+  - spec
+  - done-as-planned
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+
+# ---- Session A: build history for the lift (typed sets, finished)
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- assertVisible:
+    id: "workout_ex_1"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "1"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "2"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "3"
+      KG: "40"
+      REPS: "9"
+- runFlow: common/finish-workout.yaml
+- assertVisible: "Workout complete"
+- tapOn: "Done"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "today_readiness"
+
+# ---- Session B: the next session prescribes the lift
+- tapOn:
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- assertVisible:
+    id: "workout_ex_1_set_1_kg"
+- takeScreenshot: done-as-planned-prescribed
+
+# Set 1: tick with no typing -> done, "as planned" label shown under the row
+- tapOn:
+    id: "workout_ex_1_set_1_done"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "workout_ex_1_set_1_planned"
+- takeScreenshot: done-as-planned-set1-planned
+
+# Set 2: edit weight, tick, RIR untouched -> done but NO "as planned" label (must-not-show rule)
+- tapOn:
+    id: "workout_ex_1_set_2_kg"
+- repeat:
+    times: 6
+    commands:
+      - pressKey: "Remote Dpad Right"
+- eraseText: 8
+- inputText: "42.5"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    id: "workout_ex_1_set_2_done"
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: "workout_ex_1_set_2_planned"
+- takeScreenshot: done-as-planned-set2-edited
+
+# Set 3: change RIR to 1, tick -> saved, NO "as planned" label
+- tapOn:
+    id: "workout_ex_1_set_3_rir"
+- repeat:
+    times: 6
+    commands:
+      - pressKey: "Remote Dpad Right"
+- eraseText: 8
+- inputText: "1"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    id: "workout_ex_1_set_3_done"
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: "workout_ex_1_set_3_planned"
+- takeScreenshot: done-as-planned-set3-rir
+
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"
