@@ -7,3 +7,4 @@
 2026-11-23 02:17 | maestro-smoke-suite | STOP: TIMEOUT after 120 min (no commits; flows written but unverified). Full regression after it FAILED only because the killed session left the Maestro device server dead (DeviceServerDiedException), not an app failure | Stage 4 verify | STOP
 2026-11-23 15:36 | done-as-planned | SHIP spec/done-as-planned (stacked on spec/autopilot-housekeeping) | unit 1532 (+22), androidTest ✓, maestro ✓ (smoke 11/12, known flaky smoke-readiness-matrix), review CLEAN, auto-decided (owner confirmed) | SHIP
 2026-11-23 15:56 | roborazzi-screenshots | SHIP spec/roborazzi-screenshots (stacked on spec/done-as-planned) | unit 1566 (+34), androidTest n.a., maestro n.a., review CLEAN | SHIP
+2026-11-23 16:05 | evidence-pack | STOP: full androidTest run killed by Claude Code for low memory (autopilot may not restart); owner allows re-run | Stage 4 verify | STOP
