@@ -15,5 +15,6 @@ fun rirSourceFromDb(text: String?): RirSource? = when (text) {
     "LOGGED" -> RirSource.LOGGED
     "EFFORT_TAP" -> RirSource.EFFORT_TAP
     "IMPORTED_RPE" -> RirSource.IMPORTED_RPE
+    "PLANNED" -> RirSource.PLANNED
     else -> null
 }

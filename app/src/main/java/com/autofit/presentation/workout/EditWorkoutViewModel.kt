@@ -431,7 +431,10 @@ class EditWorkoutViewModel(
             simplified && tap != null -> tap.estimatedRir to RirSource.EFFORT_TAP
             // A new row in simplified mode never typed an RIR (the field is hidden): no value, no source.
             simplified && row.rowId !in sourceByRow -> null to null
-            else -> typedRir(row.rirText)?.let { it to (loadedSource ?: RirSource.LOGGED) } ?: (null to null)
+            // An edited PLANNED set is no longer "as planned": its RIR is now the user's (done-as-planned).
+            else -> typedRir(row.rirText)?.let {
+                it to if (loadedSource == null || (loadedSource == RirSource.PLANNED && row.touched)) RirSource.LOGGED else loadedSource
+            } ?: (null to null)
         }
         return EditedSet(kg, reps, rir, source, targetByExercise[ex.exercise.id], row.prescribedKg, row.prescribedReps)
     }

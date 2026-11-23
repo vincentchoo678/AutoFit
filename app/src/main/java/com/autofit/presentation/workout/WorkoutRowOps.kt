@@ -7,13 +7,13 @@ import com.autofit.domain.workout.SetField
 // Pure row transformations shared by the live session (WorkoutViewModel) and edit mode (EditWorkoutViewModel), so the
 // two screens edit rows the same way. No Android, no state.
 
-/** Text edit of one field; clears the field's error marker. */
+/** Text edit of one field; clears the field's error marker and marks the row touched (no longer "as planned"). */
 fun SetRowUiState.withField(field: SetField, text: String): SetRowUiState =
     when (field) {
         SetField.WEIGHT -> copy(kgText = text)
         SetField.REPS -> copy(repsText = text)
         SetField.RIR -> copy(rirText = text)
-    }.copy(errorField = null)
+    }.copy(errorField = null, touched = true)
 
 /**
  * The grey "ghost" weight of a not-yet-ticked row: the weight of the nearest EARLIER row (ticked or not) that has one,

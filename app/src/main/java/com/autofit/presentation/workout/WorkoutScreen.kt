@@ -1093,56 +1093,68 @@ private fun SetRow(
     val fieldsEnabled = editable || !row.isDone
     val ex = exercisePosition
     val n = row.setNumber
-    Row(
-        Modifier.testTag(TestTags.setRow(ex, n)).fillMaxWidth().padding(top = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            row.setNumber.toString(),
-            modifier = Modifier.weight(W_SET),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (row.isDone) FontWeight.Bold else FontWeight.Normal,
-            color = if (row.isDone) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextSecondary
-        )
-        Text(
-            formatPrevious(row.previous),
-            modifier = Modifier.weight(W_PREV),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            color = AutoFitTheme.colors.TextSecondary
-        )
-        CompactField(
-            value = row.kgText,
-            enabled = fieldsEnabled,
-            isError = row.errorField == SetField.WEIGHT,
-            keyboardType = KeyboardType.Decimal,
-            onValueChange = { onFieldChanged(SetField.WEIGHT, it) },
-            modifier = Modifier.weight(W_FIELD).testTag(TestTags.setWeight(ex, n)),
-            ghost = ghostSource?.kgText,
-            ghostDescription = ghostSource?.let { "Weight, ${it.kgText} kilograms, from set ${it.setNumber}" }
-        )
-        CompactField(
-            value = row.repsText,
-            enabled = fieldsEnabled,
-            isError = row.errorField == SetField.REPS,
-            keyboardType = KeyboardType.Number,
-            onValueChange = { onFieldChanged(SetField.REPS, it) },
-            modifier = Modifier.weight(W_FIELD).testTag(TestTags.setReps(ex, n))
-        )
-        if (showRir) {
-            CompactField(
-                value = row.rirText,
-                enabled = fieldsEnabled,
-                isError = row.errorField == SetField.RIR,
-                keyboardType = KeyboardType.Decimal,
-                onValueChange = { onFieldChanged(SetField.RIR, it) },
-                modifier = Modifier.weight(W_FIELD).testTag(TestTags.setRir(ex, n))
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.testTag(TestTags.setRow(ex, n)).fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                row.setNumber.toString(),
+                modifier = Modifier.weight(W_SET),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (row.isDone) FontWeight.Bold else FontWeight.Normal,
+                color = if (row.isDone) AutoFitTheme.colors.Ink else AutoFitTheme.colors.TextSecondary
             )
+            Text(
+                formatPrevious(row.previous),
+                modifier = Modifier.weight(W_PREV),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                color = AutoFitTheme.colors.TextSecondary
+            )
+            CompactField(
+                value = row.kgText,
+                enabled = fieldsEnabled,
+                isError = row.errorField == SetField.WEIGHT,
+                keyboardType = KeyboardType.Decimal,
+                onValueChange = { onFieldChanged(SetField.WEIGHT, it) },
+                modifier = Modifier.weight(W_FIELD).testTag(TestTags.setWeight(ex, n)),
+                ghost = ghostSource?.kgText,
+                ghostDescription = ghostSource?.let { "Weight, ${it.kgText} kilograms, from set ${it.setNumber}" }
+            )
+            CompactField(
+                value = row.repsText,
+                enabled = fieldsEnabled,
+                isError = row.errorField == SetField.REPS,
+                keyboardType = KeyboardType.Number,
+                onValueChange = { onFieldChanged(SetField.REPS, it) },
+                modifier = Modifier.weight(W_FIELD).testTag(TestTags.setReps(ex, n))
+            )
+            if (showRir) {
+                CompactField(
+                    value = row.rirText,
+                    enabled = fieldsEnabled,
+                    isError = row.errorField == SetField.RIR,
+                    keyboardType = KeyboardType.Decimal,
+                    onValueChange = { onFieldChanged(SetField.RIR, it) },
+                    modifier = Modifier.weight(W_FIELD).testTag(TestTags.setRir(ex, n))
+                )
+            }
+            Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
+                TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle, modifier = Modifier.testTag(TestTags.setDone(ex, n)))
+            }
         }
-        Box(Modifier.weight(W_TICK), contentAlignment = Alignment.Center) {
-            TickCircle(done = row.isDone, isNext = isNext, onToggle = onToggle, modifier = Modifier.testTag(TestTags.setDone(ex, n)))
+        // done-as-planned: the RIR on this row is the target, assumed (not typed). Live session only; untick to correct it.
+        if (row.isDone && row.savedAsPlanned && showRir && !editable) {
+            Text(
+                "as planned",
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp).testTag(TestTags.setPlanned(ex, n)),
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.labelSmall,
+                color = AutoFitTheme.colors.TextSecondary
+            )
         }
     }
 }

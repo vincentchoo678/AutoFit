@@ -87,8 +87,8 @@ fun roundToHalfRir(value: Float): Float = ((value * 2f).roundToInt() / 2f).coerc
  * values. Null when no set qualifies. Used by the workout summary and by automatic readiness.
  */
 fun sessionRirDelta(sets: List<SessionSet>): Double? {
-    // Cardio rows have no RIR and must never move the readiness signal.
-    val deltas = sets.filter { it.cardio == null }
+    // Cardio rows have no RIR and must never move the readiness signal; nor may an assumed (PLANNED) RIR.
+    val deltas = sets.filter { it.cardio == null && it.rirSource != RirSource.PLANNED }
         .mapNotNull { s ->
             val target = s.targetRir ?: return@mapNotNull null
             val achieved = s.rirAchieved ?: return@mapNotNull null // no RIR and no effort tap: no signal, never "RIR 0"
@@ -120,9 +120,9 @@ fun buildSessionSummary(
         )
     }
 
-    // Only sets that recorded a target RIR take part in the effort figure.
+    // Only sets that recorded a target RIR take part in the effort figure; PLANNED sets carry an assumed RIR, not evidence.
     val strengthSets = sets.filter { it.cardio == null }
-    val targeted = strengthSets.mapNotNull { s ->
+    val targeted = strengthSets.filter { it.rirSource != RirSource.PLANNED }.mapNotNull { s ->
         val target = s.targetRir ?: return@mapNotNull null
         val achieved = s.rirAchieved ?: return@mapNotNull null
         target to achieved

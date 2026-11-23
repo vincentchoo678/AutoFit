@@ -15,6 +15,8 @@ object TestTags {
     fun setReps(ex: Int, set: Int) = "${setRow(ex, set)}_reps"
     fun setRir(ex: Int, set: Int) = "${setRow(ex, set)}_rir"
     fun setDone(ex: Int, set: Int) = "${setRow(ex, set)}_done"
+    /** The "as planned" label under a ticked row saved as RirSource.PLANNED. */
+    fun setPlanned(ex: Int, set: Int) = "${setRow(ex, set)}_planned"
 
     /** [tap] is the lower-case name: easy, good or hard. */
     fun effort(ex: Int, tap: String) = "workout_ex_${ex}_effort_$tap"
@@ -87,5 +89,5 @@ object TestTags {
         listOf("new", "some", "returning", "consistent").map(::profileLevel) +
         listOf("off", "green", "yellow", "red", "deload").map(::demo) +
         listOf("easy", "good", "hard").map { effort(1, it) } +
-        listOf(workoutEx(1), workoutExReason(1), workoutExCallout(1), setRow(1, 1), setWeight(1, 1), setReps(1, 1), setRir(1, 1), setDone(1, 1))
+        listOf(workoutEx(1), workoutExReason(1), workoutExCallout(1), setRow(1, 1), setWeight(1, 1), setReps(1, 1), setRir(1, 1), setDone(1, 1), setPlanned(1, 1))
 }

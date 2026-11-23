@@ -29,7 +29,10 @@ data class SetRowUiState(
     val touched: Boolean = false,
     /** This ticked row was saved as RirSource.PLANNED; the live session shows "as planned" under it. */
     val savedAsPlanned: Boolean = false
-)
+) {
+    /** The app prescribed this row and nothing was changed since: ticking it means "done exactly as planned". */
+    val isUntouchedPrescription: Boolean get() = !touched && (prescribedKg != null || prescribedReps != null)
+}
 
 /** 40.0 -> "40", 42.5 -> "42.5". */
 fun formatNumber(value: Float): String =

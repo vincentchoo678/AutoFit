@@ -545,6 +545,9 @@ class WorkoutViewModel(
                     rirText = saved.rirAchieved?.let { formatNumber(it) } ?: formatNumber(state.targetRir),
                     isDone = true,
                     errorField = null,
+                    // Only a set saved as PLANNED is still "as planned"; anything else was typed, so a re-tick stays LOGGED.
+                    touched = saved.rirSource != RirSource.PLANNED,
+                    savedAsPlanned = saved.rirSource == RirSource.PLANNED,
                     // The stored prescription is the truth for a ticked row (the rebuilt one may differ after an edit).
                     prescribedKg = saved.prescribedWeightKg,
                     prescribedReps = saved.prescribedReps
@@ -899,7 +902,7 @@ class WorkoutViewModel(
 
         if (row.isDone) {
             // UNTICK = undo: remove the saved set and stop its rest timer.
-            updateRow(exerciseIndex, setNumber) { it.copy(isDone = false) }
+            updateRow(exerciseIndex, setNumber) { it.copy(isDone = false, savedAsPlanned = false) }
             // The suggestion this tick caused is gone with it.
             updateExercise(exerciseIndex) { ex -> if (ex.setAdjust?.setNumber == setNumber) ex.copy(setAdjust = null) else ex }
             if (state.restTimer?.exerciseIndex == exerciseIndex && state.restTimer.setNumber == setNumber) {
@@ -922,6 +925,9 @@ class WorkoutViewModel(
             return
         }
         parsed as SetInputResult.Valid
+        // done-as-planned: an untouched prescribed row (weight, reps and the prefilled target RIR) is saved as PLANNED, an
+        // assumed RIR that accuracy and readiness skip. A ghost weight is not the prescription, so it counts as an edit.
+        val asPlanned = !simplified && ghostKg == null && row.isUntouchedPrescription
         restNotifier.dismissAlert() // a "Rest over" alert is done with once the next set is ticked
 
         // Set-adjust: the set just saved may suggest a different weight for the not-done sets. Working sets only (this path
@@ -949,10 +955,13 @@ class WorkoutViewModel(
                 setAdjust = suggestion?.let { PendingSetAdjust(setNumber, it) },
                 rows = ex.rows.map { r ->
                     when {
-                        r.setNumber == setNumber -> r.copy(isDone = true, errorField = null, kgText = effectiveKgText)
-                        // Carry the weight forward so the user types it once per exercise.
+                        r.setNumber == setNumber -> r.copy(
+                            isDone = true, errorField = null, kgText = effectiveKgText,
+                            touched = r.touched || ghostKg != null, savedAsPlanned = asPlanned
+                        )
+                        // Carry the weight forward so the user types it once per exercise (a change, so the row is touched).
                         r.setNumber > setNumber && !r.isDone && r.kgText.isBlank() ->
-                            r.copy(kgText = formatNumber(parsed.weightKg))
+                            r.copy(kgText = formatNumber(parsed.weightKg), touched = true)
                         else -> r
                     }
                 }
@@ -961,10 +970,12 @@ class WorkoutViewModel(
         // Rest 0 = no timer, and any running timer (another set's) is left alone.
         if (row.restSeconds > AutoFitConstants.REST_NONE_SECONDS) startRest(exerciseIndex, setNumber, row.restSeconds)
 
-        // Typed RIR is LOGGED. In simplified mode nothing is typed: the exercise's effort tap (if any) is the estimate.
+        // Typed RIR is LOGGED (PLANNED when untouched). In simplified mode nothing is typed: the exercise's effort tap
+        // (if any) is the estimate.
         val tap = exerciseState.effortTap
         val rirToStore = if (simplified) tap?.estimatedRir else parsed.rir
         val sourceToStore = when {
+            asPlanned -> RirSource.PLANNED
             !simplified -> RirSource.LOGGED
             tap != null -> RirSource.EFFORT_TAP
             else -> null

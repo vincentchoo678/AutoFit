@@ -1,6 +1,7 @@
 package com.autofit.domain.history
 
 import com.autofit.domain.common.AutoFitConstants
+import com.autofit.domain.model.RirSource
 
 // Prescription accuracy: did the logged set match what the app prescribed? Pure Kotlin, local only (never in an AI payload).
 
@@ -31,9 +32,14 @@ fun setOutcome(
     return if (tooEasy) SetOutcome.EASY else SetOutcome.HIT
 }
 
-/** Scores a stored set; null when it carries no prescription. */
+/**
+ * Scores a stored set; null when it carries no prescription. A PLANNED set (untouched tick) is not scored either: its RIR is
+ * the target, assumed, so it is no evidence of how well the prescription fitted. Calibration reads the DAO rows through
+ * [setOutcome] directly and still scores them (prescription inputs unchanged, done-as-planned follow-up).
+ */
 fun LoggedSet.outcome(): SetOutcome? =
-    if (durationSec != null) null else setOutcome(prescribedWeightKg, prescribedReps, targetRir, weightKg, reps, rir)
+    if (durationSec != null || rirSource == RirSource.PLANNED) null
+    else setOutcome(prescribedWeightKg, prescribedReps, targetRir, weightKg, reps, rir)
 
 data class AccuracySummary(val scored: Int, val hit: Int, val easy: Int, val miss: Int) {
     val hitPercent: Int get() = percent(hit)
