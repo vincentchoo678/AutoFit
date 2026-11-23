@@ -1,0 +1,116 @@
+# ui-polish-v2: owner checklist (docs/ui-polish-v2-spec.md section 5) as one flow.
+# Checklist covered:
+#  1. Demo "Deload" on Today: the readiness streak pill reads "<n> fatigued days in a row" (not "fatigued sessions"),
+#     and "Not enough data yet" is not shown next to Fatigued (5c).
+#  2. Start the routine's next day: the Workout reason line reads "Recovery session: <n> fatigued days in a row" with the
+#     same n as the pill (the two numbers are compared by eye on the screenshots; Maestro cannot compare them).
+#  3. Tick a set: the rest timer shows "-5 s" / "+5 s" (TalkBack "Remove 5 seconds" / "Add 5 seconds").
+#  4. Finish with most sets unticked: the filled primary button is "Keep training" (finish_sheet_keep); Finish is secondary.
+#  5. Profile -> Edit: top bar "Edit profile" and no "Your profile" title (5c).
+#  6. Discard the workout at the end (no session saved); Demo Off again.
+# Check-in caption ("You said: run down, heart rate not connected") is NOT asserted here: AutoFit_Fresh has RIR and effort
+# history, so the check-in is never the only signal and the caption cannot be reached without saving a check-in. The
+# androidTest UiPolishFlowTest covers it.
+# Selectors: ids from presentation/common/TestTags.kt and the workout row ids (workout_ex_N_set_M_*). Text only where no id exists
+# (Edit, Discard, Keep training in the dialog). No point taps. Never calls the AI (routine already built; no generation).
+# Never clearState, clearKeychain, pm clear or uninstall. No session is saved.
+tags:
+  - spec
+  - ui-polish-v2
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "deload"
+- assertVisible: "Demo mode: Deload"
+- takeScreenshot: ui-polish-v2-today-deload
+
+# ---- Readiness streak pill (rule 6): one phrase, a number, no "fatigued sessions"
+- tapOn:
+    id: "today_readiness"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "[0-9]+ fatigued days in a row.*"
+    timeout: 10000
+- assertVisible: ".*[0-9]+ fatigued days in a row.*"
+- assertNotVisible: ".*fatigued sessions.*"
+- assertNotVisible: ".*Not enough data yet.*"
+- takeScreenshot: ui-polish-v2-readiness-pill
+- pressKey: Back
+- waitForAnimationToEnd
+- assertVisible: "Demo mode: Deload"
+
+# ---- Start the routine's next day (Up next card): the deload reason line (rule 7)
+- tapOn:
+    id: "today_start_upnext"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "workout_ex_1_set_1_done"
+    timeout: 10000
+- assertVisible: ".*Recovery session: [0-9]+ fatigued days in a row.*"
+- assertNotVisible: ".*fatigued sessions.*"
+- assertNotVisible: ".*Not enough data yet.*"
+- takeScreenshot: ui-polish-v2-workout-reason
+
+# ---- Tick set 1 as prescribed: the rest timer offers -5 s / +5 s (rule 5)
+- tapOn:
+    id: "workout_ex_1_set_1_done"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "\\+5 s"
+    timeout: 5000
+- assertVisible: "-5 s"
+- assertVisible: "\\+5 s"
+- assertVisible: "Add 5 seconds"
+- assertVisible: "Remove 5 seconds"
+- takeScreenshot: ui-polish-v2-rest-timer
+
+# ---- Finish with most sets unticked (rule 12): Keep training is the filled primary button
+- tapOn:
+    id: "workout_finish"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "finish_sheet_keep"
+    timeout: 10000
+- assertVisible:
+    id: "finish_sheet_keep"
+- assertVisible:
+    id: "finish_sheet_finish"
+- takeScreenshot: ui-polish-v2-finish-sheet
+- tapOn:
+    id: "finish_sheet_keep"
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: "finish_sheet_keep"
+
+# ---- Leave without saving: Discard removes the ticked sets (no session saved)
+- pressKey: Back
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+
+# ---- Profile edit (rule 14): one title, "Edit profile"
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- assertVisible: "Edit profile"
+- assertNotVisible: "Your profile"
+- takeScreenshot: ui-polish-v2-profile-edit
+- pressKey: Back
+- waitForAnimationToEnd
+
+# ---- Demo Off (normal state) and back on Today
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- assertNotVisible: "Demo mode: .*"
+
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"
