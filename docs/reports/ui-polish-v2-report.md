@@ -50,6 +50,7 @@ r14_profileEdit_oneTitle | expected "Edit profile" but was "Profile"
 
 ### Build + unit
 `.\gradlew.bat assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL, **unit total 1604, failures 0** (base 1588, +16).
+After the r1 fixes: UiPolishV2Test 17 + UiPolishStreakViewModelTest 1 pass (full total in the regression below).
 First run after the screens were wired: 7 failures, all expected (3 replaced texts, 4 Roborazzi goldens; see "Pre-approved test edits").
 
 ### androidTest (fresh-test)
@@ -62,14 +63,48 @@ Log: docs\reports\test-runs\2026-11-24_0000-UiPolishFlowTest.txt
 PASS: 3 tests
 ```
 
-MAESTRO_PLACEHOLDER
+### Maestro (maestro-tester subagent): MAESTRO: PASS
+`maestro/ui-polish-v2.yaml`, AutoFit_Fresh (only emulator), 58 commands, 1 flow attempt (two earlier MCP calls died before any command:
+"Device server died"; the CLI run passed). Output lines (all COMPLETED, exit code 0):
+```
+Assert that "Demo mode: Deload" is visible
+Assert that "[0-9]+ fatigued days in a row.*" is visible        (pill: "2 fatigued days in a row")
+Assert that ".*fatigued sessions.*" is not visible
+Assert that ".*Recovery session: [0-9]+ fatigued days in a row.*" is visible   (reason: "Demo: Recovery session: 2 fatigued days in a row")
+Assert that "\+5 s" is visible   (also "-5 s", "Add 5 seconds", "Remove 5 seconds")
+Assert that id: finish_sheet_keep is visible / id: finish_sheet_finish is visible
+Assert that "Edit profile" is visible / "Your profile" is not visible
+```
+Not reachable on AutoFit_Fresh's data: the check-in-only caption (the device has effort history); covered by `UiPolishFlowTest`.
+Screenshots: `docs/reports/screens/ui-polish-v2/ui-polish-v2-readiness-pill.png`, `ui-polish-v2-workout-reason.png`, `ui-polish-v2-rest-timer.png`.
 
-REGRESSION_PLACEHOLDER
+### Regression (regression.ps1 -Quick, whole smoke suite: the diff touches presentation/common): NOT COMPLETE (emulator)
+- 00:08 `regression.ps1 -Quick` started (build + unit passed: Maestro only starts after them). **Killed by Claude Code for low memory at
+  about 00:49** during the 12th flow. Per-flow command status from `~/.maestro/tests/2026-11-24_000808/*/commands.json`: 11 flows with **no
+  FAILED command** (only optional WARNED/SKIPPED steps): smoke-beginner-no-jargon, smoke-checkin, smoke-history, smoke-plates, smoke-progress,
+  smoke-readiness-matrix, smoke-rotation, smoke-routine-editor, smoke-settings, smoke-swap-offline, smoke-today. Interrupted:
+  smoke-workout-log-finish.
+- Not restarted. Separately, after the review nit: `assembleDebug testDebugUnitTest` in the foreground: **unit total 1606, failures 0** (+18).
+- smoke-workout-log-finish alone (foreground, 00:51): hung for 4.5 min on "Press Remote Dpad Right key" inside common/log-set.yaml; then
+  `adb shell` timed out (rc 124): **the emulator froze** (DEVICE RULE). Row set to `stopped` (reason: emulator).
+
+## Could not verify
+- `maestro/smoke-workout-log-finish.yaml` (Workout log + finish; this spec changed the finish sheet's buttons, rule 12). The spec's own flow
+  already checks the sheet (finish_sheet_keep primary, finish_sheet_finish present, Keep training closes it).
+- Owner, after a cold boot of AutoFit_Fresh: `maestro test maestro/smoke-workout-log-finish.yaml`; if it passes, set row 14 to `review`.
 
 ### Docs
 `docs/user-guide.md` (Readiness: no-data title, Today caption, streak wording, post-deload sentence), `docs/report/design-changes.md` DC 33 (rule 8), ch5 note.
 
-REVIEW_PLACEHOLDER
+## Review
+- r1 (spec-reviewer, sonnet): FINDINGS, no must-fix. should-fix #1 a snapped LONG_BREAK_REDUCE kept "(-N%)" in the reason under a "Down N%"
+  title (two percentages) -> `reasonText` honours `percentInTitle` for LONG_BREAK_REDUCE, new test `r3_snappedLongBreakReduce_onePercentage`.
+  should-fix #2 nothing tied the Workout streak number to the assessment -> `UiPolishStreakViewModelTest` (real ViewModel + AssessReadinessUseCase,
+  Demo Deload, saved log streak 1 on purpose: reason shows savedRedStreak + 1, the pill's number). Notes: #3 the Workout header line still says
+  "Yellow, not enough data yet, holding loads" (consistent with rule 8; for simplified beginners progression is unchanged, pre-existing);
+  #4 `NOT_ENOUGH_DATA_TEXT` can sit under "Last session: no effort typed" when `hasData` is false (left for a later spec); #5 smoke-readiness-matrix
+  still asserts "Moderate fatigue" for a demo Yellow WITH data (stays valid; regression below). Fixed in f77d58c.
+- r2: **CLEAN** (one test nit: `reason!!` -> `requireNotNull`, applied).
 
 ## Pre-approved test edits (CLAUDE.md §8: an assertion on UI text the spec explicitly replaces)
 Spec line (rule 6): "Streak wording: one phrase, "fatigued days in a row", on the Readiness pill, the Readiness deload card, the Today deload

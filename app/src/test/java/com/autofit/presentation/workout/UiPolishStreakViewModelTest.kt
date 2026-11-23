@@ -69,7 +69,7 @@ class UiPolishStreakViewModelTest {
             restNotifier = NoRestNotifier
         )
         val expected = requireNotNull(demoSignalsFor(DemoScenario.DELOAD)).savedRedStreak + 1
-        val reason = vm.uiState.value.exercises[0].reason!!
+        val reason = requireNotNull(vm.uiState.value.exercises[0].reason)
         assertEquals(ReasonCode.DELOAD, reason.code)
         assertEquals(expected, reason.redStreak)
         val sentence = reasonText(reason, ReadinessCause.None, simplified = false)

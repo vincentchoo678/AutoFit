@@ -12,3 +12,4 @@
 2026-11-23 16:50 | evidence-pack | SHIP spec/evidence-pack (rebased onto master 3082fac) | unit 1566 (inherited), androidTest 128/128 ✓, perf 2/2 ✓, maestro n.a., review CLEAN | SHIP
 2026-11-23 17:05 | set-demo-fix | SHIP spec/set-demo-fix (stacked on spec/evidence-pack) | maestro smoke-readiness-matrix PASS x2, no app change | SHIP
 2026-11-23 23:46 | post-deload | SHIP spec/post-deload (stacked on master) | unit 1588 (+22), androidTest ✓, maestro ✓, review CLEAN (r2), auto-decided | SHIP
+2026-11-24 01:02 | ui-polish-v2 | STOP: AutoFit_Fresh froze (adb unresponsive) after regression -Quick was killed for low memory; all other gates green, smoke-workout-log-finish unverified | Stage 4 verify | STOP
