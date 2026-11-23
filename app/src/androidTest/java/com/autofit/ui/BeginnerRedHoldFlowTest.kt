@@ -159,7 +159,8 @@ class BeginnerRedHoldFlowTest {
         val vm = newViewModel()
         compose.setContent { AutoFitTheme { WorkoutScreen(vm, onWorkoutComplete = {}, onLeave = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Same as last time", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("You're not feeling your best today", substring = true).assertExists()
+        // why-this-weight words it "Same weight and reps: you're not feeling your best today." (ReasonText BEGINNER_RED_HOLD).
+        compose.onNodeWithText("you're not feeling your best today", substring = true).assertExists()
         val rows = vm.uiState.value.exercises[0].rows
         assertEquals(listOf("40", "40", "40"), rows.map { it.kgText })
     }
