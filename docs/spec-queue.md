@@ -10,11 +10,12 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
 | 8 | workout-test-tags | review (all gates green: unit 1510, regression -Quick PASS, 2 Maestro flows; last reviewer must-fix, the stray exercise_guides.json, untracked by the owner 23 Nov 00:10) | — | Vincent: merge from ship card | no |
-| 9 | maestro-smoke-suite | review (smoke suite 12/12 twice, regression -Quick PASS; open: rotation flow asserts reset, owner to confirm; report docs/reports/maestro-smoke-suite-report.md) | workout-test-tags shipped | — | no |
+| 9 | maestro-smoke-suite | review (smoke suite 12/12 twice, regression -Quick PASS; owner accepted rotation reset (option A, 23 Nov); defect D01 + row 12; report docs/reports/maestro-smoke-suite-report.md) | workout-test-tags shipped | — | no |
 | 7 | done-as-planned | ready (owner decision 22 Nov 23:40: option A, untouched tick saves RirSource.PLANNED via a touched flag; prescription readers unchanged. The "Decision" section of docs/done-as-planned-followup-spec.md overrides done-as-planned-spec.md §1/§2) | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
 | 10 | evidence-pack | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |
 | 11 | ui-ux-review | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |
+| 12 | rotation-keeps-input | needs-spec (from defect D01: rotating during a workout returns to Today and drops typed, unticked values; fix keeps the input, then flip the assertion in maestro/smoke-rotation.yaml) | maestro-smoke-suite merged | Vincent: write or approve the spec | no |
 | 1 | google-signin | blocked | Firebase Auth: Email/Password ON, enumeration protection ON, password policy and templates (google-signin-spec §6) | Vincent: Firebase console | yes |
 | 3 | api-proxy | blocked | Cloudflare account + new Claude API key with a spend limit | Vincent: accounts, key | yes |
 | 4 | adherence-review | blocked | api-proxy shipped (its spec makes an AI call via data/ai/; spec says "after the API-key proxy") | — | yes |

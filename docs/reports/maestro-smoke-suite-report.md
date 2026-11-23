@@ -33,14 +33,14 @@ stacked on: spec/workout-test-tags
 | 1 | maestro/README.md missing | Fixed: added |
 | 2 | test-plan smoke table missing | Fixed: table added with runtime note |
 | 3 | Report incomplete | Fixed: this report |
-| 4 | smoke-rotation asserts the reset, spec says typed values kept | **Open for owner**, see below |
+| 4 | smoke-rotation asserts the reset, spec says typed values kept | Accepted (option A, owner 23 Nov), see below |
 | 5 | beginner-red-hold lacks crash assertions | Fixed |
 
 ## Choices beyond the spec / deviations
 - **smoke-rotation (journey 11):** on AutoFit_Fresh, rotating to landscape returns to Today with "Workout in progress"; the workout
   is kept but the typed, unticked weight is lost. The spec forbids app changes, and `docs/test-plan.md` R01 allows "kept or clearly
   reset". The flow asserts the observed reset (still catches a crash or a lost workout). Recommended: accept (option A). Option B:
-  follow-up spec to keep the typed value across rotation, then flip the flow's assertion. Owner to confirm.
+  follow-up spec to keep the typed value across rotation, then flip the flow's assertion. Owner confirmed option A on 23 Nov.
 
 ## Could not verify
 - (none left from review: round 2 ran, see below)
@@ -54,12 +54,13 @@ pending owner confirmation."
 
 KMP rules line: no domain, data or build changes; layering untouched (presentation test tags only).
 
-## Open: beginner-red-hold precondition (23 Nov, after review round 1)
-Re-running `maestro/beginner-red-hold.yaml` after appending the two crash assertions failed at step 1, `assertVisible: "Not connected"`
-on Profile (Health Connect state on AutoFit_Fresh is not "Not connected"). The failure is before the appended lines and is a
-device-state precondition, not a flow edit. The flow is tagged `spec`, not `smoke`, so `regression -Quick` does not run it. Not fixed:
-Health Connect state on the emulator is the owner's. Owner action: set Health Connect to not connected on AutoFit_Fresh, or tell me
-to drop the precondition from the flow, then re-run this flow.
+## Owner decisions 23 Nov (after review round 2)
+- **Rotation:** option A accepted (flow keeps asserting the reset). Defect D01 added to `docs/defects.md`; queue row 12
+  `rotation-keeps-input` (needs-spec) added.
+- **beginner-red-hold:** the "Not connected" precondition was dropped (Health Connect keeps reconnecting on AutoFit_Fresh); the flow
+  now has to pass with Health Connect connected and no heart-rate data. Re-run on AutoFit_Fresh after the edit: every step
+  COMPLETED, none FAILED, ending with the two crash/ANR assertions. (Earlier failure at step 1 `assertVisible: "Not connected"` was
+  this precondition.)
 
 ## Review round 2 (spec-reviewer, HEAD d17ee52): CLEAN
 Round 1 #1, #2, #3, #5 confirmed fixed. #4 (rotation) judged resolved enough not to block: the spec forbids app changes, R01 allows

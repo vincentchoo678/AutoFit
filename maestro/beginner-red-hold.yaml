@@ -25,14 +25,8 @@ env:
 ---
 - runFlow: common/launch-today.yaml
 
-# ---- Step 1: profile = Some experience, Health Connect not connected
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
-- assertVisible: "Not connected"
-- tapOn:
-    id: "nav_today"
-- waitForAnimationToEnd
+# ---- Step 1: profile = Some experience. Health Connect may be connected or not (it keeps reconnecting on AutoFit_Fresh);
+# the flow only needs "no heart-rate data", which holds in both cases on the emulator.
 - runFlow:
     file: common/set-profile.yaml
     env:
