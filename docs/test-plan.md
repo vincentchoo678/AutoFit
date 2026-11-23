@@ -15,6 +15,7 @@ install with `adb install -r`.
 | AI evaluation | 12 profiles x 3 generations through the real pipeline | Settings -> Debug -> Run AI evaluation | `docs/reports/ai-eval-<date>*.{csv,md}` |
 | Robustness | Random UI stress | `scripts\monkey-check.ps1` (second emulator only) | `docs/reports/monkey-<seed>.txt` |
 | Manual system tests | Sections 2-6 below | this document | this document |
+| Visual regression (JVM) | 17 screens x light/dark = 34 Roborazzi screenshots from fake state | part of `testDebugUnitTest` | `app/src/test/screenshots/` |
 
 **Stable UI selectors.** Interactive UI carries a Compose test tag, named `screen_element[_index]` in lower_snake_case with
 1-based indexes (for example `workout_ex_1_set_2_kg`, `today_start_empty`, `nav_profile`). All tags are defined in one file,
@@ -22,6 +23,16 @@ install with `adb install -r`.
 are Android resource ids: Maestro flows use `id:` selectors (no screen-coordinate taps) and androidTests use `onNodeWithTag`.
 A tag changes no behaviour or layout. Where a card merges its children for TalkBack (the Today readiness card), the inner tag
 is only reachable with `useUnmergedTree = true`.
+
+**Visual regression (Roborazzi, 23 Nov).** `app/src/test/java/com/autofit/screenshots/` renders key screens on the JVM
+(Robolectric native graphics, `en-rUS-w411dp-h891dp-xxhdpi`, light and `+night`) from fake state only: no database, no network, no
+AI. Screens: Today (Green / Yellow / Red / deload / no data), Readiness (Green, Red from the check-in, beginner hold), Workout
+exercise card (reason line, expanded "Based on", beginner), Summary, History list, Progress chart, Routine editor, Settings, How the
+AI is used. Workout and Routine editor use the real ViewModels with the JVM fakes; the Workout capture is the exercise card only,
+because the header shows a live elapsed-time clock. The recorded PNGs in `app/src/test/screenshots/` are committed.
+`gradle.properties` sets `roborazzi.test.verify=true`, so `testDebugUnitTest` compares every image and fails on a change; the diff
+goes to `app/build/outputs/roborazzi/`. After an intended UI change, re-record and commit the new PNGs:
+`.\gradlew.bat recordRoborazziDebug` (look at the changed images before committing).
 
 **Automated smoke suite** (`maestro test maestro --include-tags smoke`, run by `scripts\regression.ps1`; AutoFit_Fresh only, no AI
 calls; see `maestro/README.md`). Full suite about 27 min, accepted by the owner on 23 Nov (the 15 min target was waived); per-spec
