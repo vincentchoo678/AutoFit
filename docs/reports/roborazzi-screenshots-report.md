@@ -6,7 +6,7 @@ Spec: `docs/roborazzi-screenshots-spec.md`. Run by autopilot 23 Nov (overnight r
 
 ## Plan
 1. Gradle (test-only): Roborazzi 1.79.0 plugin (root `apply false`, app applies it), `roborazzi`, `roborazzi-compose`,
-   `roborazzi-junit-rule`, Robolectric 4.18.1, `ui-test-junit4` + `ui-test-manifest` for the `test` source set;
+   `roborazzi-junit-rule`, Robolectric 4.18.1, `ui-test-junit4` for the `test` source set (the existing debug `ui-test-manifest` is enough);
    `unitTests.isIncludeAndroidResources = true`; `roborazzi { outputDir = src/test/screenshots }`; `roborazzi.test.verify=true` in
    gradle.properties so `testDebugUnitTest` compares; `recordRoborazziDebug` re-records.
 2. One shared helper (`screenshots/ScreenshotRule` style): `@Config(qualifiers = "w411dp-h891dp-xxhdpi")`, `@GraphicsMode(NATIVE)`,
@@ -55,6 +55,12 @@ run 2: rc=0 149s unit total 1566 failures 0 screenshot tests 34
 ## Observations for ui-ux-review
 - The expanded Workout callout reads "Up 3.1% from 80.0 kg" over "Up 2.5%: you're recovered ..." (the barbell snap to 82.5 kg); the
   two percentages can confuse (`workout_based_on_light.png`).
+
+## Review
+spec-reviewer (sonnet, default: not high-risk): **CLEAN**, 4 notes. (1) PNGs recorded on this Windows machine; another OS or CI may
+differ in anti-aliasing: follow-up, add a small `changeThreshold` or re-record there if CI is added. (2) Unit test options apply to all
+unit tests; no other Robolectric tests exist, the full suite stays green. (3) 17 screens incl. one extra ("How the AI is used"),
+documented. (4) Plan listed `ui-test-manifest`; corrected.
 
 ## Could not verify
 - That a changed image fails the test was not demonstrated by mutating a reference (the runner denied the temporary file swap). Evidence

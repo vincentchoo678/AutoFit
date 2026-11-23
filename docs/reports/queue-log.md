@@ -6,3 +6,4 @@
 2026-11-23 | workout-test-tags | STOP: gates green (unit 1510, regression -Quick PASS, 2 Maestro flows) but reviewer must-fix open: untrack stray app/src/main/assets/exercise_guides.json (git needed approval overnight) | Stage 6 fix loop | STOP
 2026-11-23 02:17 | maestro-smoke-suite | STOP: TIMEOUT after 120 min (no commits; flows written but unverified). Full regression after it FAILED only because the killed session left the Maestro device server dead (DeviceServerDiedException), not an app failure | Stage 4 verify | STOP
 2026-11-23 15:36 | done-as-planned | SHIP spec/done-as-planned (stacked on spec/autopilot-housekeeping) | unit 1532 (+22), androidTest ✓, maestro ✓ (smoke 11/12, known flaky smoke-readiness-matrix), review CLEAN, auto-decided (owner confirmed) | SHIP
+2026-11-23 16:00 | roborazzi-screenshots | SHIP spec/roborazzi-screenshots (stacked on spec/done-as-planned) | unit 1566 (+34), androidTest n.a., maestro n.a., review CLEAN | SHIP
