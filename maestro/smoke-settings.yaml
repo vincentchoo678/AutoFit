@@ -1,0 +1,57 @@
+# smoke: Settings toggles change and restore: Appearance (Light then Dark), Show RIR on then off, Dumbbell step 0.5 kg
+# then back to 1.25 kg. Dark mode uses the in-app Appearance chips (Maestro has no setDarkMode command); this is the
+# same switch the owner uses. Area: settings. Spec: maestro-smoke-suite journey 8.
+# Fragile: the Dumbbell step restore uses index 1 of "1.25 kg" (the same chip text also appears in Plates and the machine
+# step); the Plates chip is index 0.
+tags:
+  - smoke
+  - settings
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+
+# ---- Appearance: Light, then back to Dark
+- tapOn: "Light"
+- waitForAnimationToEnd
+- assertVisible: "Light"
+- takeScreenshot: settings-light
+- tapOn: "Dark"
+- waitForAnimationToEnd
+
+# ---- Show RIR on, then off (restored)
+- tapOn:
+    id: "settings_show_rir"
+- waitForAnimationToEnd
+- tapOn:
+    id: "settings_show_rir"
+- waitForAnimationToEnd
+
+# ---- Dumbbell step 0.5 kg, then back to 1.25 kg
+- scrollUntilVisible:
+    element: "0.5 kg"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "0.5 kg"
+- waitForAnimationToEnd
+- assertVisible: "0.5 kg"
+- tapOn:
+    text: "1.25 kg"
+    index: 1
+- waitForAnimationToEnd
+- takeScreenshot: settings-restored
+
+# ---- Back to Profile, then Today
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn:
+    id: "nav_today"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "today_readiness"
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

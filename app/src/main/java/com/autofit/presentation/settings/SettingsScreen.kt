@@ -331,6 +331,7 @@ fun SettingsContent(
             Switch(
                 checked = settings.askCheckIn,
                 onCheckedChange = onAskCheckIn,
+                modifier = Modifier.testTag(TestTags.SETTINGS_ASK_CHECKIN),
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = AutoFitTheme.colors.Ink, checkedThumbColor = AutoFitTheme.colors.OnInk,
                     uncheckedTrackColor = AutoFitTheme.colors.Fill, uncheckedThumbColor = AutoFitTheme.colors.TextDisabled,

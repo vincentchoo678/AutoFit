@@ -1,0 +1,54 @@
+# smoke: start an empty workout, add a machine exercise, log 3 sets, finish, summary shown.
+# Demo off, profile Consistent. Area: workout. Spec: maestro-smoke-suite journey 3.
+tags:
+  - smoke
+  - workout
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- assertVisible:
+    id: "workout_ex_1"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "1"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "2"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "3"
+      KG: "40"
+      REPS: "9"
+- takeScreenshot: workout-three-sets
+- runFlow: common/finish-workout.yaml
+- assertVisible: "Workout complete"
+- takeScreenshot: workout-summary
+- tapOn: "Done"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "today_readiness"
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

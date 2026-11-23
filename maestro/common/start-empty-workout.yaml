@@ -1,0 +1,14 @@
+# Subflow: start an empty workout from Today and reach the exercise picker. Answers the check-in sheet as "Run down"
+# when it is still asked (optional), so the readiness result is the same on every run.
+appId: com.autofit
+---
+- tapOn:
+    id: "today_start_empty"
+- waitForAnimationToEnd
+- tapOn:
+    id: "checkin_rundown"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Add exercises"
+    timeout: 10000

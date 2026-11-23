@@ -1,0 +1,25 @@
+# smoke: Today shows the readiness card and either Up next or the empty-workout entry. Demo off, profile Consistent.
+# Area: today. Spec: maestro-smoke-suite journey 1.
+tags:
+  - smoke
+  - today
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- assertVisible:
+    id: "today_readiness"
+- assertVisible:
+    id: "today_readiness_headline"
+- assertVisible:
+    id: "today_start_empty"
+- takeScreenshot: today-readiness
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

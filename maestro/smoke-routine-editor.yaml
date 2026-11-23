@@ -1,0 +1,73 @@
+# smoke: open the active routine's editor, add an exercise, remove it again, save (net no change).
+# Area: routine. Spec: maestro-smoke-suite journey 6.
+#
+# Fragile steps (no test tags in the routine screens yet):
+#  - the routine header overflow is opened by a point tap (top-right corner, 89%,9%); its menu item "Edit" is text.
+#  - the exercise options button has the test tag routine_options_<name> (TestTags.routineExerciseOptions, added by this spec).
+# Not automated: reordering. The editor has no move action for exercises (only Remove); reordering is drag-only, which is
+# not reliable through Maestro gestures. Reorder is a documented skip (see the report); add and remove are asserted.
+# "Regenerate with AI" in the overflow menu is never tapped (it calls the billed API).
+tags:
+  - smoke
+  - routine
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- tapOn:
+    id: "nav_routine"
+- waitForAnimationToEnd
+- tapOn:
+    point: "89%,9%"
+- waitForAnimationToEnd
+- tapOn: "Edit"
+- waitForAnimationToEnd
+- assertVisible: "Edit routine"
+
+# ---- Add an exercise from the picker
+- scrollUntilVisible:
+    element: "Add exercises"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Add exercises"
+- waitForAnimationToEnd
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- scrollUntilVisible:
+    element: "Machine Chest Press"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Machine Chest Press"
+- takeScreenshot: routine-editor-added
+
+# ---- Remove it again (the new exercise is the last card)
+- scrollUntilVisible:
+    element:
+      id: "routine_options_machine_chest_press"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "routine_options_machine_chest_press"
+- waitForAnimationToEnd
+- tapOn: "Remove"
+- waitForAnimationToEnd
+- assertNotVisible: "Machine Chest Press"
+
+# ---- Save: net no change to Day 1
+- scrollUntilVisible:
+    element: "Save"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Keep current routine"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "Test_Fresh"
+- assertVisible: "Barbell Bench Press, Dumbbell Curl, Pull-Up, .*"
+- assertNotVisible: "Machine Chest Press"
+- takeScreenshot: routine-editor-saved
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

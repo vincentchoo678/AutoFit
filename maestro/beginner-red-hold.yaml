@@ -1,5 +1,6 @@
 # beginner-red-hold: owner checklist (docs/beginner-red-hold-spec.md section 6) as one flow.
 # Run on AutoFit_Fresh ONLY (check `adb devices` + `adb emu avd name` first). Never clearState: the flow works on top of existing data.
+# Setup uses the shared subflows in maestro/common/. The typed set entry stays inline on purpose (see below).
 #
 # Selectors: stable ids from presentation/common/TestTags.kt (workout-test-tags spec). No point taps.
 #
@@ -13,73 +14,43 @@
 #    40 x 10, 10, 9 path use an exercise with no history:  maestro test -e EXERCISE="Machine Row" maestro/beginner-red-hold.yaml
 #  - beginner-red-hold-ui: the Workout header says "Red, holding weights today" and the Readiness button says "Choose today's workout"
 #    for a beginner hold; Consistent keeps "Red, deload" / "Red, reduce load".
+#  - The typed entry is inline (not common/log-set): the sets must be typed bottom-up and ticked bottom-up, because the rest
+#    timer panel moves the rows below a ticked set.
+tags:
+  - spec
+  - beginner-red-hold
 appId: com.autofit
 env:
   EXERCISE: "Machine Chest Press"
 ---
-- launchApp
-- extendedWaitUntil:
-    visible: "Today"
-    timeout: 20000
-
-# Leftover unfinished workout from an earlier run: discard it (test emulator only).
-- runFlow:
-    when:
-      visible: "Unfinished workout.*"
-    commands:
-      - tapOn: "Discard"
-      - waitForAnimationToEnd
-      - tapOn: "Discard"
-      - waitForAnimationToEnd
+- runFlow: common/launch-today.yaml
 
 # ---- Step 1: profile = Some experience, Health Connect not connected
 - tapOn:
     id: "nav_profile"
 - waitForAnimationToEnd
 - assertVisible: "Not connected"
-- tapOn: "Edit"
-- waitForAnimationToEnd
-- tapOn:
-    id: "profile_level_some"
-- scrollUntilVisible:
-    element:
-      id: "profile_save"
-    direction: DOWN
-    timeout: 15000
-- tapOn:
-    id: "profile_save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Keep current routine"
-    optional: true
-- waitForAnimationToEnd
-- assertVisible: "Some.*"
-
-# ---- Step 1/2: session 1 of the lift, "Run down" answered at the check-in sheet
 - tapOn:
     id: "nav_today"
 - waitForAnimationToEnd
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "some"
 - tapOn:
-    id: "today_start_empty"
+    id: "nav_profile"
 - waitForAnimationToEnd
+- assertVisible: "Some.*"
 - tapOn:
-    id: "checkin_rundown"
-    optional: true
+    id: "nav_today"
 - waitForAnimationToEnd
-# an empty workout opens the exercise picker directly
-- extendedWaitUntil:
-    visible: "Add exercises"
-    timeout: 10000
-- tapOn: "Search"
-- inputText: ${EXERCISE}
-- hideKeyboard
-- waitForAnimationToEnd
-# index 1: index 0 is the search box, which holds the same text
-- tapOn:
-    text: ${EXERCISE}
-    index: 1
-- tapOn: "Add \\(1\\)"
-- waitForAnimationToEnd
+
+# ---- Step 1/2: session 1 of the lift, "Run down" answered at the check-in sheet
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: ${EXERCISE}
 
 # First time (no history): type 40 x 10, 10, 9 into the set rows by id. The warm-up block moves the rows, ids do not move.
 - runFlow:
@@ -185,21 +156,11 @@ env:
 - assertVisible: "Hold load and reps"
 
 # ---- Step 3: second workout, same lift: held, new reason, last weight pre-filled
-- tapOn:
-    id: "today_start_empty"
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: "Add exercises"
-    timeout: 10000
-- tapOn: "Search"
-- inputText: ${EXERCISE}
-- hideKeyboard
-- waitForAnimationToEnd
-- tapOn:
-    text: ${EXERCISE}
-    index: 1
-- tapOn: "Add \\(1\\)"
-- waitForAnimationToEnd
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: ${EXERCISE}
 - assertVisible: "Same as last time: 40.*"
 # why-this-weight spec 2.2 (BEGINNER_RED_HOLD) prefixes the reason: "Same weight and reps: you're not feeling your best today."
 - assertVisible: ".*you're not feeling your best today.*"
@@ -215,43 +176,15 @@ env:
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
-- tapOn: "Edit"
-- waitForAnimationToEnd
-- tapOn:
-    id: "profile_level_consistent"
-- scrollUntilVisible:
-    element:
-      id: "profile_save"
-    direction: DOWN
-    timeout: 15000
-- tapOn:
-    id: "profile_save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Keep current routine"
-    optional: true
-- waitForAnimationToEnd
-- tapOn:
-    id: "nav_today"
-- waitForAnimationToEnd
-- tapOn:
-    id: "today_start_empty"
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: "Add exercises"
-    timeout: 10000
-- tapOn: "Search"
-- inputText: ${EXERCISE}
-- hideKeyboard
-- waitForAnimationToEnd
-- tapOn:
-    text: ${EXERCISE}
-    index: 1
-- tapOn: "Add \\(1\\)"
-- waitForAnimationToEnd
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: ${EXERCISE}
 - assertVisible: "(Deload|Reduce).*"
 - assertVisible: "Red, (deload|reduce load)"
 - assertNotVisible: "Red, holding weights today"
@@ -263,28 +196,10 @@ env:
 - waitForAnimationToEnd
 - tapOn: "Discard"
 - waitForAnimationToEnd
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
-- tapOn: "Edit"
-- waitForAnimationToEnd
-- tapOn:
-    id: "profile_level_some"
-- scrollUntilVisible:
-    element:
-      id: "profile_save"
-    direction: DOWN
-    timeout: 15000
-- tapOn:
-    id: "profile_save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Keep current routine"
-    optional: true
-- waitForAnimationToEnd
-- tapOn:
-    id: "nav_today"
-- waitForAnimationToEnd
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "some"
 - tapOn: "See details"
 - waitForAnimationToEnd
 - assertVisible: "Hold load and reps"

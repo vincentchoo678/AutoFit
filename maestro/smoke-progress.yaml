@@ -1,0 +1,62 @@
+# smoke: Progress opens from the exercise library and renders a chart for an exercise with history; the 1M and 3M range
+# chips switch. Logs one short workout first so the exercise has a session ("Open progress" needs sessions > 0).
+# Path: Profile > Exercise library > exercise > Open progress. Demo off, profile Consistent. Area: progress.
+# Spec: maestro-smoke-suite journey 5.
+tags:
+  - smoke
+  - progress
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "1"
+      KG: "40"
+      REPS: "10"
+- runFlow: common/finish-workout.yaml
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# ---- Library > exercise > Open progress
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- tapOn: "Exercise library"
+- waitForAnimationToEnd
+- tapOn: "Search"
+- inputText: "Machine Chest Press"
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: "Machine Chest Press"
+    index: 1
+- waitForAnimationToEnd
+- tapOn: "Open progress"
+- waitForAnimationToEnd
+
+# ---- Chart renders and the range chips switch
+- assertVisible: "Estimated 1RM uses the Epley formula.*"
+- takeScreenshot: progress-chart-1m
+- tapOn: "3M"
+- waitForAnimationToEnd
+- assertVisible: "Estimated 1RM uses the Epley formula.*"
+- tapOn: "1M"
+- waitForAnimationToEnd
+- takeScreenshot: progress-range-3m-back-to-1m
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

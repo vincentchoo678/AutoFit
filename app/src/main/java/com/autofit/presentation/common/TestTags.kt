@@ -64,6 +64,11 @@ object TestTags {
     /** [scenario] is the lower-case name: off, green, yellow, red or deload. Debug builds only. */
     fun demo(scenario: String) = "demo_$scenario"
     const val SETTINGS_SHOW_RIR = "settings_show_rir"
+    const val SETTINGS_ASK_CHECKIN = "settings_ask_checkin"
+
+    // ---- Routine editor: the options button of one exercise card, keyed by its name (names are unique in a day).
+    fun routineExerciseOptions(exerciseName: String): String =
+        "routine_options_" + exerciseName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
     // ---- Number keypad (a custom keypad, if one is ever added; the phone's own keyboard cannot be tagged)
     fun keypad(key: String) = "keypad_$key"
@@ -77,7 +82,7 @@ object TestTags {
         TODAY_READINESS, TODAY_READINESS_HEADLINE, TODAY_UPNEXT, TODAY_START_UPNEXT, TODAY_START_EMPTY,
         READINESS_HEADLINE, READINESS_DELOAD_CARD, READINESS_PRIMARY,
         NAV_TODAY, NAV_ROUTINE, NAV_HISTORY, NAV_PROFILE,
-        PROFILE_SAVE, SETTINGS_SHOW_RIR
+        PROFILE_SAVE, SETTINGS_SHOW_RIR, SETTINGS_ASK_CHECKIN
     ) +
         listOf("new", "some", "returning", "consistent").map(::profileLevel) +
         listOf("off", "green", "yellow", "red", "deload").map(::demo) +

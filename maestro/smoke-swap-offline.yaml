@@ -1,0 +1,53 @@
+# smoke: swap an exercise with the network OFF. Airplane mode is enabled first so no AI call can start; the offline sheet
+# shows the local candidate list ("AI unavailable ... pick an alternative from the list"). Pick one, confirm, discard the
+# workout, restore the network. Demo off, profile Consistent. Area: swap. Spec: maestro-smoke-suite journey 7.
+# Must NOT show: a network or AI loading state while the swap sheet is open.
+tags:
+  - smoke
+  - swap
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+
+# ---- Offline: no AI call can start
+- setAirplaneMode: enabled
+- waitForAnimationToEnd
+- tapOn: "Exercise options"
+- waitForAnimationToEnd
+- tapOn: "Swap exercise"
+- waitForAnimationToEnd
+- assertVisible: "AI unavailable"
+- assertVisible: ".*pick an alternative from the list instead.*"
+- assertNotVisible: ".*(Loading|Generating|Searching|Thinking).*"
+- takeScreenshot: swap-offline-candidates
+
+# ---- Pick a candidate from the local list and confirm
+- tapOn: "Incline Machine Press"
+- waitForAnimationToEnd
+- tapOn: "Confirm swap"
+- waitForAnimationToEnd
+- assertVisible: "Incline Machine Press"
+- takeScreenshot: swap-offline-confirmed
+
+# ---- Clean up: discard the workout, restore the network
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- setAirplaneMode: disabled
+- waitForAnimationToEnd
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

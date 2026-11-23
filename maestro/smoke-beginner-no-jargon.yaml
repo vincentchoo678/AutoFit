@@ -1,0 +1,46 @@
+# smoke: a beginner (Some experience) never sees jargon in a workout: no "RIR", "e1RM" or "baseline". The profile is
+# restored to Consistent at the end. Show RIR (advanced) must be off, which is its default. Demo off.
+# Area: beginner. Spec: maestro-smoke-suite journey 10.
+tags:
+  - smoke
+  - beginner
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "some"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- assertVisible:
+    id: "workout_ex_1"
+- takeScreenshot: beginner-workout
+- assertNotVisible: ".*RIR.*"
+- assertNotVisible: ".*e1RM.*"
+- assertNotVisible: ".*[Bb]aseline.*"
+
+# ---- Clean up: cancel the empty-or-logged workout, restore Consistent
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Cancel workout"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    text: "Discard"
+    optional: true
+- waitForAnimationToEnd
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

@@ -1,0 +1,13 @@
+# Subflow: from the exercise picker, search for and add one exercise. env EXERCISE = exact master-list name.
+# Index 1 of the text match: index 0 is the search box, which holds the same text. Use on an empty workout (Add (1)).
+appId: com.autofit
+---
+- tapOn: "Search"
+- inputText: ${EXERCISE}
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    text: ${EXERCISE}
+    index: 1
+- tapOn: "Add \\(1\\)"
+- waitForAnimationToEnd

@@ -1,0 +1,39 @@
+# Subflow: launch the app and land on Today with no unfinished workout open.
+# Never clearState: starts from whatever data the emulator already holds. Discards a leftover unfinished workout
+# (test emulator only) so later steps start clean.
+appId: com.autofit
+---
+# Network back on first: a flow that failed while offline (swap journey) must not leave airplane mode on.
+# Portrait first too: a failed rotation flow must not leave the screen landscape.
+- setAirplaneMode: disabled
+- setOrientation: PORTRAIT
+- launchApp
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Quick workout"
+    commands:
+      - tapOn: "Back"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Unfinished workout.*"
+    commands:
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Workout in progress"
+    commands:
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+      - tapOn: "Discard"
+      - waitForAnimationToEnd
+- tapOn:
+    id: "nav_today"
+- waitForAnimationToEnd

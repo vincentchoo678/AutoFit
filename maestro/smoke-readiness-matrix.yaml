@@ -1,0 +1,112 @@
+# smoke: each debug demo scenario shows the expected headline on Today and on the Readiness screen.
+# Headlines seen on AutoFit_Fresh: Green "Fully recovered"; Yellow "Moderate fatigue"; Red "Fatigued" (Reduce load 15%);
+# Deload "Fatigued" (Deload, reduce load 20%, readiness_deload_card). Demo is cleared to Off at the end.
+# Area: readiness. Spec: maestro-smoke-suite journey 2.
+tags:
+  - smoke
+  - readiness
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+
+# ---- Green
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "green"
+- extendedWaitUntil:
+    visible:
+      id: "today_readiness_headline"
+    timeout: 10000
+- assertVisible:
+    id: "today_readiness_headline"
+    text: "Fully recovered"
+- tapOn:
+    id: "today_readiness"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "readiness_headline"
+    text: "Fully recovered"
+- takeScreenshot: readiness-green
+- tapOn: "Back"
+- waitForAnimationToEnd
+
+# ---- Yellow
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "yellow"
+- extendedWaitUntil:
+    visible:
+      id: "today_readiness_headline"
+    timeout: 10000
+- assertVisible:
+    id: "today_readiness_headline"
+    text: "Moderate fatigue"
+- tapOn:
+    id: "today_readiness"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "readiness_headline"
+    text: "Moderate fatigue"
+- tapOn: "Back"
+- waitForAnimationToEnd
+
+# ---- Red (one fatigued evaluation: a 15 % cut, not a deload)
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "red"
+- extendedWaitUntil:
+    visible:
+      id: "today_readiness_headline"
+    timeout: 10000
+- assertVisible:
+    id: "today_readiness_headline"
+    text: "Fatigued"
+- tapOn:
+    id: "today_readiness"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "readiness_headline"
+    text: "Fatigued"
+- assertVisible: "Reduce load 15%"
+- assertNotVisible:
+    id: "readiness_deload_card"
+- takeScreenshot: readiness-red
+- tapOn: "Back"
+- waitForAnimationToEnd
+
+# ---- Deload (two red evaluations in a row: the deload card is shown)
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "deload"
+- extendedWaitUntil:
+    visible:
+      id: "today_readiness_headline"
+    timeout: 10000
+- assertVisible:
+    id: "today_readiness_headline"
+    text: "Fatigued"
+- tapOn:
+    id: "today_readiness"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "readiness_deload_card"
+- assertVisible: "Deload, reduce load 20%"
+- takeScreenshot: readiness-deload
+- tapOn: "Back"
+- waitForAnimationToEnd
+
+# ---- Leave demo off
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

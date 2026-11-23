@@ -1,0 +1,25 @@
+# Subflow: type weight and reps into one set row by id, then tick it done. env EX = exercise number (1-based),
+# SET = set number, KG, REPS. The field is cleared by moving to its end and erasing (the number keypad has no clear key).
+appId: com.autofit
+---
+- tapOn:
+    id: "workout_ex_${EX}_set_${SET}_kg"
+- repeat:
+    times: 6
+    commands:
+      - pressKey: "Remote Dpad Right"
+- eraseText: 8
+- inputText: ${KG}
+- tapOn:
+    id: "workout_ex_${EX}_set_${SET}_reps"
+- repeat:
+    times: 6
+    commands:
+      - pressKey: "Remote Dpad Right"
+- eraseText: 8
+- inputText: ${REPS}
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    id: "workout_ex_${EX}_set_${SET}_done"
+- waitForAnimationToEnd

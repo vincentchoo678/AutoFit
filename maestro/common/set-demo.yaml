@@ -1,0 +1,22 @@
+# Subflow: set the debug Demo readiness scenario in Settings. env SCENARIO = off | green | yellow | red | deload.
+# Debug builds only. Ends on Today. Run common/launch-today.yaml first.
+appId: com.autofit
+---
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "demo_${SCENARIO}"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "demo_${SCENARIO}"
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn:
+    id: "nav_today"
+- waitForAnimationToEnd

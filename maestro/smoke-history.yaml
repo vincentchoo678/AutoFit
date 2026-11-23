@@ -1,0 +1,57 @@
+# smoke: a finished session appears in History with its exercise and sets. The flow logs its own 3-set workout first,
+# so it does not depend on earlier data. Demo off, profile Consistent. Area: history. Spec: maestro-smoke-suite journey 4.
+tags:
+  - smoke
+  - history
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Machine Chest Press"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "1"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "2"
+      KG: "40"
+      REPS: "10"
+- runFlow:
+    file: common/log-set.yaml
+    env:
+      EX: "1"
+      SET: "3"
+      KG: "40"
+      REPS: "10"
+- runFlow: common/finish-workout.yaml
+- assertVisible: "Workout complete"
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# ---- The session is listed with its sets
+- tapOn:
+    id: "nav_history"
+- waitForAnimationToEnd
+- assertVisible: "Quick workout"
+- assertVisible: "3 × Machine Chest Press"
+- assertVisible: "40.0 kg × 10"
+- takeScreenshot: history-finished-session
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

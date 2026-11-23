@@ -1,0 +1,48 @@
+# smoke: a barbell exercise opens the plates sheet with a loadable weight ("Plates for X kg", bar weight, the plates per side).
+# Area: plates. Spec: maestro-smoke-suite journey 12. Demo off, profile Consistent. The workout is cancelled at the end.
+# Fragile: the "Plates" button in the exercise header has no test tag; it is found by its text.
+tags:
+  - smoke
+  - plates
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- runFlow:
+    file: common/set-profile.yaml
+    env:
+      LEVEL: "consistent"
+- runFlow: common/start-empty-workout.yaml
+- runFlow:
+    file: common/add-exercise.yaml
+    env:
+      EXERCISE: "Barbell Bench Press"
+- assertVisible: "Barbell Bench Press"
+
+# ---- Plates sheet opens with a weight and its loading
+- tapOn: "Plates"
+- waitForAnimationToEnd
+- assertVisible: "Plates for [0-9.]+ kg"
+- assertVisible: "Bar [0-9.]+ kg"
+- assertVisible: "Each side: .*"
+- takeScreenshot: plates-sheet
+- assertNotVisible: ".*[Nn]ot loadable.*"
+
+# ---- Close the sheet (system back closes a bottom sheet, the workout stays open) and cancel the workout
+- back
+- waitForAnimationToEnd
+- tapOn: "Back"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Cancel workout"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    text: "Discard"
+    optional: true
+- waitForAnimationToEnd
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

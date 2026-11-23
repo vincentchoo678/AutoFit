@@ -4,3 +4,4 @@
 2026-11-22 23:01 | done-as-planned | STOP: spec premise conflicts with code (RIR already prefilled with target and saved as LOGGED; owner decision needed, see docs/done-as-planned-followup-spec.md) | Stage 1 plan | STOP
 2026-11-22 23:30 | workout-test-tags | STOP: beginner-red-hold flow needs Health Connect 'Not connected' but AutoFit_Fresh shows Connected; owner picks A/B (docs/workout-test-tags-followup-spec.md) | Stage 4 verify | STOP
 2026-11-23 | workout-test-tags | STOP: gates green (unit 1510, regression -Quick PASS, 2 Maestro flows) but reviewer must-fix open: untrack stray app/src/main/assets/exercise_guides.json (git needed approval overnight) | Stage 6 fix loop | STOP
+2026-11-23 02:17 | maestro-smoke-suite | STOP: TIMEOUT after 120 min (no commits; flows written but unverified). Full regression after it FAILED only because the killed session left the Maestro device server dead (DeviceServerDiedException), not an app failure | Stage 4 verify | STOP
