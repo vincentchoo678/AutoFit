@@ -1,6 +1,6 @@
 # Test inventory
 
-Regenerated 23 Nov 2026 (evidence-pack spec) at commit `ecde60c`. Numbers come from run output, never typed by hand: JVM from the
+Regenerated 23 Nov 2026 (evidence-pack spec); app code as at `ecde60c` (= master 3082fac; docs-only commits since). Numbers come from run output, never typed by hand: JVM from the
 JUnit XML in `app/build/test-results/testDebugUnitTest` (full `testDebugUnitTest --rerun-tasks`, 23 Nov 15:53); instrumented from
 `scripts\fresh-test.ps1` on AutoFit_Fresh (functional suite, perf excluded; one character per test in the `am instrument` output;
 never a Gradle `connected*` task); Maestro results from the smoke regression XML. The one-line descriptions are written by hand.

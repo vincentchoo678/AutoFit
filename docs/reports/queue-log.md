@@ -9,3 +9,4 @@
 2026-11-23 15:56 | roborazzi-screenshots | SHIP spec/roborazzi-screenshots (stacked on spec/done-as-planned) | unit 1566 (+34), androidTest n.a., maestro n.a., review CLEAN | SHIP
 2026-11-23 16:05 | evidence-pack | STOP: full androidTest run killed by Claude Code for low memory (autopilot may not restart); owner allows re-run | Stage 4 verify | STOP
 2026-11-23 16:24 | ui-ux-review | SHIP spec/ui-ux-review (stacked on spec/roborazzi-screenshots) | unit 1566 (inherited), androidTest n.a. (+ owner-approved BeginnerRedHoldFlowTest text fix, passes), maestro n.a. (capture only), review FINDINGS fixed | SHIP
+2026-11-23 16:50 | evidence-pack | SHIP spec/evidence-pack (rebased onto master 3082fac) | unit 1566 (inherited), androidTest 128/128 ✓, perf 2/2 ✓, maestro n.a., review CLEAN | SHIP

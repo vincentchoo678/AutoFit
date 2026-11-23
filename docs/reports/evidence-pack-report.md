@@ -13,7 +13,7 @@ Spec: `docs/evidence-pack-spec.md`. Run by autopilot 23 Nov. Docs and measuremen
 5. `docs/report/traceability.md`: Table E (FR -> spec -> tests -> Maestro) for every spec since 13 Nov.
 6. `docs/report/ch5-notes/README.md`: index.
 
-## Status history: STOPPED 23 Nov 16:05 (device runs killed for memory); finished 23 Nov 16:45 (see the last sections)
+## Status history: STOPPED 23 Nov 16:05 (device runs killed for memory); finished 23 Nov 16:42 (see the last sections)
 Done and committed:
 - Step 5 traceability Table E (23 specs; JVM counts from the 23 Nov full run; DC numbers checked against design-changes.md).
 - Step 6 ch5-notes index.
@@ -102,3 +102,9 @@ KMP rules: docs only, no code.
 ## Write-up
 Draft row for the report (no design change): Ch 5 tables now cite 1,566 JVM + 128 instrumented tests, 15 Maestro flows, NFR-01 p95
 4.961 ms (23 Nov) and the 23 Nov performance run with its caveat; Ch 3 appendix gets Table E.
+
+## Review
+spec-reviewer (sonnet): **CLEAN**, 3 nits, all fixed: (1) inventory header now says "app code as at ecde60c (= master), docs-only commits
+since"; (2) the NFR-03 row says the 14:58 smoke run was 11/12 with `smoke-readiness-matrix` ERROR (known flaky); (3) the DB paragraph
+says the test asserts the median. The reviewer re-summed all 141 JVM XML files (1,566) and the androidTest marks (128) and found every
+figure matching its log.
