@@ -7,7 +7,7 @@ import androidx.room.Transaction
 import com.autofit.data.local.entity.ExercisePerformanceEntity
 
 /** One completed session of an exercise (query result, not a table). */
-data class ExerciseSessionRow(val workoutLogId: Long, val startedAtMillis: Long)
+data class ExerciseSessionRow(val workoutLogId: Long, val completedAtMillis: Long)
 
 @Dao
 abstract class ExercisePerformanceDao {
@@ -105,11 +105,11 @@ abstract class ExercisePerformanceDao {
 
     /**
      * post-deload: every COMPLETED session of [exerciseId] (not [excludeWorkoutId]), newest first (same order as
-     * [getPreviousSessionSets]), with its start time so the caller can find that day's readiness row. Read only.
+     * [getPreviousSessionSets]), with its finish time: FinishWorkoutUseCase files the readiness row under the finish day. Read only.
      */
     @Query(
         """
-        SELECT q.workoutLogId AS workoutLogId, w.startedAtMillis AS startedAtMillis
+        SELECT q.workoutLogId AS workoutLogId, w.completedAtMillis AS completedAtMillis
         FROM exercise_performances q
         JOIN workout_logs w ON w.id = q.workoutLogId
         WHERE q.exerciseId = :exerciseId

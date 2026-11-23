@@ -150,7 +150,7 @@ class FakeWorkoutRepo : WorkoutRepository {
     override suspend fun unlogSet(workoutId: Long, exerciseId: Long, setNumber: Int) { unlogCalls += Triple(workoutId, exerciseId, setNumber) }
     override suspend fun getPreviousSessionSets(exerciseId: Long, excludeWorkoutId: Long) = previousSets[exerciseId].orEmpty()
     /** post-deload: the session the prescription works from; absent = the previous session (no deload skipped). */
-    var referenceSets: MutableMap<Long, List<PreviousSet>> = mutableMapOf()
+    val referenceSets: MutableMap<Long, List<PreviousSet>> = mutableMapOf()
     override suspend fun getReferenceSessionSets(exerciseId: Long, excludeWorkoutId: Long) =
         referenceSets[exerciseId] ?: previousSets[exerciseId].orEmpty()
     /** When the previous session of an exercise finished (epoch millis); absent = none (long-break rule off). */

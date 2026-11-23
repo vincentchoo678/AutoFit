@@ -111,6 +111,16 @@ not hold, a blank RIR counts as on target, and Yellow, Red, deload, re-based set
 unchanged (rep-only work has no overshoot brake yet). The long-break rule still runs after it and wins.
 Example: 87.5 x 6 at RIR 0, then 82.5 x 6 twice, gives 87.5 x 6 on a Green day (not 90 x 6).
 
+**On the phone: the session after a deload starts from the last normal session (local maths, 23 Nov).** A deload is planned recovery,
+not a drop in performance: its lighter sets with 70 % of the reps sit below the rep range on purpose. If they became the reference, the
+next session would re-base from them and the deload would compound instead of ending. So a session whose day had a Red flag with a
+deload streak (two or more Reds in a row) is skipped when the phone picks the reference session; it uses the most recent non-deload
+session of that exercise. A day without a readiness row is not a deload, and if every earlier session was a deload the newest is used
+as before. The long-break rule still counts from the most recent session of any kind (the user did train that day), and a second deload
+in a row is computed from the pre-deload reference too, never stacked. During a deload, the in-session "lower the remaining sets?" prompt
+compares the reps with the prescribed deload reps, not the bottom of the range, so a set done as prescribed is not "harder than planned".
+Example: 80 x 8, 8, 7, then a deload at 65 x 4, 4, 4, gives about 82.5 x 8 on the next Green day (not about 59 kg re-estimated from 65 x 4).
+
 **On the phone: Green never prescribes "no progress".** Weights round to 1.25 kg, so on light loads (about 25 kg and under for
 the Consistent tier) a +2.5% step can round back to the same weight. When that happens: below the top of the rep range the
 phone keeps the weight and adds one rep (20 kg x 10 becomes 20 kg x 11); at the top of the range it adds one 1.25 kg step and

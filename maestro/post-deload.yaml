@@ -1,0 +1,64 @@
+# post-deload: owner checklist (docs/post-deload-spec.md section 5) as one flow.
+# Checklist covered:
+#  1. Demo Off as the normal state (set at the end of the flow too).
+#  2. Start the routine's next day on the Demo "Deload" scenario: no "Adjusted to the ... rep range" callout (Must NOT show, 5c).
+#  3. Tick a deload-day set exactly as prescribed (no typing): no "That set was harder than planned" prompt (the 2.6 fix).
+#  4. Workout discarded at the end (no session saved); Demo Off again.
+# Why Demo "Deload", not the real history: AutoFit_Fresh has a long red streak, so every recent session counts as a deload and
+# the post-deload reference rule falls back to today's behaviour. Demo gives a deterministic deload prescription (reps below range).
+# Deviations: the prompt is asserted by its full sentence "That set was harder than planned" (the bare phrase also appears in
+# reason text such as "last session was harder than planned", which is not the prompt under test).
+# "holding weights" is asserted not visible on the Workout screen (5c: no hold next to a cut).
+# Selectors: ids from presentation/common/TestTags.kt and the workout row ids (workout_ex_N_set_M_*). No point taps.
+# Never calls the AI (no routine generation; the routine is already built on AutoFit_Fresh). Never clearState.
+tags:
+  - spec
+  - post-deload
+appId: com.autofit
+---
+- runFlow: common/launch-today.yaml
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "deload"
+- assertVisible: "Demo mode: Deload"
+- takeScreenshot: post-deload-today-deload
+
+# ---- Start the routine's next day (Up next card)
+- tapOn:
+    id: "today_start_upnext"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "workout_ex_1_set_1_done"
+    timeout: 10000
+- assertVisible:
+    id: "workout_ex_1_callout"
+- assertVisible: "Red, deload"
+- assertNotVisible: ".*Adjusted to the.*"
+- assertNotVisible: ".*holding weights.*"
+- takeScreenshot: post-deload-workout-prescribed
+
+# ---- Tick the deload set exactly as prescribed (no typing; RIR stays prefilled)
+- tapOn:
+    id: "workout_ex_1_set_1_done"
+- waitForAnimationToEnd
+- assertNotVisible: ".*That set was harder than planned.*"
+- assertNotVisible: ".*Adjusted to the.*"
+- takeScreenshot: post-deload-set1-ticked
+
+# ---- Leave without saving: the Discard dialog removes the ticked sets (no session saved)
+- pressKey: Back
+- waitForAnimationToEnd
+- tapOn: "Discard"
+- waitForAnimationToEnd
+
+# ---- Demo Off (normal state) and back on Today
+- runFlow:
+    file: common/set-demo.yaml
+    env:
+      SCENARIO: "off"
+- assertNotVisible: "Demo mode: .*"
+
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

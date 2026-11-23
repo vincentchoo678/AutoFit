@@ -111,9 +111,13 @@ class PostDeloadFlowTest {
         context.deleteSharedPreferences(SETTINGS_PREFS)
     }
 
-    /** A finished session [daysAgo] days ago; returns the local date it started on (the date of its readiness row). */
-    private fun seedSession(daysAgo: Int, kg: Float, reps: List<Int>): LocalDate = runBlocking {
+    /** A finished session [daysAgo] days ago; returns the local date it finished on (FinishWorkoutUseCase files its row there). */
+    private fun seedSession(daysAgo: Int, kg: Float, reps: List<Int>): LocalDate {
         val end = System.currentTimeMillis() - daysAgo * day
+        return seedSessionBetween(end - hour, end, kg, reps)
+    }
+
+    private fun seedSessionBetween(start: Long, end: Long, kg: Float, reps: List<Int>): LocalDate = runBlocking {
         val id = workouts.startWorkout("Push", null)
         reps.forEachIndexed { i, r ->
             workouts.logSet(
@@ -121,8 +125,8 @@ class PostDeloadFlowTest {
                 targetRir = 2f, rirSource = RirSource.LOGGED, prescribedWeightKg = null, prescribedReps = null
             )
         }
-        workouts.completeWorkoutBetween(id, end - hour, end)
-        Instant.ofEpochMilli(end - hour).atZone(ZoneId.systemDefault()).toLocalDate()
+        workouts.completeWorkoutBetween(id, start, end)
+        Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault()).toLocalDate()
     }
 
     private fun saveRow(date: LocalDate, level: ReadinessLevel) = runBlocking {
@@ -179,6 +183,25 @@ class PostDeloadFlowTest {
         assertTrue("prefill $kg comes from session A", kg.all { it > 80f })
         // The Previous column still shows what was actually done last time.
         assertEquals(65f, ex.rows[0].previous?.weightKg)
+        // 2.2 "the PerformanceLog": built from session A's last set, so the card needs no separate "from" weight.
+        val log = runBlocking { workouts.buildPerformanceLogForExercise(press.id, press.name, 2f, ExperienceLevel.CONSISTENT) }
+        assertEquals(80f, log?.lastWeightKg)
+        assertEquals(7, log?.lastReps)
+    }
+
+    @Test fun deloadSessionAcrossMidnight_isFoundByItsFinishDay() {
+        saveRow(seedSession(6, 80f, listOf(8, 8, 7)), ReadinessLevel.GREEN)
+        saveRow(LocalDate.now().minusDays(4), ReadinessLevel.RED)
+        // Started 23:30 three days ago, finished 00:30 two days ago: the row is filed under the finish day.
+        val zone = ZoneId.systemDefault()
+        val finishDay = LocalDate.now().minusDays(2)
+        val end = finishDay.atTime(0, 30).atZone(zone).toInstant().toEpochMilli()
+        val rowDay = seedSessionBetween(end - hour, end, 65f, listOf(4, 4, 4))
+        assertEquals(finishDay, rowDay)
+        saveRow(rowDay, ReadinessLevel.RED)
+
+        val reference = runBlocking { workouts.getReferenceSessionSets(press.id, -1L) }
+        assertEquals(listOf(80f, 80f, 80f), reference.map { it.weightKg })
     }
 
     private companion object {

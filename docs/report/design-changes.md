@@ -501,3 +501,30 @@ study; the report must justify each one or cite a source.
   Yellow ("no data", CLAUDE.md rule 6) instead of the Green an assumed on-target RIR used to give.
 - **Why:** an assumed RIR is not evidence; counting it inflated accuracy (every untouched set scored HIT) and kept readiness Green on no data.
 - **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
+
+## 32. Post-deload reference (spec `docs/post-deload-spec.md`, owner decision 23 Nov on ui-ux-review #7-#9)
+
+- **Spec said:** the session after a deload must not treat the deload sets as a performance drop; a beginner Red hold must never sit next
+  to a cut; a deload set done as prescribed must not raise "harder than planned".
+- **Code had:** the previous session was always the reference. A deload (65 x 4 after 80 x 8) is below the rep range, so the next session
+  re-based from it (about 59 kg, card "Adjusted to the 6-10 rep range"); the beginner rule saw a miss and fell to the re-base path, which
+  cut on Red even with `holdOnRed`; `suggestSetAdjustment` compared deload reps with `repMin`.
+- **Built:** `domain/overload/PostDeload.kt`: `isDeloadSession(row)` (RED and streak >= `CONSECUTIVE_RED_FLAGS_FOR_DELOAD`, no row = not a
+  deload) and `selectReferenceSession` (newest non-deload session; all deloads or none = newest, as before). A read-only DAO query lists
+  the exercise's completed sessions; `WorkoutRepository.getReferenceSessionSets` and `buildPerformanceLogForExercise` use the chosen
+  session only when a deload was skipped, so every other history reads exactly as before. The Workout prescription, the Demo preview and
+  the why-this-weight facts read the reference session; the "Previous" column still shows the real last session. Days-since (long break)
+  still counts from the most recent session. The re-base path now holds on a beginner Red hold (MAINTAIN, beginner-hold reason); the
+  long-break rule treats that hold like Yellow. `suggestSetAdjustment(prescribedReps)`: on a deload day the reps test is
+  `loggedReps < prescribedReps`.
+- **Choices beyond the spec:** a session's day is its FINISH date (FinishWorkoutUseCase files the readiness row under the finish day, so a
+  session across midnight is still found); calibration still reads the last two sessions including a deload (spec silent; a deload done as
+  prescribed scores HIT and does not push).
+- **Side effects to know:** (1) on a deload day whose prescribed reps are at or above `repMin`, a set in range but short of the prescription
+  now prompts DOWN (the reps test is against the prescription, as 2.6 says). (2) A simplified beginner's self-report Red with a deload streak
+  HOLDS weights but its row is still RED + streak, so the next session skips it too: an effort tap from that held session is not read. The
+  weights are the same (the hold copied the reference); marking hold sessions as non-deload would be a follow-up decision.
+- **Test changed (spec §0):** `BeginnerRedHoldTest.case13` "re-bases and cuts as today" (REDUCE_LOAD 31.25 kg) -> "re-bases and holds"
+  (MAINTAIN 36.25 kg x 8, BEGINNER_RED_HOLD).
+- **Why:** a deload is planned recovery; compounding it punishes the user for following the plan.
+- **Supervisor approval:** tell the supervisor. No schema, AI or payload change.

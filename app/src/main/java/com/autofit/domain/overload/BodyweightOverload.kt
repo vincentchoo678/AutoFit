@@ -445,7 +445,7 @@ class PrescribeOverloadUseCase(
         step: Float,
         holdOnRed: Boolean
     ): OverloadRecommendation {
-        val why ="Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
+        val why = "Last time was ${kgText(log.lastWeightKg)} kg x ${log.lastReps}, outside the $repMin-$repMax rep range. " +
             "Weight re-estimated for ${rebased.lastReps} reps at RIR ${"%.1f".format(Locale.US, targetRir)}."
         val from = RebasedFrom(log.lastWeightKg, log.lastReps)
         // post-deload 2.5: the beginner Red hold (CLAUDE.md §4, 22 Nov) applies here too: hold the re-based set, never cut.

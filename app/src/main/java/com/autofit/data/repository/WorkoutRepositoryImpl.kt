@@ -201,12 +201,12 @@ class WorkoutRepositoryImpl(
     /**
      * post-deload 2.2: the workout id of the session to use INSTEAD of the previous one, or null when the previous
      * session is itself the reference (not a deload, no readiness row, or every session was a deload). Null keeps the
-     * existing reads byte-identical. A session's day is its start date (the readiness row that drove it).
+     * existing reads byte-identical. A session's day is its FINISH date: FinishWorkoutUseCase saves the row under that day.
      */
     private suspend fun referenceSessionAfterDeload(exerciseId: Long, excludeWorkoutId: Long): Long? {
         val zone = ZoneId.systemDefault()
         val sessions = exercisePerformanceDao.getCompletedSessionsForExercise(exerciseId, excludeWorkoutId).map {
-            SessionRef(it.workoutLogId, Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).toLocalDate())
+            SessionRef(it.workoutLogId, Instant.ofEpochMilli(it.completedAtMillis).atZone(zone).toLocalDate())
         }
         val chosen = selectReferenceSession(sessions) { readinessRepository.getAssessmentForDate(it) } ?: return null
         return chosen.workoutId.takeIf { chosen != sessions.first() }
