@@ -35,6 +35,8 @@ LOOP (one spec at a time)
 1. Re-read the queue and the progress file. Rows in `review`: if merged (`git branch --merged master`), set `shipped`.
 2. Pick a row in `running` first (resume it from the last stage its report shows), else the first `ready` row whose gate is met
    ("X shipped" is also met by X in `review`). Skip `stopped` and `blocked` rows. Nothing left, past "until", or max reached: FINAL.
+   START CUTOFF: do not start a new spec if fewer than 90 minutes remain before "until"; go straight to FINAL (a `running` row
+   being resumed is not a new start).
 3. Base branch: the newest branch whose row is `review` (the tip of the chain), else master. NEVER stack on a stopped spec's
    branch. The tree must be clean before switching; commit leftovers on their own spec branch as `<name>: wip`.
 4. Notify START "<spec> (<n> of <ready count>) on <base>". Log the start time in the progress file.
@@ -54,6 +56,13 @@ LOOP (one spec at a time)
    DEVICE RULE. Flows failing within seconds, DeviceServerDied, "no devices" or a frozen screen means the emulator, not the app:
    commit WIP, set the row `stopped` (reason: emulator), NEEDS YOU "Emulator stuck: cold boot AutoFit_Fresh", then continue
    only with specs that have no UI change.
+   INFRA RULE. If `regression.ps1` or a smoke run reports "no result line", "0 of 0 flows" or an empty Monkey line, that is INFRA,
+   not a test failure: run `adb devices`. Emulator missing or offline: NEEDS YOU "emulator/infra" and wait for it. Present: retry
+   the run once. Only a run where tests actually executed and failed counts as FAIL for skip-and-continue. This applies to the
+   FINAL `regression.ps1 -Full` too.
+   DATA-DRIFT RULE. When a spec's behaviour depends on readiness history (deload, red streak, beginner hold), the main proof is
+   JVM tests with the spec's expected numbers. Use demo mode for any screen check. Do not judge it from AutoFit_Fresh's real
+   history (red streak ~28).
 6. When ship-spec ends: update the progress row (end time, result, branch and base, unit total and new, flows run, review verdict,
    auto-decisions, owner actions) and append the queue-log line exactly as `/run-queue` step 4 defines.
    SHIP: notify "SHIP <spec>" with "unit <n> (+<new>), maestro <flows>, review <verdict>[, AUTO-DECIDED: <one line>]".
