@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    id("io.github.takahirom.roborazzi")
 }
 
 // Claude API key: read from local.properties (gitignored), never hardcoded.
@@ -92,6 +93,19 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // Robolectric screenshot tests (roborazzi-screenshots) need the merged resources and themes on the JVM.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware" }
+        }
+    }
+}
+
+// Recorded screenshots are committed; testDebugUnitTest compares against them (roborazzi.test.verify in gradle.properties).
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }
 
 // Room: export schema JSON for versioning (and for the report's data-layer chapter).
@@ -142,6 +156,13 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     // Test-only additions for the quality-tests spec
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    // JVM screenshot tests (roborazzi-screenshots): Robolectric renders Compose, Roborazzi records/compares PNGs.
+    testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.79.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation("androidx.room:room-testing:2.8.5")
     androidTestImplementation("androidx.test:runner:1.7.0")
