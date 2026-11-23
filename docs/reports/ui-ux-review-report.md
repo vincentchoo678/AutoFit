@@ -2,7 +2,7 @@
 
 stacked on: spec/roborazzi-screenshots (not on evidence-pack, which is stopped)
 
-Spec: `docs/ui-ux-review-spec.md`. Review only: **no file under `app/` changed** (gate below). Run by autopilot 23 Nov 16:03-16:30.
+Spec: `docs/ui-ux-review-spec.md`. Review only: **no file under `app/` changed** (gate below). Run by autopilot 23 Nov 16:03-16:20.
 Stage 2 (failing tests) skipped: review-only spec, no tests.
 
 ## Method
