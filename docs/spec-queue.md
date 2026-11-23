@@ -9,8 +9,8 @@ Only `ready` rows whose gate is met are run. One spec at a time on the app; `api
 |---|------|--------|-------------------|---------------------|-------------|
 | 0 | beginner-red-hold (+ ui follow-up) | shipped (57cad07) | — | — | no |
 | 2 | why-this-weight | shipped | — | — | no |
-| 8 | workout-test-tags | review (all gates green: unit 1510, regression -Quick PASS, 2 Maestro flows; last reviewer must-fix, the stray exercise_guides.json, untracked by the owner 23 Nov 00:10) | — | Vincent: merge from ship card | no |
-| 9 | maestro-smoke-suite | review (smoke suite 12/12 twice, regression -Quick PASS; owner accepted rotation reset (option A, 23 Nov); defect ROT-01 + row 12; report docs/reports/maestro-smoke-suite-report.md) | workout-test-tags shipped | — | no |
+| 8 | workout-test-tags | shipped (merged into master, seen by autopilot 23 Nov 14:30) | — | — | no |
+| 9 | maestro-smoke-suite | shipped (merged into master b57d1fe, seen by autopilot 23 Nov 14:30; smoke suite 12/12 twice, regression -Quick PASS; owner accepted rotation reset (option A, 23 Nov); defect ROT-01 + row 12; report docs/reports/maestro-smoke-suite-report.md) | workout-test-tags shipped | — | no |
 | 7 | done-as-planned | ready (owner decision 22 Nov 23:40: option A, untouched tick saves RirSource.PLANNED via a touched flag; prescription readers unchanged. The "Decision" section of docs/done-as-planned-followup-spec.md overrides done-as-planned-spec.md §1/§2) | — | — | no |
 | 6 | roborazzi-screenshots | ready | — | — | no |
 | 10 | evidence-pack | ready | workout-test-tags, maestro-smoke-suite, roborazzi-screenshots shipped or in review (done-as-planned waits for the owner; does NOT block) | — | no |

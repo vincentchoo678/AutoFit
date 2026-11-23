@@ -16,7 +16,7 @@ $fail = @()
 # 1. Git: on master, nothing modified or staged (untracked scratch folders are allowed).
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 # The queue and its log are updated on master between specs (shipped/blocked rows); they ride along on the next spec branch.
-$dirty = git status --porcelain | Where-Object { $_ -notmatch '^\?\? ' -and $_ -notmatch 'docs/spec-queue\.md|docs/reports/queue-log\.md' }
+$dirty = git status --porcelain | Where-Object { $_ -notmatch '^\?\? ' -and $_ -notmatch 'docs/spec-queue\.md|docs/reports/queue-log\.md|\.idea/|docs/reports/autopilot/' }
 if ($branch -eq 'master') { Write-Host 'OK   git: on master' }
 elseif ($AllowSpecBranch -and $branch -like 'spec/*') { Write-Host "OK   git: on $branch (stacked night)" }
 else { $fail += "not on master (on $branch)" }

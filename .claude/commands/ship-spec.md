@@ -21,7 +21,8 @@ In OVERNIGHT mode, a STOP that is only a choice between options goes through OVE
 
 STAGING RULE (every commit): never `git add .`, `git add -A` or `git commit -a`. Add only the files you created or changed, by path.
 Before each commit run `git diff --cached --stat`; if it lists a file outside the spec, run `git restore --staged <file>` (the file
-stays on disk). Never commit `app/src/main/assets/exercise_guides.json` or anything under `Claude outputs/`.
+stays on disk). Never commit `Claude outputs/`, or `app/src/main/assets/exercise_guides.json` unless the spec is
+about exercise guides (it is in .git/info/exclude, so add it with `git add -f`).
 A fix that only needs a command the runner does not allow is NOT an owner decision: note it in the report and ship card
 ("owner runs: <command>"), set the row to `review` if every gate is green, and log SHIP, not STOP.
 
@@ -47,7 +48,9 @@ builds (`<name>: wip <part>` is fine), never sit on uncommitted work for more th
 flow; then mark it skipped in the flow file and the report with the failure reason and move on. Commit each flow as it passes.
 At 90 min since the session started, stop fixing: finish Stage 7 with what passes and list the rest under "could not verify".
 
-STAGE 5 REVIEW. Use the `spec-reviewer` subagent with the spec path and branch. If the queue row says `plan-review: yes`, also use
+STAGE 5 REVIEW. Use the `spec-reviewer` subagent with the spec path and branch. For a HIGH-RISK spec (it changes a saved
+value, a behaviour assertion, the Room schema or data/ai/, or has `plan-review: yes`), spawn the reviewer with model opus;
+otherwise its default (sonnet). If the queue row says `plan-review: yes`, also use
 the pr-review-toolkit agents for test coverage and silent failures on the diff.
 
 STAGE 6 FIX LOOP (max 2 rounds). Fix must-fix and should-fix findings that stay inside the spec's intent, re-run Stage 4, ask the
