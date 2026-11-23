@@ -155,7 +155,7 @@ JVM counts from the 23 Nov full run (1,566 tests, 0 failures; `docs/reports/test
 | plateau | 18 Nov | B (plateau note) | `PlateauTest` (18) | `PlateauFlowTest` | `smoke-progress` | DC 25 |
 | starting-weight | 18 Nov | FR-04 (first-time weight) | `StartingWeightTest` (13) | `StartingWeightFlowTest` | - | DC 26 |
 | workflow-tooling | 21 Nov | tooling | - | - | - | - |
-| beginner-red-hold | 22 Nov | FR-04 | `BeginnerRedHoldTest` (14), `ReadinessHistoryHoldTest` (3), `TodayDeloadInsightTest` (2) | `BeginnerRedHoldFlowTest` (**fails since why-this-weight**: stale case-sensitive text) | `beginner-red-hold` | DC 29 |
+| beginner-red-hold | 22 Nov | FR-04 | `BeginnerRedHoldTest` (14), `ReadinessHistoryHoldTest` (3), `TodayDeloadInsightTest` (2) | `BeginnerRedHoldFlowTest` (stale text since why-this-weight, fixed 23 Nov with owner approval; passes) | `beginner-red-hold` | DC 29 |
 | why-this-weight | 22 Nov | FR-04 (explainability) | `ReasonCodeTest` (31), `ReasonTextTest` (31) | `WhyThisWeightFlowTest` | `why-this-weight` | DC 30 |
 | workout-test-tags | 22 Nov | tooling | `TestTagsTest` (2) | `TestTagsSmokeTest` | all flows (id selectors) | - |
 | maestro-smoke-suite | 23 Nov | testing | - | - | 12 `smoke-*` flows | - |
@@ -174,5 +174,5 @@ JVM counts from the 23 Nov full run (1,566 tests, 0 failures; `docs/reports/test
 7. Real FYP2 deadlines (A39).
 8. The SDG health outcome (A40) and the competitor statements (A42).
 9. NFR-01 on a physical phone or release build; NFR-05 on an API 26 device.
-10. Table E: the androidTest column is not re-run on 23 Nov (the full instrumented run was killed for low memory); the
-    BeginnerRedHoldFlowTest failure is from the partial run.
+10. (Closed 23 Nov 16:35) Table E androidTest column: the full functional suite passed on AutoFit_Fresh, `OK (128 tests)`
+    (`docs/reports/test-runs/2026-11-23_1635-full.txt`).

@@ -9,9 +9,9 @@ Maestro results from the 23 Nov 14:58 smoke run (`docs/reports/test-runs/maestro
 
 | NFR | Proof today | Last result | Status |
 |---|---|---|---|
-| NFR-01 maths < 50 ms | `app/src/androidTest/java/com/autofit/perf/MathsTimingTest.kt` (`fresh-test.ps1 -Perf`) | 13 Nov: p95 3.269 ms overall (table below) | measured 13 Nov; **23 Nov re-run pending** (device runs killed for low memory, owner to rerun) |
+| NFR-01 maths < 50 ms | `app/src/androidTest/java/com/autofit/perf/MathsTimingTest.kt` (`fresh-test.ps1 -Perf`) | **23 Nov 16:38: overall median 1.418 / p95 4.961 / max 8.978 ms** (3,000 runs; log `docs/reports/test-runs/2026-11-23_1638-perf.txt`); 13 Nov p95 3.269 ms | measured (p95 about 10 % of the budget) |
 | NFR-02 AI payload tokens | JVM `NfrTokenBudgetTest` (1), `RoutinePayloadAllowedListsTest` (7); real-call table below | 23 Nov JVM pass; real calls 12-13 Nov | measured (no AI change since 13 Nov) |
-| App performance (cold start, memory, scroll, APK) | `scripts/perf-check.ps1` -> `perf-results.md` | 13 Nov (section below) | **23 Nov re-run pending** (same reason) |
+| App performance (cold start, memory, scroll, APK) | `scripts/perf-check.ps1` -> `perf-results.md` | 23 Nov 16:39: cold start median 2,613 ms, PSS 125,650 KB, History jank 44.5 %, release APK 2.58 MB | measured; **not like for like** with 13 Nov (just cold-booted AutoFit_Fresh, host 1.6 GB free; see `perf-results.md`) |
 | NFR-03 offline | Maestro `smoke-swap-offline` (airplane mode, local candidates, no network/AI state); 13 Nov manual 9-step script below | `smoke-swap-offline` SUCCESS 23 Nov 14:58 | measured (automated + manual) |
 | NFR-04 biometric data stays local | JVM `RoutinePayloadAllowedListsTest` (7), `RoutinePayloadProfileTest` (4), `RoutinePayloadCustomExerciseTest` (2), `ClaudeAiClientTest` (20) | 23 Nov JVM pass | measured |
 | NFR-05 Android 8.0+ | `minSdk = 26` in `app/build.gradle.kts`; `test-plan.md` C01-C03 | no API 26 device run | **no device evidence** (build setting only) |
@@ -110,6 +110,11 @@ our mapping are included. Median of 20 runs after 3 warm-ups. Budget: `NFR_QUERY
 | `getRecentCompletedWorkouts(2)` (the AI payload read) | 2.75 / 5.59 ms | 2.05 / 3.17 ms | 100 ms | Pass |
 | Routines + folders (`observeRoutines().first()` + `observeFolders().first()`) | 10.62 / 16.82 ms | 10.10 / 12.52 ms | 100 ms | Pass |
 
+23 Nov re-run (evidence-pack; AutoFit_Fresh about 10 minutes after a cold boot, host about 1.6 GB free; log
+`docs/reports/test-runs/2026-11-23_1638-perf.txt`): History list 82.83 / 110.37 ms, progress 66.48 / 119.06 ms, sessions since 56 d
+10.24 / 14.35 ms, recent 2 workouts 4.89 / 6.59 ms, routines + folders 19.45 / 34.09 ms (median / max). All medians pass the 100 ms
+budget; History and progress have less headroom than on 13 Nov (same synthetic data, slower host), and their slowest single runs went over 100 ms (110 and 119 ms).
+
 Observations: one History run reached 116 ms (max, not median), so it is the path with the least headroom. Progress costs about the same
 as the whole History list because `observeExerciseHistory` maps every completed workout and then keeps one exercise
 (`HistoryRepositoryImpl.kt:30-36`); its cost grows with total history, not with that exercise's history.
@@ -146,5 +151,6 @@ runs after 3 warm-ups, desktop JVM (not the phone):
 |---|---|---|---|---|---|
 | Final audit, run 1 | 3.639 ms | 3.033 ms | 3.198 ms | 0.835 / 3.262 / 9.305 ms | 50 ms (p95) |
 | Final audit, run 2 (full suite) | 3.255 ms | 2.787 ms | 2.828 ms | 0.756 / 2.968 / 7.119 ms | 50 ms (p95) |
+| 23 Nov (evidence-pack, AutoFit_Fresh after a cold boot) | 5.307 ms | 4.623 ms | 4.946 ms | 1.418 / 4.961 / 8.978 ms | 50 ms (p95) |
 
 Still about 15x under the budget.
