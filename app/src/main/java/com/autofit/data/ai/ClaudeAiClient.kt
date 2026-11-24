@@ -49,7 +49,7 @@ class ClaudeAiClient(
         .readTimeout(Duration.ofSeconds(AutoFitConstants.AI_READ_TIMEOUT_SECONDS))
         .callTimeout(Duration.ofSeconds(AutoFitConstants.AI_CALL_TIMEOUT_SECONDS))
         .build(),
-    private val apiKey: String = BuildConfig.CLAUDE_API_KEY,
+    private val transport: AiTransport,
     private val json: Json = Json { ignoreUnknownKeys = true },
     /**
      * Raw text for the log only (never headers or the key). Tests pass a no-op; Android's Log is not available there.
@@ -132,7 +132,7 @@ class ClaudeAiClient(
 
             val request = Request.Builder()
                 .url(ANTHROPIC_MESSAGES_URL)
-                .addHeader("x-api-key", apiKey)
+                .addHeader("x-api-key", (transport as? AiTransport.Direct)?.apiKey ?: TODO("api-proxy"))
                 .addHeader("anthropic-version", ANTHROPIC_API_VERSION)
                 .addHeader("content-type", "application/json")
                 .post(requestBodyJson.toString().toRequestBody("application/json".toMediaType()))

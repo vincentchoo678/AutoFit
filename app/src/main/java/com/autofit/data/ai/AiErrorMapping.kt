@@ -14,6 +14,8 @@ fun mapAiException(t: Throwable): AiFailureReason = when (t) {
     else -> AiFailureReason.UNKNOWN
 }
 
+fun mapHttpError(code: Int, body: String?): AiFailureReason = TODO("api-proxy")
+
 fun mapHttpStatus(code: Int): AiFailureReason = when (code) {
     429 -> AiFailureReason.RATE_LIMITED
     401, 403 -> AiFailureReason.AUTH

@@ -209,7 +209,7 @@ class AutoFitApplication : Application() {
     // --- Cloud AI layer ---
     // ClaudeAiClient reads BuildConfig.CLAUDE_API_KEY internally (see its
     // own doc comment for the required build.gradle / local.properties setup).
-    private val aiClient by lazy { ClaudeAiClient() }
+    private val aiClient by lazy { ClaudeAiClient(transport = com.autofit.data.ai.AiTransport.Direct(BuildConfig.CLAUDE_API_KEY)) }
 
     /** NFR-02 token log: debug builds only (null in release, so nothing is ever written there). */
     val aiUsageLog: com.autofit.data.ai.AiUsageLog? by lazy {

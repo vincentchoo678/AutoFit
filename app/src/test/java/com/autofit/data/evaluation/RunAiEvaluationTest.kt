@@ -124,6 +124,16 @@ class RunAiEvaluationTest {
         assertEquals(2, client.payloads.size) // no call after AUTH
     }
 
+    // api-proxy: a tester who is not on the list, or is out of budget, would fail every later call too.
+    @Test fun notATester_andMonthlyLimit_alsoStopTheRun() = runBlocking {
+        for (reason in listOf(AiFailureReason.NOT_A_TESTER, AiFailureReason.MONTHLY_LIMIT)) {
+            val client = FakeAiClient(mutableListOf({ _ -> AiOutcome.Failure(reason, "HTTP") }))
+            val result = runner(client)()
+            assertEquals(reason.name, result.stoppedReason)
+            assertEquals(1, client.payloads.size)
+        }
+    }
+
     @Test fun nameRejections_areTold_apart() = runBlocking {
         val client = FakeAiClient(mutableListOf({ _ -> valid(3, listOf("Push-Up", "Squat", "Zzz Invented")) }))
         val row = runner(client, profiles = listOf(home("P01", 3)), runs = 1)().rows.single()

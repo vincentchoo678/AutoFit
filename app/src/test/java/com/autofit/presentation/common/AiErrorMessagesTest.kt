@@ -23,4 +23,18 @@ class AiErrorMessagesTest {
             assertEquals("reason $it", it.userMessage(), it.routineGenerationMessage())
         }
     }
+
+    // api-proxy spec §2: the proxy's three answers each get their own wording.
+    @Test fun proxyReasons_haveTheSpecWording() {
+        assertEquals("Please sign in again.", AiFailureReason.AUTH.userMessage())
+        assertEquals("AutoFit is in a closed beta. Email hello@autofitmy.com to join.", AiFailureReason.NOT_A_TESTER.userMessage())
+        assertEquals(
+            "You've used this month's AI routines. Your workouts still adapt as normal.",
+            AiFailureReason.MONTHLY_LIMIT.userMessage()
+        )
+    }
+
+    @Test fun anUpstreamRateLimit_keepsTheBusyText_notTheMonthlyLimitText() {
+        assertNotEquals(AiFailureReason.MONTHLY_LIMIT.userMessage(), AiFailureReason.RATE_LIMITED.userMessage())
+    }
 }

@@ -80,7 +80,7 @@ class ClaudeAiClientTest {
     )
 
     private fun client(http: ScriptedHttp) = ClaudeAiClient(
-        httpClient = OkHttpClient.Builder().addInterceptor(http).build(), apiKey = "test-key", log = {}
+        httpClient = OkHttpClient.Builder().addInterceptor(http).build(), transport = AiTransport.Direct("test-key"), log = {}
     )
 
     private fun nameEnum(body: JsonObject): JsonArray? = body["output_config"]!!.jsonObject["format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!
@@ -108,7 +108,7 @@ class ClaudeAiClientTest {
 
     @Test fun aNetworkException_hasNoUsage_andNoDuration() = runBlocking {
         val failing = Interceptor { throw java.io.IOException("offline") }
-        val c = ClaudeAiClient(httpClient = OkHttpClient.Builder().addInterceptor(failing).build(), apiKey = "test-key", log = {})
+        val c = ClaudeAiClient(httpClient = OkHttpClient.Builder().addInterceptor(failing).build(), transport = AiTransport.Direct("test-key"), log = {})
         val outcome = c.generateRoutine(payload) as AiOutcome.Failure
         assertNull(outcome.usage)
     }

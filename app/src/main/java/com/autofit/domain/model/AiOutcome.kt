@@ -12,6 +12,10 @@ enum class AiFailureReason {
     TIMEOUT,
     RATE_LIMITED,
     AUTH,
+    /** Signed in, but not on the closed-beta tester list (proxy 403 not_a_tester). */
+    NOT_A_TESTER,
+    /** This month's AI budget is used up (proxy 429 monthly_limit). Upstream rate limits stay [RATE_LIMITED]. */
+    MONTHLY_LIMIT,
     SERVER,
     INVALID_RESPONSE,
     HALLUCINATED_EXERCISE,
