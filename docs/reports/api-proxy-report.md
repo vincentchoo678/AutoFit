@@ -2,7 +2,7 @@
 
 stacked on: spec/queue-profile-today-polish (333a4e3, queue-only commit on top of master 9eb76c6)
 
-## 1. Plan (plan-review: yes, waiting for the owner's "go")
+## 1. Plan (plan-review: yes; owner "go" 24 Nov 19:00: Q1 A, Q2 A, Q3 A (owner sets up hello@autofitmy.com forwarding in Cloudflare Email Routing), Q4 key at deploy)
 
 ### 1.1 What the code does today (survey the spec asks for)
 - `BuildConfig.CLAUDE_API_KEY` is read in ONE place: `data/ai/ClaudeAiClient.kt:50` (constructor default). It is compiled in by

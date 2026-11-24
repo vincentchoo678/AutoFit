@@ -1,0 +1,22 @@
+# AutoFit API proxy (api-proxy spec §1). NO secrets in this file: the Anthropic key is a Worker secret
+# (`npx wrangler secret put ANTHROPIC_API_KEY`). See README.md for the deploy checklist.
+name = "autofit-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# api.autofitmy.com as a Worker custom domain (created on deploy; the zone autofitmy.com is in the same account).
+routes = [{ pattern = "api.autofitmy.com", custom_domain = true }]
+
+# Paste the ids printed by `npx wrangler kv namespace create TESTERS` / `USAGE` (README step 3).
+kv_namespaces = [
+  { binding = "TESTERS", id = "REPLACE_WITH_TESTERS_NAMESPACE_ID" },
+  { binding = "USAGE", id = "REPLACE_WITH_USAGE_NAMESPACE_ID" }
+]
+
+[vars]
+# Public Firebase project id (same as app/google-services.json): the token's aud and iss are checked against it.
+FIREBASE_PROJECT_ID = "autofit-88888"
+# The two model strings in app/src/main/java/com/autofit/data/ai/ClaudeAiClient.kt. Update together when the owner changes them.
+ALLOWED_MODELS = "claude-sonnet-5,claude-haiku-4-5-20251001"
+MONTHLY_CALL_LIMIT = "60"
+MONTHLY_INPUT_TOKEN_LIMIT = "600000"

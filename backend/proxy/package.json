@@ -1,0 +1,19 @@
+{
+  "name": "autofit-proxy",
+  "private": true,
+  "type": "module",
+  "description": "AutoFit API proxy: forwards the app's Claude requests with a server-side key (api-proxy spec).",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.167.0"
+  }
+}
