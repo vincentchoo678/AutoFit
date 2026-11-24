@@ -45,7 +45,9 @@ import com.autofit.presentation.common.ui.PrimaryButton
 import com.autofit.presentation.common.ui.SecondaryButton
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.theme.AutoFitTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.autofit.domain.auth.AuthError
 
 const val PRIVACY_URL = "https://autofitmy.com/privacy"
 const val TERMS_URL = "https://autofitmy.com/terms"
@@ -95,7 +97,14 @@ private fun AuthScreen(vm: AuthViewModel, googleIdToken: GoogleIdTokenSource) {
             onGoogle = {
                 if (activity != null) scope.launch {
                     vm.onGoogleStarted()
-                    vm.onGoogleResult(googleIdToken(activity))
+                    val result = try {
+                        googleIdToken(activity)
+                    } catch (e: CancellationException) {
+                        // Rotation while the picker is open cancels this scope: reset busy so the buttons work again.
+                        vm.onGoogleResult(AuthResult.Failure(AuthError.CANCELLED))
+                        throw e
+                    }
+                    vm.onGoogleResult(result)
                 }
             },
             onEmailChange = vm::onEmailChange,
@@ -197,8 +206,8 @@ fun CreateAccountContent(
                 modifier = Modifier.testTag(TestTags.CREATE_PASSWORD_RULE)
             )
         }
-        // The policy line already says it; avoid printing the same sentence twice.
-        Messages(state.error.takeUnless { state.passwordRuleError && it == authErrorText(com.autofit.domain.auth.AuthError.WEAK_PASSWORD) }, state.info)
+        // Firebase's policy error shows its plain message here (addendum A1); the local check only turns the rule red.
+        Messages(state.error, state.info)
         PrimaryButton("Create account", onCreate, Modifier.testTag(TestTags.CREATE_SUBMIT), enabled = !state.busy)
         TextAction(
             "I already have an account",

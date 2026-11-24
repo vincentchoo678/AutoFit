@@ -91,7 +91,7 @@ class VerifyEmailViewModelTest {
         val vm = VerifyEmailViewModel(repo)
         vm.checkVerified()
         runCurrent()
-        assertEquals("You're offline. Connect once to sign in.", vm.state.value.message)
+        assertEquals("You're offline. Try again when you're connected.", vm.state.value.message)
     }
 
     @Test fun signOut_returnsToSignIn() = runTest(main.dispatcher) {

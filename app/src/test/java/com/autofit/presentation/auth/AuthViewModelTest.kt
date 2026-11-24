@@ -48,6 +48,32 @@ class AuthViewModelTest {
         assertFalse(s.busy)
     }
 
+    @Test fun createAccount_ok_evenIfTheFirstVerificationEmailFails_showsNoError() {
+        // The Verify screen has Resend, so a failed first send is not an error on Create account.
+        repo.verificationResult = AuthResult.Failure(AuthError.UNKNOWN)
+        vm.showCreateAccount()
+        fill("sam@example.com", "abcdefg1")
+        vm.createAccount()
+        assertNull(s.error)
+        assertTrue(repo.state.value is AuthState.SignedIn)
+    }
+
+    @Test fun passwordIsClearedAfterSuccess() {
+        fill("sam@example.com", "abcdefg1")
+        vm.signIn()
+        assertEquals("", s.password)
+        vm.showCreateAccount()
+        fill("new@example.com", "abcdefg1")
+        vm.createAccount()
+        assertEquals("", s.password)
+    }
+
+    @Test fun google_unavailable_saysUseEmail() {
+        vm.onGoogleResult(AuthResult.Failure(AuthError.GOOGLE_UNAVAILABLE))
+        assertEquals("Google sign-in isn't available on this phone. Use your email instead.", s.error)
+        assertFalse(s.busy)
+    }
+
     @Test fun createAccount_firebasePolicyError_mapsToThePlainMessage() {
         repo.createResult = AuthResult.Failure(AuthError.WEAK_PASSWORD)
         vm.showCreateAccount()

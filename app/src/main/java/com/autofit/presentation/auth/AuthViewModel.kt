@@ -60,7 +60,7 @@ class AuthViewModel(
         when {
             !looksLikeEmail(email) -> fail(AuthError.INVALID_EMAIL)
             s.password.isEmpty() -> fail(AuthError.INVALID_CREDENTIALS)
-            else -> run {
+            else -> launchBusy {
                 when (val result = repo.signInWithEmail(email, s.password)) {
                     is AuthResult.Success -> clearPassword()
                     is AuthResult.Failure -> fail(result.error)
@@ -76,7 +76,7 @@ class AuthViewModel(
             !looksLikeEmail(email) -> fail(AuthError.INVALID_EMAIL)
             // Local copy of the Firebase policy: explain the rule before any network call.
             !meetsPasswordPolicy(s.password) -> _state.update { it.copy(passwordRuleError = true, error = null) }
-            else -> run {
+            else -> launchBusy {
                 when (val result = repo.createAccount(email, s.password)) {
                     // The gate now shows Verify your email; send the link straight away (Resend is there if this fails).
                     is AuthResult.Success -> {
@@ -92,7 +92,7 @@ class AuthViewModel(
     fun forgotPassword() {
         val email = _state.value.email.trim()
         if (!looksLikeEmail(email)) return fail(AuthError.INVALID_EMAIL)
-        run {
+        launchBusy {
             val result = repo.sendPasswordReset(email)
             val error = (result as? AuthResult.Failure)?.error
             if (error == AuthError.OFFLINE || error == AuthError.TOO_MANY_ATTEMPTS) fail(error)
@@ -109,7 +109,7 @@ class AuthViewModel(
                 _state.update { it.copy(busy = false) }
                 fail(result.error)
             }
-            is AuthResult.Success -> run {
+            is AuthResult.Success -> launchBusy {
                 (repo.signInWithGoogle(result.value) as? AuthResult.Failure)?.let { fail(it.error) }
             }
         }
@@ -121,7 +121,7 @@ class AuthViewModel(
 
     // Double taps are prevented by the screen (buttons are disabled while busy), not here: the Google flow is already
     // busy when its token arrives.
-    private fun run(block: suspend () -> Unit) {
+    private fun launchBusy(block: suspend () -> Unit) {
         _state.update { it.copy(busy = true, error = null, info = null) }
         viewModelScope.launch {
             try {

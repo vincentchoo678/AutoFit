@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +26,10 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autofit.domain.auth.AuthError
+import com.autofit.domain.auth.AuthResult
 import com.autofit.presentation.common.TestTags
+import kotlinx.coroutines.CancellationException
 import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.theme.AutoFitTheme
@@ -39,7 +42,16 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
 
     // Google accounts: Firebase wants a fresh Google sign-in before deleting, so open the account picker again.
     LaunchedEffect(state.reauth) {
-        if (state.reauth == ReauthKind.GOOGLE && activity != null) vm.onGoogleReauthResult(googleIdToken(activity))
+        if (state.reauth == ReauthKind.GOOGLE && activity != null) {
+            val result = try {
+                googleIdToken(activity)
+            } catch (e: CancellationException) {
+                // Rotation or leaving the screen: drop the step instead of leaving it half-done (Delete starts it again).
+                vm.onGoogleReauthResult(AuthResult.Failure(AuthError.CANCELLED))
+                throw e
+            }
+            vm.onGoogleReauthResult(result)
+        }
     }
 
     AccountCard(state, onSignOut = vm::askSignOut, onDelete = vm::askDelete)
@@ -87,7 +99,8 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
     }
 
     if (state.reauth == ReauthKind.PASSWORD) {
-        var password by rememberSaveable { mutableStateOf("") }
+        // remember, not rememberSaveable: a password must not go into the saved-instance-state Bundle.
+        var password by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = vm::dismiss,
             containerColor = AutoFitTheme.colors.Surface,

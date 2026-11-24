@@ -8,7 +8,8 @@ import com.autofit.domain.common.AutoFitConstants
  */
 fun meetsPasswordPolicy(password: String): Boolean =
     password.length >= AutoFitConstants.PASSWORD_MIN_LENGTH &&
-        (!AutoFitConstants.PASSWORD_REQUIRES_DIGIT || password.any { it.isDigit() })
+        // ASCII digits only: Firebase's "numeric character" rule may not accept other scripts' digits.
+        (!AutoFitConstants.PASSWORD_REQUIRES_DIGIT || password.any { it in '0'..'9' })
 
 /** Basic shape check only (something@something.something, no spaces); Firebase decides the rest. */
 fun looksLikeEmail(email: String): Boolean = EMAIL_SHAPE.matches(email.trim())

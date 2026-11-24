@@ -25,5 +25,6 @@ private fun codeToError(errorCode: String?): AuthError = when (errorCode) {
     "ERROR_TOO_MANY_REQUESTS" -> AuthError.TOO_MANY_ATTEMPTS
     "ERROR_REQUIRES_RECENT_LOGIN" -> AuthError.RECENT_LOGIN_REQUIRED
     "ERROR_NETWORK_REQUEST_FAILED" -> AuthError.OFFLINE
+    "ERROR_USER_MISMATCH" -> AuthError.WRONG_ACCOUNT
     else -> AuthError.UNKNOWN
 }

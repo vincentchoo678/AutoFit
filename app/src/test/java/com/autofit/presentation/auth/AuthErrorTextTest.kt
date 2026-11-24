@@ -19,6 +19,19 @@ class AuthErrorTextTest {
         assertEquals("Sign-in didn't work. Try again.", authErrorText(AuthError.UNKNOWN))
     }
 
+    @Test fun googleOnlyErrors() {
+        assertEquals("That's a different Google account. Pick the one you signed in with.", authErrorText(AuthError.WRONG_ACCOUNT))
+        assertEquals("Google sign-in isn't available on this phone. Use your email instead.", authErrorText(AuthError.GOOGLE_UNAVAILABLE))
+    }
+
+    @Test fun signedInScreens_useTheirOwnWording() {
+        assertEquals("You're offline. Try again when you're connected.", accountErrorText(AuthError.OFFLINE))
+        assertEquals("That password is wrong.", accountErrorText(AuthError.INVALID_CREDENTIALS))
+        assertEquals("That didn't work. Try again.", accountErrorText(AuthError.UNKNOWN))
+        assertEquals(authErrorText(AuthError.TOO_MANY_ATTEMPTS), accountErrorText(AuthError.TOO_MANY_ATTEMPTS))
+        assertNull(accountErrorText(AuthError.CANCELLED))
+    }
+
     @Test fun cancelled_showsNothing() = assertNull(authErrorText(AuthError.CANCELLED))
 
     @Test fun recentLogin_isHandledByTheReauthStep_notText() = assertNull(authErrorText(AuthError.RECENT_LOGIN_REQUIRED))

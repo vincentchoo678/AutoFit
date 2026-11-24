@@ -57,7 +57,8 @@ class AccountViewModel(
         viewModelScope.launch { repo.signOut() }
     }
 
-    fun askDelete() = _state.update { it.copy(deleteDialog = DeleteDialogState(), error = null) }
+    // Resets any earlier re-auth step, so a retry after a failed Google re-auth opens the account picker again.
+    fun askDelete() = _state.update { it.copy(deleteDialog = DeleteDialogState(), reauth = null, error = null) }
 
     fun setEraseLocalData(erase: Boolean) = _state.update { s -> s.copy(deleteDialog = s.deleteDialog?.copy(eraseLocalData = erase)) }
 
@@ -74,7 +75,8 @@ class AccountViewModel(
         viewModelScope.launch {
             when (val result = repo.reauthenticateWithPassword(password)) {
                 is AuthResult.Success -> deleteNow()
-                is AuthResult.Failure -> _state.update { it.copy(busy = false, error = authErrorText(result.error)) }
+                // Stays on the password step so the user can try again.
+                is AuthResult.Failure -> _state.update { it.copy(busy = false, error = accountErrorText(result.error)) }
             }
         }
     }
@@ -82,19 +84,22 @@ class AccountViewModel(
     fun onGoogleReauthResult(result: AuthResult<String>) {
         when (result) {
             is AuthResult.Failure ->
-                if (result.error == AuthError.CANCELLED) dismiss()
-                else _state.update { it.copy(busy = false, error = authErrorText(result.error)) }
+                if (result.error == AuthError.CANCELLED) dismiss() else googleReauthFailed(result.error)
             is AuthResult.Success -> {
                 busy()
                 viewModelScope.launch {
                     when (val r = repo.reauthenticateWithGoogle(result.value)) {
                         is AuthResult.Success -> deleteNow()
-                        is AuthResult.Failure -> _state.update { it.copy(busy = false, error = authErrorText(r.error)) }
+                        is AuthResult.Failure -> googleReauthFailed(r.error)
                     }
                 }
             }
         }
     }
+
+    // There is no dialog for the Google step, so leave it (reauth = null): the card shows the message and the next
+    // Delete tap starts the Google flow again.
+    private fun googleReauthFailed(error: AuthError) = _state.update { it.copy(busy = false, reauth = null, error = accountErrorText(error)) }
 
     private fun delete() {
         busy()
@@ -112,8 +117,9 @@ class AccountViewModel(
                 AuthError.RECENT_LOGIN_REQUIRED -> _state.update { s ->
                     s.copy(busy = false, error = null, reauth = if (s.user?.isPasswordAccount == true) ReauthKind.PASSWORD else ReauthKind.GOOGLE)
                 }
-                AuthError.UNKNOWN -> _state.update { it.copy(busy = false, error = DELETE_FAILED_TEXT) }
-                else -> _state.update { it.copy(busy = false, error = authErrorText(result.error)) }
+                AuthError.OFFLINE, AuthError.TOO_MANY_ATTEMPTS -> _state.update { it.copy(busy = false, reauth = null, error = accountErrorText(result.error)) }
+                // Anything else (expired session, disabled user, unknown): one plain delete message.
+                else -> _state.update { it.copy(busy = false, reauth = null, error = DELETE_FAILED_TEXT) }
             }
         }
     }

@@ -74,7 +74,7 @@ class AccountViewModelTest {
         v.setEraseLocalData(true)
         v.confirmDelete()
         assertEquals(0, eraser.erased)
-        assertEquals("You're offline. Connect once to sign in.", v.state.value.error)
+        assertEquals("You're offline. Try again when you're connected.", v.state.value.error)
     }
 
     @Test fun delete_unknownFailure_saysDeleteDidNotWork() {
@@ -111,7 +111,7 @@ class AccountViewModelTest {
         v.confirmDelete()
         v.reauthWithPassword("nope")
         assertEquals(ReauthKind.PASSWORD, v.state.value.reauth)
-        assertEquals("Email or password is wrong.", v.state.value.error)
+        assertEquals("That password is wrong.", v.state.value.error)
         assertEquals(listOf("delete", "reauthPassword"), repo.calls)
     }
 
@@ -125,6 +125,63 @@ class AccountViewModelTest {
         v.onGoogleReauthResult(AuthResult.Success("token-2"))
         assertEquals(listOf("delete", "reauthGoogle:token-2", "delete"), repo.calls)
         assertFalse(repo.state.value is AuthState.SignedIn)
+    }
+
+    @Test fun recentLogin_googleFails_showsTheMessage_andTheNextDeleteStartsGoogleAgain() {
+        val repo = FakeAuthRepository(FakeAuthRepository.GOOGLE_USER)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        val v = vm(repo)
+        v.askDelete()
+        v.setEraseLocalData(true)
+        v.confirmDelete()
+        v.onGoogleReauthResult(AuthResult.Failure(AuthError.OFFLINE))
+        assertNull("the Google step is left so the card can show the message", v.state.value.reauth)
+        assertEquals("You're offline. Try again when you're connected.", v.state.value.error)
+        assertEquals(0, eraser.erased)
+
+        v.askDelete()
+        assertNull(v.state.value.error)
+        v.confirmDelete()
+        assertEquals(ReauthKind.GOOGLE, v.state.value.reauth)
+    }
+
+    @Test fun recentLogin_wrongGoogleAccount() {
+        val repo = FakeAuthRepository(FakeAuthRepository.GOOGLE_USER)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        repo.reauthResult = AuthResult.Failure(AuthError.WRONG_ACCOUNT)
+        val v = vm(repo)
+        v.askDelete()
+        v.confirmDelete()
+        v.onGoogleReauthResult(AuthResult.Success("other-account"))
+        assertEquals(WRONG_ACCOUNT_TEXT, v.state.value.error)
+        assertNull(v.state.value.reauth)
+        assertEquals(listOf("delete", "reauthGoogle:other-account"), repo.calls)
+    }
+
+    @Test fun recentLogin_google_keepsTheEraseChoice() {
+        val repo = FakeAuthRepository(FakeAuthRepository.GOOGLE_USER)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        val v = vm(repo)
+        v.askDelete()
+        v.setEraseLocalData(true)
+        v.confirmDelete()
+        v.onGoogleReauthResult(AuthResult.Success("token-2"))
+        assertEquals(1, eraser.erased)
+    }
+
+    @Test fun reauthOk_butSecondDeleteFails_neverErases() {
+        val repo = FakeAuthRepository(FakeAuthRepository.PASSWORD_USER)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        repo.deleteResults += AuthResult.Failure(AuthError.UNKNOWN)
+        val v = vm(repo)
+        v.askDelete()
+        v.setEraseLocalData(true)
+        v.confirmDelete()
+        v.reauthWithPassword("abcdefg1")
+        assertEquals(0, eraser.erased)
+        assertEquals(DELETE_FAILED_TEXT, v.state.value.error)
+        assertNull(v.state.value.reauth)
     }
 
     @Test fun recentLogin_googleCancelled_cancelsQuietly() {

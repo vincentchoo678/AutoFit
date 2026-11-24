@@ -98,7 +98,7 @@ class AutoFitApplication : Application() {
     }
 
     val authRepository: com.autofit.domain.auth.AuthRepository by lazy {
-        val firebase = com.autofit.data.auth.FirebaseAuthRepository()
+        val firebase = com.autofit.data.auth.FirebaseAuthRepository(clearGoogleCredentialState = { googleSignInLauncher.clearState(this) })
         fakeAuthSwitch?.let { com.autofit.data.auth.DebugSwitchingAuthRepository(firebase, it) } ?: firebase
     }
 

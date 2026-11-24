@@ -14,7 +14,7 @@ Before ANY Maestro call:
    AutoFit_Fresh". Do not work around it with raw adb input.
 
 Work:
-- Write `maestro/<spec-name>.yaml` (appId com.autofit) with `tags: [spec, <spec-name>]` (add `smoke` only if the spec says so).
+- Write `maestro/<spec-name>.yaml` (appId com.autofitmy; google-signin addendum A3) with `tags: [spec, <spec-name>]` (add `smoke` only if the spec says so).
   Header comment: the checklist it covers and any agreed deviation.
 - Reuse the shared subflows in `maestro/common/` (`runFlow: common/<file>.yaml` with `env:`) for setup instead of re-writing taps;
   if a setup step is missing there and is clearly reusable, add it as a new subflow.

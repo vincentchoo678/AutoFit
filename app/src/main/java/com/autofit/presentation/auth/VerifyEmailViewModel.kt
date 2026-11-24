@@ -51,7 +51,7 @@ class VerifyEmailViewModel(private val repo: AuthRepository) : ViewModel() {
                     _state.update { it.copy(busy = false, message = RESENT_TEXT) }
                     startCooldown()
                 }
-                is AuthResult.Failure -> _state.update { it.copy(busy = false, message = authErrorText(result.error)) }
+                is AuthResult.Failure -> _state.update { it.copy(busy = false, message = accountErrorText(result.error)) }
             }
         }
     }
@@ -61,7 +61,7 @@ class VerifyEmailViewModel(private val repo: AuthRepository) : ViewModel() {
         viewModelScope.launch {
             val message = when (val result = repo.reloadUser()) {
                 is AuthResult.Success -> if (result.value.emailVerified) null else NOT_VERIFIED_YET_TEXT
-                is AuthResult.Failure -> authErrorText(result.error)
+                is AuthResult.Failure -> accountErrorText(result.error)
             }
             _state.update { it.copy(busy = false, message = message) }
         }

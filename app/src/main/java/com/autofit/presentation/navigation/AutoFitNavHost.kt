@@ -76,6 +76,9 @@ import com.autofit.presentation.workout.WorkoutScreen
 import com.autofit.presentation.workout.WorkoutSummaryScreen
 import com.autofit.presentation.workout.WorkoutSummaryViewModel
 import com.autofit.presentation.workout.WorkoutViewModel
+import com.autofit.domain.auth.AuthState
+import com.autofit.domain.auth.StartDestination
+import com.autofit.domain.auth.decideStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -529,7 +532,13 @@ fun AutoFitNavHost(
                 CenteredSpinner()
             } else {
                 LaunchedEffect(state is ProfileLoadState.Missing) {
-                    val target = if (state is ProfileLoadState.Missing) AutoFitRoutes.PROFILE else AutoFitRoutes.TODAY
+                    // google-signin: the same start decision the tests pin (domain/auth/AuthGate.kt). Sign in and Verify your
+                    // email never reach this point: AuthGateHost shows them before this NavHost exists.
+                    val auth = application.authRepository.currentUser()?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut
+                    val target = when (decideStart(auth, hasProfile = state !is ProfileLoadState.Missing)) {
+                        StartDestination.PROFILE -> AutoFitRoutes.PROFILE
+                        StartDestination.TODAY, StartDestination.SIGN_IN, StartDestination.VERIFY_EMAIL -> AutoFitRoutes.TODAY
+                    }
                     navController.navigate(target) {
                         // Clearing the gate means system back from first-run setup exits the app.
                         popUpTo(AutoFitRoutes.GATE) { inclusive = true }

@@ -132,7 +132,8 @@ class SignInFlowTest {
         compose.onNodeWithTag(TestTags.VERIFY_MESSAGE).assertIsDisplayed()
         compose.onNodeWithText(APP_TEXT).assertDoesNotExist()
 
-        // Verified (the debug switch stands in for clicking the link), then "I've verified": the app opens.
+        // Verified (the debug switch stands in for clicking the link): the gate opens the app as soon as the state says so.
+        // (The reload behind "I've verified" is Firebase's; the view model side is in VerifyEmailViewModelTest.)
         switch.setEmailVerified(true)
         compose.waitForIdle()
         compose.onNodeWithText(APP_TEXT).assertIsDisplayed()

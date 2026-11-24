@@ -31,6 +31,10 @@ enum class AuthError {
     INVALID_EMAIL,
     TOO_MANY_ATTEMPTS,
     RECENT_LOGIN_REQUIRED,
+    /** Re-auth picked a different Google account than the signed-in one. */
+    WRONG_ACCOUNT,
+    /** No Google sign-in on this phone (no Play services provider, no account): retrying cannot help. */
+    GOOGLE_UNAVAILABLE,
     UNKNOWN
 }
 
