@@ -17,3 +17,4 @@
 2026-11-24 13:20 | google-signin | SHIP spec/google-signin (stacked on master) | unit 1697 (+91), androidTest ✓, maestro ✓, review FINDINGS fixed (r2, opus) | SHIP
 2026-11-24 18:12 | google-signin | SHIP spec/google-signin (stacked on master) | unit 1697, maestro 18/18 from signed-out (gate + open-profile flow fixes, c21936d), review FINDINGS fixed (r2) | SHIP
 2026-11-24 19:41 | api-proxy | SHIP spec/api-proxy (stacked on spec/queue-profile-today-polish) | unit 1728 (+31), vitest 47, androidTest ✓ (SmokeTest 57/57), maestro ✓ partial (3 smoke PASS; smoke-history killed by low memory), review FINDINGS fixed (r2, opus) | SHIP
+2026-11-24 22:40 | profile-today-polish | SHIP spec/profile-today-polish (stacked on spec/api-proxy) | unit 1747 (+19), androidTest ✓ (7/7), maestro ✓ (spec + 2 touched + smoke 12/12), review CLEAN | SHIP
