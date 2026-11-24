@@ -377,6 +377,7 @@ object AutoFitConstants {
     /** Swap answer: one name and a short reason. */
     const val AI_MAX_TOKENS_SWAP = 4096
     /** A full multi-day routine as JSON needs far more room than a swap answer. */
+    // The API proxy refuses max_tokens above 8192 (backend/proxy/src/validate.ts MAX_TOKENS_LIMIT): raise both together.
     const val AI_MAX_TOKENS_ROUTINE = 8192
 
     /** Debug-only AI evaluation: generations per fixed profile (12 profiles x 3 = 36 paid calls, more with repairs). */

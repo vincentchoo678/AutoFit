@@ -1,8 +1,8 @@
 // AutoFit API proxy (api-proxy spec §1): checks who is calling and what they send, then forwards the SAME request to
 // Anthropic with the server-side key. No AI logic, no maths, no stored data beyond per-user monthly counters.
 import type { JWTVerifyGetKey } from 'jose';
-import { GOOGLE_JWKS_URL, cachedRemoteKeys, verifyFirebaseToken } from './auth';
-import { addUsage, budgetExceeded, checkBody, monthKey, parseAllowedModels, parseLimit, parseUsage } from './validate';
+import { GOOGLE_JWKS_URL, KeyFetchError, cachedRemoteKeys, verifyFirebaseToken, type VerifiedUser } from './auth';
+import { MAX_BODY_BYTES, addUsage, budgetExceeded, checkBody, monthKey, parseAllowedModels, parseLimit, parseUsage } from './validate';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -62,18 +62,37 @@ export function createHandler(deps: Deps) {
     const route = 'POST /v1/messages';
     const auth = request.headers.get('authorization') ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length).trim() : '';
-    const user = token ? await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID, deps.getKey) : null;
+    let user: VerifiedUser | null = null;
+    try {
+      user = token ? await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID, deps.getKey) : null;
+    } catch (e) {
+      // Still fails closed (nothing is forwarded); 503 tells the app it is a server problem, not a bad sign-in.
+      logLine({ route, status: 503, stage: e instanceof KeyFetchError ? 'google_keys' : 'auth' });
+      return jsonError(503, 'auth_unavailable');
+    }
     if (user === null) {
       logLine({ route, status: 401 });
       return jsonError(401, 'token_invalid');
     }
     const tag = await uidTag(user.uid);
 
-    if ((await env.TESTERS.get(user.email)) === null) {
+    let tester: string | null;
+    try {
+      tester = await env.TESTERS.get(user.email);
+    } catch {
+      logLine({ route, status: 503, uid: tag, stage: 'testers_get' });
+      return jsonError(503, 'storage_unavailable');
+    }
+    if (tester === null) {
       logLine({ route, status: 403, uid: tag });
       return jsonError(403, 'not_a_tester');
     }
 
+    // Refuse an oversized body before reading it; checkBody still measures the real bytes.
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
+      logLine({ route, status: 400, uid: tag });
+      return jsonError(400, 'request_not_allowed');
+    }
     const raw = await request.text();
     if (!checkBody(raw, parseAllowedModels(env.ALLOWED_MODELS))) {
       logLine({ route, status: 400, uid: tag });
@@ -81,7 +100,15 @@ export function createHandler(deps: Deps) {
     }
 
     const key = monthKey(user.uid, deps.now());
-    const used = parseUsage(await env.USAGE.get(key));
+    let storedUsage: string | null;
+    try {
+      storedUsage = await env.USAGE.get(key);
+    } catch {
+      logLine({ route, status: 503, uid: tag, stage: 'usage_get' });
+      return jsonError(503, 'storage_unavailable');
+    }
+    const used = parseUsage(storedUsage);
+    if (storedUsage !== null && used === null) logLine({ route, uid: tag, stage: 'usage_unreadable' }); // counted from zero again
     const limits = {
       calls: parseLimit(env.MONTHLY_CALL_LIMIT, DEFAULT_CALL_LIMIT),
       inputTokens: parseLimit(env.MONTHLY_INPUT_TOKEN_LIMIT, DEFAULT_INPUT_TOKEN_LIMIT),
@@ -92,23 +119,31 @@ export function createHandler(deps: Deps) {
     }
 
     let upstream: Response;
+    let replyBody: string;
     try {
       upstream = await deps.fetchUpstream(ANTHROPIC_URL, {
         method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': ANTHROPIC_VERSION, 'content-type': 'application/json' },
         body: raw,
       });
+      replyBody = await upstream.text();
     } catch {
       logLine({ route, status: 502, uid: tag });
       return jsonError(502, 'upstream_unreachable');
     }
-    const replyBody = await upstream.text();
 
-    // Count only replies Anthropic billed: a successful one that reports usage.
-    const billed = upstream.ok ? usageFrom(replyBody) : null;
-    if (billed !== null) {
-      // KV is eventually consistent, so two parallel calls can overshoot slightly; accepted in the spec.
-      await env.USAGE.put(key, JSON.stringify(addUsage(used, billed.input, billed.output)));
+    // Every successful reply counts as one call, with its tokens when Anthropic reports them.
+    let billed: { input: number; output: number } | null = null;
+    if (upstream.ok) {
+      billed = usageFrom(replyBody);
+      if (billed === null) logLine({ route, uid: tag, stage: 'usage_missing' });
+      try {
+        // KV is eventually consistent, so two parallel calls can overshoot slightly; accepted in the spec.
+        await env.USAGE.put(key, JSON.stringify(addUsage(used, billed?.input ?? 0, billed?.output ?? 0)));
+      } catch {
+        // The reply is already paid for: hand it to the user and log the missed count rather than throw it away.
+        logLine({ route, uid: tag, stage: 'usage_put' });
+      }
     }
     logLine({ route, status: upstream.status, uid: tag, input: billed?.input, output: billed?.output });
 

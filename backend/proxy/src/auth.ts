@@ -6,6 +6,9 @@ export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/j
 /** Used only when Google sends no max-age. */
 const DEFAULT_KEY_CACHE_SECONDS = 3600;
 
+/** Google's keys could not be fetched: the proxy answers 503 (not 401), so the app does not tell the user to sign in again. */
+export class KeyFetchError extends Error {}
+
 export interface VerifiedUser {
   uid: string;
   /** Lower-case, matching the TESTERS keys. */
@@ -24,9 +27,15 @@ export function cachedRemoteKeys(
   let cache: { getKey: JWTVerifyGetKey; expiresAt: number } | null = null;
   return async (header, token) => {
     if (cache === null || nowMs() >= cache.expiresAt) {
-      const res = await fetchFn(url);
-      if (!res.ok) throw new Error(`key fetch failed: ${res.status}`);
-      const jwks = (await res.json()) as JSONWebKeySet;
+      let res: Response;
+      let jwks: JSONWebKeySet;
+      try {
+        res = await fetchFn(url);
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        jwks = (await res.json()) as JSONWebKeySet;
+      } catch (e) {
+        throw new KeyFetchError(`key fetch failed: ${e instanceof Error ? e.message : 'unknown'}`);
+      }
       const maxAge = parseMaxAge(res.headers.get('cache-control')) ?? DEFAULT_KEY_CACHE_SECONDS;
       cache = { getKey: createLocalJWKSet(jwks), expiresAt: nowMs() + maxAge * 1000 };
     }
@@ -35,8 +44,9 @@ export function cachedRemoteKeys(
 }
 
 /**
- * The user behind a Firebase ID token, or null for ANY problem: bad signature, not RS256, wrong aud or iss, expired,
- * empty sub, missing email or an unverified email. The caller answers null with 401 token_invalid.
+ * The user behind a Firebase ID token, or null for ANY problem with the token: bad signature, not RS256, wrong aud or iss,
+ * expired, empty sub, missing email or an unverified email. The caller answers null with 401 token_invalid. Throws
+ * [KeyFetchError] when Google's keys are unavailable (still no access: the caller answers 503).
  */
 export async function verifyFirebaseToken(
   token: string,
@@ -55,7 +65,8 @@ export async function verifyFirebaseToken(
     if (typeof email !== 'string' || email.length === 0) return null;
     if (emailVerified !== true) return null;
     return { uid: sub, email: email.toLowerCase() };
-  } catch {
+  } catch (e) {
+    if (e instanceof KeyFetchError) throw e;
     return null;
   }
 }

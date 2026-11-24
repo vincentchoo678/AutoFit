@@ -2,7 +2,7 @@
 
 /** Largest request body the proxy forwards. The app's routine request is far smaller. */
 export const MAX_BODY_BYTES = 200 * 1024;
-/** Same ceiling as the app's largest request; stops a stolen token from asking for huge replies. */
+/** Equal to AutoFitConstants.AI_MAX_TOKENS_ROUTINE (the app's largest request); raise both together. */
 export const MAX_TOKENS_LIMIT = 8192;
 
 export interface Usage {

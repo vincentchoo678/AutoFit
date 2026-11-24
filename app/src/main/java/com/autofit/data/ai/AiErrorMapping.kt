@@ -29,6 +29,9 @@ fun mapHttpError(code: Int, body: String?): AiFailureReason = when (code to prox
     else -> mapHttpStatus(code)
 }
 
+/** The proxy's own "bad or expired token" answer: the only 401 worth one token refresh (an Anthropic 401 is not). */
+fun isProxyTokenInvalid(code: Int, body: String?): Boolean = code == 401 && proxyErrorCode(body) == "token_invalid"
+
 private fun proxyErrorCode(body: String?): String? {
     if (body.isNullOrBlank()) return null
     return try {

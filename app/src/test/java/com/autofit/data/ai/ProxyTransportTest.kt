@@ -5,6 +5,8 @@ import com.autofit.data.ai.dto.ExerciseSwapRequestPayload
 import com.autofit.data.ai.dto.ProfileMetadataDto
 import com.autofit.data.ai.dto.RoutineGenerationRequestPayload
 import com.autofit.data.ai.prompt.ROUTINE_PROMPT_EXAMPLE_JSON
+import com.autofit.domain.auth.AuthError
+import com.autofit.domain.auth.AuthResult
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
 import kotlinx.coroutines.runBlocking
@@ -19,7 +21,9 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,12 +48,20 @@ class ProxyTransportTest {
         }
     }
 
-    /** Records every token request so the forced refresh is visible. Null = signed out. */
-    private class FakeTokens(private vararg val tokens: String?) {
+    /**
+     * Records every token request so the forced refresh is visible. Answers in order: a String is a token, null is signed out,
+     * an [AuthError] is that failure. Asking more often than scripted fails loudly.
+     */
+    private class FakeTokens(private vararg val answers: Any?) {
         val calls = mutableListOf<Boolean>()
-        suspend fun get(forceRefresh: Boolean): String? {
+        suspend fun get(forceRefresh: Boolean): AuthResult<String> {
             calls += forceRefresh
-            return tokens.getOrNull(calls.size - 1)
+            check(calls.size <= answers.size) { "token asked ${calls.size} times, scripted ${answers.size}" }
+            return when (val a = answers[calls.size - 1]) {
+                is String -> AuthResult.Success(a)
+                is AuthError -> AuthResult.Failure(a)
+                else -> AuthResult.Failure(AuthError.UNKNOWN) // what FirebaseAuthRepository returns when signed out
+            }
         }
     }
 
@@ -159,6 +171,65 @@ class ProxyTransportTest {
         assertEquals(1, http.requests.size)
     }
 
+    @Test fun offlineWhileRefreshingTheToken_isNetwork_notSignInAgain() = runBlocking {
+        val http = ScriptedHttp(listOf(proxyError(401, "token_invalid")))
+        val outcome = proxyClient(http, FakeTokens("old", AuthError.OFFLINE)).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.NETWORK, outcome.reason)
+        assertEquals(1, http.requests.size)
+    }
+
+    @Test fun offlineBeforeTheFirstCall_isNetwork_andNoCall() = runBlocking {
+        val http = ScriptedHttp(emptyList())
+        val outcome = proxyClient(http, FakeTokens(AuthError.OFFLINE)).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.NETWORK, outcome.reason)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test fun anUpstream401WithoutTokenInvalid_isNotRetried() = runBlocking {
+        // Anthropic's own 401 (a bad Worker secret) is passed through unchanged; a fresh user token cannot fix it.
+        val http = ScriptedHttp(listOf(401 to "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\"}}"))
+        val tokens = FakeTokens("t")
+        val outcome = proxyClient(http, tokens).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.AUTH, outcome.reason)
+        assertEquals(1, http.requests.size)
+        assertEquals(listOf(false), tokens.calls)
+    }
+
+    @Test fun theRetrysOwnAnswerIsWhatCounts_notATester() = runBlocking {
+        val http = ScriptedHttp(listOf(proxyError(401, "token_invalid"), proxyError(403, "not_a_tester")))
+        val outcome = proxyClient(http, FakeTokens("old", "fresh")).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.NOT_A_TESTER, outcome.reason)
+    }
+
+    @Test fun theRetryFailingOnTheNetwork_isNetwork() = runBlocking {
+        var calls = 0
+        val http = Interceptor { chain ->
+            calls++
+            if (calls == 1) {
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(401).message("x")
+                    .body("{\"error\":\"token_invalid\"}".toResponseBody("application/json".toMediaType())).build()
+            } else {
+                throw java.net.UnknownHostException("offline")
+            }
+        }
+        val outcome = ClaudeAiClient(
+            httpClient = OkHttpClient.Builder().addInterceptor(http).build(),
+            transport = AiTransport.Proxy("https://proxy.test", FakeTokens("old", "fresh")::get),
+            log = {}
+        ).generateRoutine(payload) as AiOutcome.Failure
+        assertEquals(AiFailureReason.NETWORK, outcome.reason)
+        assertEquals(2, calls)
+    }
+
+    @Test fun cancellationWhileGettingTheToken_propagates() {
+        val client = ClaudeAiClient(
+            httpClient = OkHttpClient.Builder().addInterceptor(ScriptedHttp(emptyList())).build(),
+            transport = AiTransport.Proxy("https://proxy.test") { throw CancellationException("screen closed") },
+            log = {}
+        )
+        assertThrows(CancellationException::class.java) { runBlocking { client.generateRoutine(payload) } }
+    }
+
     @Test fun notATester_isItsOwnReason() = runBlocking {
         val outcome = proxyClient(ScriptedHttp(listOf(proxyError(403, "not_a_tester"))), FakeTokens("t"))
             .generateRoutine(payload) as AiOutcome.Failure
@@ -191,9 +262,16 @@ class ProxyTransportTest {
         assertEquals(AiFailureReason.RATE_LIMITED, mapHttpError(429, "{\"error\":\"not_a_tester\"}"))
     }
 
+    @Test fun isProxyTokenInvalid_onlyForThe401WithTheProxyCode() {
+        assertTrue(isProxyTokenInvalid(401, "{\"error\":\"token_invalid\"}"))
+        assertEquals(false, isProxyTokenInvalid(401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\"}}"))
+        assertEquals(false, isProxyTokenInvalid(403, "{\"error\":\"token_invalid\"}"))
+        assertEquals(false, isProxyTokenInvalid(401, null))
+    }
+
     // --- which transport a build uses (spec §2) ---
 
-    private val noToken: suspend (Boolean) -> String? = { null }
+    private val noToken: suspend (Boolean) -> AuthResult<String> = { AuthResult.Failure(AuthError.UNKNOWN) }
 
     @Test fun releaseBuild_alwaysUsesTheProxy_evenIfAKeyAndTheFlagWereSet() {
         val t = selectAiTransport(isDebug = false, useDirectKey = true, apiKey = "sk-ant-x", baseUrl = "https://api.autofitmy.com", idToken = noToken)

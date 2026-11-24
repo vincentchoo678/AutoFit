@@ -63,7 +63,7 @@ data class EvalRow(
     }
 }
 
-/** [stoppedReason]: null when every generation ran; else AUTH / RATE_LIMITED / CANCELLED. */
+/** [stoppedReason]: null when every generation ran; else AUTH / RATE_LIMITED / NOT_A_TESTER / MONTHLY_LIMIT / CANCELLED. */
 data class EvalResult(val rows: List<EvalRow>, val plannedGenerations: Int, val stoppedReason: String? = null)
 
 /** Writes the run's CSV + summary (data layer, debug only). Returns the base file name, e.g. `ai_eval_20261113_1405`. */

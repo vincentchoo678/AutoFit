@@ -10,10 +10,13 @@ import com.autofit.data.ai.prompt.buildRoutineSchema
 import com.autofit.data.ai.prompt.buildRoutineSystemPrompt
 import com.autofit.data.ai.prompt.buildRoutineUserMessage
 import android.util.Log
+import com.autofit.domain.auth.AuthError
+import com.autofit.domain.auth.AuthResult
 import com.autofit.domain.model.AiFailureReason
 import com.autofit.domain.model.AiOutcome
 import com.autofit.domain.model.AiUsage
 import com.autofit.domain.common.AutoFitConstants
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -131,14 +134,22 @@ class ClaudeAiClient(
             }
 
             val bodyText = requestBodyJson.toString()
-            val firstRequest = buildRequest(bodyText, forceRefresh = false) ?: return@withContext notSignedIn()
+            val firstRequest = when (val built = buildRequest(bodyText, forceRefresh = false)) {
+                is Built.Ready -> built.request
+                is Built.NoToken -> return@withContext built.failure
+            }
             var startNanos = System.nanoTime()
             val firstResponse = httpClient.newCall(firstRequest).execute()
-            val finalResponse = if (firstResponse.code == 401 && transport is AiTransport.Proxy) {
+            val retryWithFreshToken = transport is AiTransport.Proxy &&
+                isProxyTokenInvalid(firstResponse.code, firstResponse.peekBody(PEEK_BYTES).string())
+            val finalResponse = if (retryWithFreshToken) {
                 // The ID token can expire between Firebase's own refreshes: fetch a fresh one and try ONCE more (spec §2).
                 firstResponse.close()
-                log("HTTP 401 from the proxy: retrying once with a refreshed sign-in token")
-                val retry = buildRequest(bodyText, forceRefresh = true) ?: return@withContext notSignedIn()
+                log("HTTP 401 token_invalid from the proxy: retrying once with a refreshed sign-in token")
+                val retry = when (val built = buildRequest(bodyText, forceRefresh = true)) {
+                    is Built.Ready -> built.request
+                    is Built.NoToken -> return@withContext built.failure
+                }
                 startNanos = System.nanoTime()
                 httpClient.newCall(retry).execute()
             } else {
@@ -209,6 +220,8 @@ class ClaudeAiClient(
             // reserved for "well-formed JSON, unknown exercise name" (that
             // check happens one layer up, after this returns Success).
             AiOutcome.Failure(AiFailureReason.INVALID_RESPONSE, "Malformed JSON from Cloud AI: ${e.message}", usage = timedUsage(null))
+        } catch (e: CancellationException) {
+            throw e // a cancelled screen stays cancelled; it must not turn into an UNKNOWN failure
         } catch (e: Exception) {
             log("AI request failed: ${e.javaClass.simpleName}: ${e.message}")
             AiOutcome.Failure(AiFailureReason.UNKNOWN, e.javaClass.simpleName)
@@ -217,27 +230,37 @@ class ClaudeAiClient(
 
     /**
      * The same body for both transports; only the URL and the credential differ. Proxy mode sends the Firebase ID token and
-     * never an API key. Null when the proxy needs a token and there is none (signed out): the caller then makes no call.
+     * never an API key. [Built.NoToken] when the proxy needs a token and there is none: the caller then makes no call.
      */
-    private suspend fun buildRequest(bodyText: String, forceRefresh: Boolean): Request? {
+    private suspend fun buildRequest(bodyText: String, forceRefresh: Boolean): Built {
         val builder = Request.Builder()
         when (transport) {
             is AiTransport.Direct -> builder.url(ANTHROPIC_MESSAGES_URL).addHeader("x-api-key", transport.apiKey)
-            is AiTransport.Proxy -> {
-                val token = transport.idToken(forceRefresh) ?: return null
-                builder.url(transport.baseUrl.trimEnd('/') + PROXY_MESSAGES_PATH).addHeader("Authorization", "Bearer $token")
+            is AiTransport.Proxy -> when (val token = transport.idToken(forceRefresh)) {
+                is AuthResult.Success ->
+                    builder.url(transport.baseUrl.trimEnd('/') + PROXY_MESSAGES_PATH).addHeader("Authorization", "Bearer ${token.value}")
+                is AuthResult.Failure -> return Built.NoToken(noTokenFailure(token.error))
             }
         }
-        return builder
-            .addHeader("anthropic-version", ANTHROPIC_API_VERSION)
-            .addHeader("content-type", "application/json")
-            .post(bodyText.toRequestBody("application/json".toMediaType()))
-            .build()
+        return Built.Ready(
+            builder
+                .addHeader("anthropic-version", ANTHROPIC_API_VERSION)
+                .addHeader("content-type", "application/json")
+                .post(bodyText.toRequestBody("application/json".toMediaType()))
+                .build()
+        )
     }
 
-    private fun notSignedIn(): AiOutcome.Failure {
-        log("No sign-in token: AI request not sent")
-        return AiOutcome.Failure(AiFailureReason.AUTH, "Not signed in")
+    private sealed interface Built {
+        data class Ready(val request: Request) : Built
+        data class NoToken(val failure: AiOutcome.Failure) : Built
+    }
+
+    /** Offline while fetching the token is a network problem, not a sign-in problem; anything else means sign in again. */
+    private fun noTokenFailure(error: AuthError): AiOutcome.Failure {
+        log("No sign-in token (${error.name}): AI request not sent")
+        val reason = if (error == AuthError.OFFLINE) AiFailureReason.NETWORK else AiFailureReason.AUTH
+        return AiOutcome.Failure(reason, "No sign-in token: ${error.name}")
     }
 
     /** DEBUG-only diagnostics. Logs response data only: never the key, request headers or request body. */
@@ -312,6 +335,8 @@ class ClaudeAiClient(
     companion object {
         private const val TAG = "ClaudeAiClient"
         private const val ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+        /** Enough of a 401 body to read the proxy's `{"error":"token_invalid"}` without consuming it. */
+        private const val PEEK_BYTES = 1024L
         /** Appended to BuildConfig.AI_BASE_URL (the Cloudflare Worker, backend/proxy). */
         private const val PROXY_MESSAGES_PATH = "/v1/messages"
 

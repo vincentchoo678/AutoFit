@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { KeyFetchError } from '../src/auth';
 import { createHandler, type Env } from '../src/index';
 import { FakeKv, PROJECT, goodClaims, makeKeys, type TestKeys } from './helpers';
 
@@ -159,6 +160,61 @@ describe('POST /v1/messages', () => {
     expect((await post(await keys.sign(goodClaims()))).status).toBe(200);
   });
 
+  it('an unreadable usage record is logged and counted from zero again (documented fail-open; the spend limit is the ceiling)', async () => {
+    await usage.put('uid-123:2026-11', '{oops');
+    expect((await post(await keys.sign(goodClaims()))).status).toBe(200);
+    expect(JSON.parse(usage.data.get('uid-123:2026-11')!)).toEqual({ input: 1000, output: 200, calls: 1 });
+    expect(logs.join('\n')).toContain('usage_unreadable');
+  });
+
+  it('a successful reply without a usage block still counts one call', async () => {
+    upstreamReply = () => new Response('{"content":[]}', { status: 200 });
+    expect((await post(await keys.sign(goodClaims()))).status).toBe(200);
+    expect(JSON.parse(usage.data.get('uid-123:2026-11')!)).toEqual({ input: 0, output: 0, calls: 1 });
+    expect(logs.join('\n')).toContain('usage_missing');
+  });
+
+  it('503 auth_unavailable when Google keys cannot be fetched, nothing forwarded', async () => {
+    const h = createHandler({
+      getKey: async () => {
+        throw new KeyFetchError('down');
+      },
+      fetchUpstream: async () => {
+        throw new Error('must not be called');
+      },
+      now: () => now,
+      log: (line) => logs.push(line),
+    });
+    const res = await h.fetch(
+      new Request(URL_MSG, { method: 'POST', headers: { authorization: `Bearer ${await keys.sign(goodClaims())}` }, body: appBody }),
+      env,
+    );
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'auth_unavailable' });
+  });
+
+  it('503 storage_unavailable when KV cannot be read, nothing forwarded', async () => {
+    const broken = { get: async () => { throw new Error('kv down'); }, put: async () => {} };
+    env.TESTERS = broken;
+    expect((await post(await keys.sign(goodClaims()))).status).toBe(503);
+    env.TESTERS = testers;
+    env.USAGE = broken;
+    expect((await post(await keys.sign(goodClaims()))).status).toBe(503);
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it('a failed usage write still returns the paid reply, and logs it', async () => {
+    env.USAGE = { get: async () => null, put: async () => { throw new Error('kv down'); } };
+    const res = await post(await keys.sign(goodClaims()));
+    expect(res.status).toBe(200);
+    expect(logs.join('\n')).toContain('usage_put');
+  });
+
+  it('502 when the upstream body cannot be read', async () => {
+    upstreamReply = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw new TypeError('reset'); } }) as unknown as Response;
+    expect((await post(await keys.sign(goodClaims()))).status).toBe(502);
+  });
+
   it('502 when upstream cannot be reached', async () => {
     upstreamReply = () => {
       throw new TypeError('network down');
@@ -167,13 +223,17 @@ describe('POST /v1/messages', () => {
     expect(res.status).toBe(502);
   });
 
-  it('never logs bodies, tokens, emails, the uid or the key', async () => {
+  it('never logs bodies, tokens, emails, the uid or the key, on any path', async () => {
     const token = await keys.sign(goodClaims());
-    await post(token);
-    await post(null);
+    await post(token); // 200
+    await post(null); // 401
+    await post(await keys.sign(goodClaims({ email: 'stranger@example.com' }))); // 403
+    await post(token, '{oops'); // 400
+    await usage.put('uid-123:2026-11', JSON.stringify({ input: 0, output: 0, calls: 60 }));
+    await post(token); // 429
     const all = logs.join('\n');
     expect(logs.length).toBeGreaterThan(0);
-    for (const secret of [token, 'tester@example.com', 'Tester@Example.com', 'uid-123', 'sk-test-secret', '"messages"']) {
+    for (const secret of [token, 'tester@example.com', 'Tester@Example.com', 'stranger@example.com', 'uid-123', 'sk-test-secret', '"messages"']) {
       expect(all).not.toContain(secret);
     }
     expect(all).toContain('"status":200');

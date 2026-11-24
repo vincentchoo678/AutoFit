@@ -208,7 +208,7 @@ class AutoFitApplication : Application() {
 
     // --- Cloud AI layer ---
     // api-proxy spec §2: the proxy with the user's Firebase ID token, unless a debug build opts into the direct key
-    // (USE_DIRECT_KEY=true in local.properties). No token (signed out, debug fake user) means no call.
+    // (USE_DIRECT_KEY=true in local.properties). No token (signed out, offline refresh, debug fake user) means no call.
     private val aiClient by lazy {
         ClaudeAiClient(
             transport = com.autofit.data.ai.selectAiTransport(
@@ -216,9 +216,7 @@ class AutoFitApplication : Application() {
                 useDirectKey = BuildConfig.USE_DIRECT_KEY,
                 apiKey = BuildConfig.CLAUDE_API_KEY,
                 baseUrl = BuildConfig.AI_BASE_URL,
-                idToken = { forceRefresh ->
-                    (authRepository.idToken(forceRefresh) as? com.autofit.domain.auth.AuthResult.Success)?.value
-                }
+                idToken = { forceRefresh -> authRepository.idToken(forceRefresh) }
             )
         )
     }
