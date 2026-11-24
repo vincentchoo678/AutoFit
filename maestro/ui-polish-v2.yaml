@@ -17,7 +17,7 @@
 tags:
   - spec
   - ui-polish-v2
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 - runFlow:

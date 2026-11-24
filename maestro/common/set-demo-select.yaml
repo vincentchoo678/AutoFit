@@ -1,5 +1,5 @@
 # Helper for common/set-demo.yaml (one selection pass): Profile -> Settings -> tap demo_<SCENARIO> -> back to Today.
-appId: com.autofit
+appId: com.autofitmy
 ---
 - tapOn:
     id: "nav_profile"

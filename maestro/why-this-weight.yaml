@@ -12,7 +12,7 @@
 tags:
   - spec
   - why-this-weight
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 

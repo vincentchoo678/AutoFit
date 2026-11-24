@@ -6,7 +6,7 @@
 tags:
   - smoke
   - settings
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 - tapOn:

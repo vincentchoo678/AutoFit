@@ -1,7 +1,7 @@
 # Subflow: set the training experience on the profile. env LEVEL = new | some | returning | consistent.
 # Always chooses "Keep current routine" on the change dialog: "Regenerate" would call the billed AI.
 # Ends on Today. Assumes the app is on a main tab (run common/launch-today.yaml first).
-appId: com.autofit
+appId: com.autofitmy
 ---
 - tapOn:
     id: "nav_profile"

@@ -10,7 +10,7 @@
 tags:
   - spec
   - done-as-planned
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 - runFlow:

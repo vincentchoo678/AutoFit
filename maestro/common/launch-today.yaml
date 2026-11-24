@@ -1,7 +1,7 @@
 # Subflow: launch the app and land on Today with no unfinished workout open.
 # Never clearState: starts from whatever data the emulator already holds. Discards a leftover unfinished workout
 # (test emulator only) so later steps start clean.
-appId: com.autofit
+appId: com.autofitmy
 ---
 # Network back on first: a flow that failed while offline (swap journey) must not leave airplane mode on.
 # Portrait first too: a failed rotation flow must not leave the screen landscape.
@@ -9,6 +9,24 @@ appId: com.autofit
 - setOrientation: PORTRAIT
 - launchApp
 - waitForAnimationToEnd
+# google-signin: a debug build starts at the sign-in gate when nobody is signed in. Leave a Verify your email screen
+# left behind by a failed run, then use the debug fake test user (no Google or Firebase call).
+- runFlow:
+    when:
+      visible:
+        id: "verify_sign_out"
+    commands:
+      - tapOn:
+          id: "verify_sign_out"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible:
+        id: "signin_debug_fake_user"
+    commands:
+      - tapOn:
+          id: "signin_debug_fake_user"
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Today"
     timeout: 20000

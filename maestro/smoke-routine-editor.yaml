@@ -10,7 +10,7 @@
 tags:
   - smoke
   - routine
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 - tapOn:

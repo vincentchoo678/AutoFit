@@ -5,7 +5,7 @@
 tags:
   - smoke
   - readiness
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
 - runFlow:

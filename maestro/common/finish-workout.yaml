@@ -1,6 +1,6 @@
 # Subflow: finish the open workout and stop on the "Workout complete" summary. Taps the effort chip for exercise 1 if
 # the sheet asks for it. The caller asserts the summary, then taps "Done" to return to Today.
-appId: com.autofit
+appId: com.autofitmy
 ---
 - tapOn:
     id: "workout_ex_1_effort_good"

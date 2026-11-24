@@ -16,7 +16,7 @@ param([long]$Seed = (Get-Random -Minimum 1 -Maximum 1000000))
 
 $ErrorActionPreference = 'Continue'   # 'Stop' only after the device lookup (see lib\AutoFitDevice.ps1)
 . (Join-Path $PSScriptRoot 'lib\AutoFitDevice.ps1')
-$pkg = 'com.autofit'
+$pkg = 'com.autofitmy'
 $root = Split-Path -Parent $PSScriptRoot
 
 # Safety gate: AutoFit_Fresh by AVD name, never Pixel_8 (checked again by name, defence in depth).

@@ -5,7 +5,7 @@
    powershell -ExecutionPolicy Bypass -File scripts\release-smoke.ps1
    powershell -ExecutionPolicy Bypass -File scripts\release-smoke.ps1 -ReplaceDebugOnFresh
 
- Debug and release share applicationId com.autofit, so a signed release cannot install over a debug install
+ Debug and release share applicationId com.autofitmy, so a signed release cannot install over a debug install
  (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Only with -ReplaceDebugOnFresh does the script uninstall the app, and only on
  AutoFit_Fresh. Writes docs\reports\release-smoke-<stamp>.md and .png. Never prints signing passwords.
 #>
@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'lib\AutoFitDevice.ps1')
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
-$pkg = 'com.autofit'
+$pkg = 'com.autofitmy'
 
 # 1. Build and check the signature
 & (Join-Path $root 'gradlew.bat') assembleRelease
@@ -57,7 +57,7 @@ Write-Host "Installed release on $TestAvd ($serial)" -ForegroundColor Cyan
 
 # 3. Launch and check
 & $adb -s $serial logcat -b all -c | Out-Null
-$start = (& $adb -s $serial shell am start -W -n 'com.autofit/.MainActivity' 2>&1 | Out-String)
+$start = (& $adb -s $serial shell am start -W -n 'com.autofitmy/com.autofit.MainActivity' 2>&1 | Out-String)
 $total = 'n/a'
 if ($start -match 'TotalTime:\s*(\d+)') { $total = $Matches[1] }
 Start-Sleep -Seconds 8
@@ -93,7 +93,7 @@ Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm'). AVD: $TestAvd, API $api. Overall: 
 - Signature: $($cert.Trim())
 - Cold start TotalTime: $total ms ($(Mark $startOk))
 - Process alive 8 s after launch: $(Mark $pidOk) (pid '$appPid')
-- No com.autofit line in logcat -b crash: $(Mark $crashOk)
+- No com.autofitmy line in logcat -b crash: $(Mark $crashOk)
 - Screenshot: release-smoke-$stamp.png
 
 Crash lines:
@@ -105,5 +105,5 @@ $crashBlock
 if ($overall -eq 'PASS') { Write-Host "RELEASE SMOKE: PASS (start $total ms)" -ForegroundColor Green }
 else { Write-Host 'RELEASE SMOKE: FAIL (see the report)' -ForegroundColor Red }
 Write-Host "Report: docs\reports\release-smoke-$stamp.md"
-Write-Host 'Reminder: AutoFit_Fresh now has the RELEASE build. fresh-test.ps1 needs the debug build back (debug-signed); if its install fails, uninstall com.autofit on AutoFit_Fresh only.' -ForegroundColor Yellow
+Write-Host 'Reminder: AutoFit_Fresh now has the RELEASE build. fresh-test.ps1 needs the debug build back (debug-signed); if its install fails, uninstall com.autofitmy on AutoFit_Fresh only.' -ForegroundColor Yellow
 if ($overall -ne 'PASS') { exit 1 }

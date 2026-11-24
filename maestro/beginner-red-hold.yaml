@@ -19,7 +19,7 @@
 tags:
   - spec
   - beginner-red-hold
-appId: com.autofit
+appId: com.autofitmy
 env:
   EXERCISE: "Machine Chest Press"
 ---

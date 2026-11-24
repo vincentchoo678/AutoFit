@@ -3,7 +3,7 @@
 # The chip tap sometimes did not register (the stored scenario kept its old value; smoke-readiness-matrix 23 Nov). So the chip is
 # scrolled fully into view and centred before the tap, and the result is checked on Today's "Demo mode: <Scenario>" banner (the chip
 # itself exposes no selected state). If the banner is wrong, the selection is done once more; the caller's own asserts then decide.
-appId: com.autofit
+appId: com.autofitmy
 ---
 - runFlow:
     file: set-demo-select.yaml

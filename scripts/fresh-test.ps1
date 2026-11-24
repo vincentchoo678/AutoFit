@@ -37,7 +37,7 @@ foreach ($apk in @($appApk, $testApk)) {
     if (-not (Test-Path $apk)) { Stop-AutoFit "APK missing: $apk (run without -NoBuild)." }
     $r = (& $adb -s $serial install -r $apk 2>&1 | Out-String)
     if ($r -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
-        Stop-AutoFit "a differently signed build (the release from release-smoke) is on $TestAvd. Uninstall it there only: adb -s $serial uninstall com.autofit"
+        Stop-AutoFit "a differently signed build (the release from release-smoke) is on $TestAvd. Uninstall it there only: adb -s $serial uninstall com.autofitmy"
     }
     if ($r -notmatch 'Success') { Write-Host $r; Stop-AutoFit "install failed: $(Split-Path -Leaf $apk)" }
     Write-Host "Installed $(Split-Path -Leaf $apk)"
@@ -60,7 +60,7 @@ New-Item -ItemType Directory -Force $runDir | Out-Null
 $log = Join-Path $runDir ('{0}-{1}.txt' -f (Get-Date -Format 'yyyy-MM-dd_HHmm'), $label)
 
 Write-Host "Running: am instrument -w $($filter -join ' ')" -ForegroundColor Cyan
-$out = @(& $adb -s $serial shell am instrument -w @filter 'com.autofit.test/androidx.test.runner.AndroidJUnitRunner' 2>&1 |
+$out = @(& $adb -s $serial shell am instrument -w @filter 'com.autofitmy.test/androidx.test.runner.AndroidJUnitRunner' 2>&1 |
     ForEach-Object { $line = "$_"; Write-Host $line; $line })
 $header = @(
     '# AutoFit instrumented run',

@@ -18,8 +18,8 @@ param([string]$Avd = 'AutoFit_Fresh')
 
 $ErrorActionPreference = 'Continue'   # 'Stop' only after the device lookup (see lib\AutoFitDevice.ps1)
 . (Join-Path $PSScriptRoot 'lib\AutoFitDevice.ps1')
-$pkg = 'com.autofit'
-$activity = 'com.autofit/.MainActivity'   # launcher activity from AndroidManifest.xml
+$pkg = 'com.autofitmy'
+$activity = 'com.autofitmy/com.autofit.MainActivity'   # applicationId com.autofitmy; the class stays in namespace com.autofit
 $root = Split-Path -Parent $PSScriptRoot
 
 $adb = Get-AdbPath
