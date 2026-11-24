@@ -1,5 +1,10 @@
 package com.autofit.presentation.today
 
+import com.autofit.presentation.common.ui.TintCard
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import android.content.res.Configuration
 import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.presentation.common.format.plural
@@ -220,7 +225,7 @@ fun TodayContent(
         if (state.profileNeedsInfo) ProfileQuestionCard(state.missingAge, state.missingActivity, onSaveProfileAnswers)
         ReadinessSection(state, onOpenReadiness, onConnectHeartRate, onCheckIn)
         UpNextSection(state, onStartWorkout, onChooseAnotherDay)
-        TextAction("Start an empty workout", onClick = onStartEmptyWorkout, modifier = Modifier.testTag(TestTags.TODAY_START_EMPTY))
+        TextAction("Start an empty workout", onClick = onStartEmptyWorkout, modifier = Modifier.testTag(TestTags.TODAY_START_EMPTY), showChevron = true)
         state.errorMessage?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
         state.week?.let { WeekSection(it, state.streakWeeks, state.cardioDoneMin, state.cardioPlannedMin) }
         InsightsSection(state.insights)
@@ -310,7 +315,7 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
                 com.autofit.presentation.common.ui.CheckInChips(selected = a.checkIn, onSelect = onCheckIn, onToday = true)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction("See details", onClick = onOpen)
+                TextAction("See details", onClick = onOpen, showChevron = true)
                 if (state.healthConnect == HealthConnectAvailability.PermissionsNotGranted) {
                     TextAction("Connect heart rate", onClick = onConnect)
                 }
@@ -321,19 +326,21 @@ private fun ReadinessSection(state: TodayUiState, onOpen: () -> Unit, onConnect:
 
 @Composable
 private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnother: () -> Unit) {
-    InkCard(Modifier.testTag(TestTags.TODAY_UPNEXT)) {
-        Text("Up next", style = MaterialTheme.typography.labelSmall, color = AutoFitTheme.colors.InkCardCaption)
+    // Light theme: tinted card surface instead of solid black, so it no longer outweighs the readiness card (profile-today-polish §2.3).
+    val c = upNextColors(AutoFitTheme.colors)
+    TintCard(c.card, c.border, Modifier.testTag(TestTags.TODAY_UPNEXT)) {
+        Text("Up next", style = MaterialTheme.typography.labelSmall, color = c.caption)
         val next = state.upNext
         if (next == null) {
-            Text("No routine yet", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitTheme.colors.OnInkCard, modifier = Modifier.padding(top = 4.dp))
-            TextAction("Build one", color = AutoFitTheme.colors.OnInkCard, onClick = onChooseAnother)
-            return@InkCard
+            Text("No routine yet", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = c.title, modifier = Modifier.padding(top = 4.dp))
+            TextAction("Build one", color = c.title, onClick = onChooseAnother)
+            return@TintCard
         }
-        Text(next.day.dayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = AutoFitTheme.colors.OnInkCard, modifier = Modifier.padding(top = 4.dp))
+        Text(next.day.dayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = c.title, modifier = Modifier.padding(top = 4.dp))
         Text(
             next.exerciseSummary,
             style = MaterialTheme.typography.bodyMedium,
-            color = AutoFitTheme.colors.OnInkCardSecondary,
+            color = c.secondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp)
@@ -341,16 +348,16 @@ private fun UpNextSection(state: TodayUiState, onStart: () -> Unit, onChooseAnot
         Text(
             exerciseAndSetCount(next.exerciseCount, next.setCount),
             style = MaterialTheme.typography.labelSmall,
-            color = AutoFitTheme.colors.InkCardCaption,
+            color = c.caption,
             modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
         )
         Button(
             onClick = onStart,
             shape = RoundedCornerShape(25.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AutoFitTheme.colors.OnInkCard, contentColor = AutoFitTheme.colors.InkCard),
+            colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.onButton),
             modifier = Modifier.fillMaxWidth().height(50.dp).testTag(TestTags.TODAY_START_UPNEXT)
         ) { Text("Start workout", style = MaterialTheme.typography.labelLarge) }
-        TextAction("Choose another day", color = AutoFitTheme.colors.OnInkCard, onClick = onChooseAnother)
+        TextAction("Choose another day", color = c.title, onClick = onChooseAnother, showChevron = true)
     }
 }
 
@@ -398,13 +405,16 @@ private fun InsightsSection(insights: List<Insight>) {
     if (insights.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         insights.forEach { insight ->
+            // A small highlight card with an icon by kind, not a bullet list (profile-today-polish §2.3). Text unchanged.
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(8.dp).clip(CircleShape)
-                            .background(if (insight is Insight.DeloadDue) AutoFitTheme.colors.Fatigued else AutoFitTheme.colors.Ink)
+                    Icon(
+                        insightIcon(insightIconKind(insight)),
+                        contentDescription = null,
+                        tint = if (insight is Insight.DeloadDue) AutoFitTheme.colors.Fatigued else AutoFitTheme.colors.Ink,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Text(insightText(insight), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+                    Text(insightText(insight), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                 }
             }
         }
@@ -537,4 +547,10 @@ private fun TodayFreshInstallPreview() {
             ZoneId.of("UTC"), {}, {}, {}, {}, {}, {}, {}, {}
         )
     }
+}
+
+private fun insightIcon(kind: InsightIconKind): ImageVector = when (kind) {
+    InsightIconKind.TREND_UP -> Icons.AutoMirrored.Filled.TrendingUp
+    InsightIconKind.GOAL -> Icons.Filled.CheckCircle
+    InsightIconKind.TIP -> Icons.Outlined.Lightbulb
 }

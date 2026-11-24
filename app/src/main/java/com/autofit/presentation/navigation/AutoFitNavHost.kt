@@ -88,6 +88,7 @@ private object AutoFitRoutes {
     const val HISTORY = "history"
     const val PROFILE_HUB = "profile_hub"
     const val HOW_AI = "how_ai"
+    const val ACCOUNT = "account"
     const val MEASUREMENTS = "measurements"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
@@ -341,6 +342,10 @@ fun AutoFitNavHost(
             val viewModel: ProfileHubViewModel = viewModel(
                 factory = ProfileHubViewModel.Factory(application.profileRepository, application.rhrDataSource)
             )
+            val accountVm: com.autofit.presentation.auth.AccountViewModel = viewModel(
+                factory = com.autofit.presentation.auth.AccountViewModel.Factory(application.authRepository, application.localDataEraser)
+            )
+            val accountState by accountVm.state.collectAsStateWithLifecycle()
             ProfileHubScreen(
                 viewModel = viewModel,
                 onEditProfile = { navController.navigate(AutoFitRoutes.PROFILE) },
@@ -350,12 +355,19 @@ fun AutoFitNavHost(
                 onOpenLibrary = { navController.navigate(AutoFitRoutes.LIBRARY) },
                 onOpenSettings = { navController.navigate(AutoFitRoutes.SETTINGS) },
                 onOpenImport = { navController.navigate(AutoFitRoutes.IMPORT) },
-                accountSection = {
-                    val accountVm: com.autofit.presentation.auth.AccountViewModel = viewModel(
-                        factory = com.autofit.presentation.auth.AccountViewModel.Factory(application.authRepository, application.localDataEraser)
-                    )
-                    com.autofit.presentation.auth.AccountSection(accountVm, application.googleSignInLauncher::getIdToken)
-                }
+                user = accountState.user,
+                onOpenAccount = { navController.navigate(AutoFitRoutes.ACCOUNT) },
+                onSignOut = accountVm::askSignOut,
+                accountDialogs = { com.autofit.presentation.auth.AccountDialogs(accountVm, application.googleSignInLauncher::getIdToken) }
+            )
+        }
+
+        composable(AutoFitRoutes.ACCOUNT) {
+            val accountVm: com.autofit.presentation.auth.AccountViewModel = viewModel(
+                factory = com.autofit.presentation.auth.AccountViewModel.Factory(application.authRepository, application.localDataEraser)
+            )
+            com.autofit.presentation.auth.AccountScreen(
+                accountVm, application.googleSignInLauncher::getIdToken, onBack = { navController.popBackStack() }
             )
         }
 
@@ -866,10 +878,10 @@ fun AutoFitNavHost(
     }
 }
 
-/** Bar visible on the four tab roots plus Workout detail, Exercise progress and How AutoFit uses AI. */
+/** Bar visible on the four tab roots plus Workout detail, Exercise progress, How AutoFit uses AI and Account. */
 private fun showsBottomBar(route: String?): Boolean = when (route?.substringBefore('?')?.substringBefore('/')) {
     AutoFitRoutes.TODAY, AutoFitRoutes.ROUTINE_SELECTION, AutoFitRoutes.HISTORY, AutoFitRoutes.PROFILE_HUB,
-    AutoFitRoutes.HOW_AI, AutoFitRoutes.WORKOUT_DETAIL, AutoFitRoutes.EXERCISE_PROGRESS -> true
+    AutoFitRoutes.HOW_AI, AutoFitRoutes.ACCOUNT, AutoFitRoutes.WORKOUT_DETAIL, AutoFitRoutes.EXERCISE_PROGRESS -> true
     else -> false
 }
 
@@ -888,7 +900,7 @@ private fun tabPopRoute(tab: MainTab): String =
 private fun tabForRoute(route: String?): MainTab = when (route?.substringBefore('?')?.substringBefore('/')) {
     AutoFitRoutes.ROUTINE_SELECTION -> MainTab.ROUTINE
     AutoFitRoutes.HISTORY, AutoFitRoutes.WORKOUT_DETAIL, AutoFitRoutes.EXERCISE_PROGRESS -> MainTab.HISTORY
-    AutoFitRoutes.PROFILE_HUB, AutoFitRoutes.HOW_AI -> MainTab.PROFILE
+    AutoFitRoutes.PROFILE_HUB, AutoFitRoutes.HOW_AI, AutoFitRoutes.ACCOUNT -> MainTab.PROFILE
     else -> MainTab.TODAY
 }
 

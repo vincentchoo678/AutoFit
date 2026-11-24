@@ -16,7 +16,7 @@ import com.autofit.domain.auth.AuthResult
 import com.autofit.domain.auth.AuthState
 import com.autofit.domain.auth.AuthUser
 import com.autofit.domain.auth.LocalDataEraser
-import com.autofit.presentation.auth.AccountSection
+import com.autofit.presentation.auth.AccountScreen
 import com.autofit.presentation.auth.AccountViewModel
 import com.autofit.presentation.common.TestTags
 import com.autofit.presentation.theme.AutoFitTheme
@@ -27,7 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
-/** Profile hub > Account on a device (spec §2): Delete account dialog, erase unchecked by default, with the debug fake user. */
+/** Profile > Account screen on a device (google-signin spec §2; profile-today-polish §2.2 moved it to its own screen): Delete account dialog, erase unchecked by default, with the debug fake user. */
 class AccountSectionTest {
 
     @get:Rule val compose = createComposeRule()
@@ -56,7 +56,7 @@ class AccountSectionTest {
     private fun launch() {
         val vm = AccountViewModel(DebugSwitchingAuthRepository(NoAccount, switch), LocalDataEraser { erased++ })
         compose.setContent {
-            AutoFitTheme { AccountSection(vm, googleIdToken = { AuthResult.Failure(AuthError.CANCELLED) }) }
+            AutoFitTheme { AccountScreen(vm, googleIdToken = { AuthResult.Failure(AuthError.CANCELLED) }, onBack = {}) }
         }
     }
 

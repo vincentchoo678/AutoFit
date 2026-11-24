@@ -30,13 +30,16 @@ import com.autofit.domain.auth.AuthError
 import com.autofit.domain.auth.AuthResult
 import com.autofit.presentation.common.TestTags
 import kotlinx.coroutines.CancellationException
-import com.autofit.presentation.common.ui.AppCard
 import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.theme.AutoFitTheme
 
-/** Profile hub > Account (spec §2): name, email, Sign out, Delete account, and the re-auth step (addendum A5). */
+/**
+ * The account dialogs (google-signin spec §2 + addendum A5): Sign out confirm, Delete account, and the re-auth step. Shown by both
+ * places that offer these actions (profile-today-polish §2.1/§2.2): the Profile hub (Sign out) and the Account screen. Unchanged
+ * behaviour; only moved out of the old Account card.
+ */
 @Composable
-fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
+fun AccountDialogs(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
     val state by vm.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
 
@@ -53,8 +56,6 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
             vm.onGoogleReauthResult(result)
         }
     }
-
-    AccountCard(state, onSignOut = vm::askSignOut, onDelete = vm::askDelete)
 
     if (state.confirmSignOut) {
         AlertDialog(
@@ -133,32 +134,6 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
     }
 }
 
-@Composable
-fun AccountCard(state: AccountUiState, onSignOut: () -> Unit, onDelete: () -> Unit) {
-    val user = state.user ?: return
-    AppCard {
-        Text("Account", style = MaterialTheme.typography.titleMedium)
-        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            user.displayName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Text(
-                user.email.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = AutoFitTheme.colors.TextSecondary,
-                modifier = Modifier.testTag(TestTags.ACCOUNT_EMAIL)
-            )
-            if (state.reauth == null) {
-                state.error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = AutoFitTheme.colors.Fatigued, modifier = Modifier.testTag(TestTags.ACCOUNT_ERROR))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextAction("Sign out", onSignOut, Modifier.testTag(TestTags.ACCOUNT_SIGN_OUT), enabled = !state.busy)
-            TextAction("Delete account", onDelete, Modifier.testTag(TestTags.ACCOUNT_DELETE), enabled = !state.busy, color = AutoFitTheme.colors.Fatigued)
-        }
-    }
-}
-
 // A dialog is its own window, so the root testTagsAsResourceId flag does not reach it (same as Sheet.kt): set it per node.
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun Modifier.dialogTag(tag: String): Modifier = semantics { testTagsAsResourceId = true }.testTag(tag)
+internal fun Modifier.dialogTag(tag: String): Modifier = semantics { testTagsAsResourceId = true }.testTag(tag)

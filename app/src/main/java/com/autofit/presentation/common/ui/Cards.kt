@@ -75,6 +75,11 @@ fun FlagCard(level: ReadinessLevel, modifier: Modifier = Modifier, content: @Com
 fun InkCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     CardBox(AutoFitTheme.colors.InkCard, modifier, content, AutoFitTheme.colors.InkCardBorder)
 
+/** Same shape and padding as the other cards, in the caller's colours (Today's Up next card, profile-today-polish §2.3). */
+@Composable
+fun TintCard(background: Color, border: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    CardBox(background, modifier, content, border)
+
 @Preview(showBackground = true)
 @Composable
 private fun CardsPreview() {

@@ -1,5 +1,10 @@
 package com.autofit.presentation.common.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -88,13 +93,21 @@ fun TextAction(
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 36.dp),
+        // With the chevron it reads as a link-style button, so it also gets the full 48 dp touch height.
+        modifier = modifier.heightIn(min = if (showChevron) 48.dp else 36.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = color,
             disabledContentColor = AutoFitTheme.colors.TextDisabled
         )
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge)
+        if (showChevron) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp).testTag(TEXT_ACTION_CHEVRON)
+            )
+        }
     }
 }
 

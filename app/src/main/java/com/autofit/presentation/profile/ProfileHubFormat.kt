@@ -9,7 +9,10 @@ import com.autofit.presentation.common.format.plural
  * the first letter of the email; "?" when there is neither. Upper case.
  */
 fun initials(displayName: String?, email: String?): String {
-    TODO("profile-today-polish")
+    val words = displayName.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isNotEmpty()) return words.take(2).joinToString("") { it.first().uppercase() }
+    val e = email.orEmpty().trim()
+    return if (e.isNotEmpty()) e.first().uppercase() else "?"
 }
 
 /** The header's main line: the display name, or the email when there is no name. */
@@ -17,7 +20,8 @@ fun identityTitle(displayName: String?, email: String?): String =
     displayName?.trim()?.takeIf { it.isNotEmpty() } ?: email.orEmpty()
 
 /** Training profile row summary: "Consistent · 3 days · Full gym". */
-fun trainingSummary(profile: UserProfile): String = TODO("profile-today-polish ${plural(0, "", "")}")
+fun trainingSummary(profile: UserProfile): String =
+    "${profile.experienceLevel.label} · ${plural(profile.daysPerWeek, "day", "days")} · ${equipmentText(profile)}"
 
 /** Account screen provider line. Password accounts signed in with email; every other account here is Google. */
-fun providerLine(user: AuthUser): String = TODO("profile-today-polish")
+fun providerLine(user: AuthUser): String = if (user.isPasswordAccount) "Signed in with email" else "Signed in with Google"

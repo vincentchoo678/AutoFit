@@ -100,6 +100,9 @@ object TestTags {
     const val ACCOUNT_REAUTH_PASSWORD = "account_reauth_password"
     const val ACCOUNT_REAUTH_CONFIRM = "account_reauth_confirm"
     const val ACCOUNT_ERROR = "account_error"
+    /** profile-today-polish: the hub's identity header (opens Account) and the Training profile row (opens Edit profile). */
+    const val PROFILE_HEADER = "profile_header"
+    const val PROFILE_EDIT = "profile_edit"
     /** Settings > Demo mode, debug builds only. */
     const val SETTINGS_FAKE_USER = "settings_fake_user"
     const val SETTINGS_FAKE_USER_VERIFIED = "settings_fake_user_verified"
@@ -126,7 +129,7 @@ object TestTags {
         CREATE_EMAIL, CREATE_PASSWORD, CREATE_PASSWORD_RULE, CREATE_SUBMIT, CREATE_BACK_TO_SIGNIN,
         VERIFY_EMAIL_ADDRESS, VERIFY_CHECK, VERIFY_RESEND, VERIFY_MESSAGE, VERIFY_SIGN_OUT,
         ACCOUNT_EMAIL, ACCOUNT_SIGN_OUT, ACCOUNT_DELETE, ACCOUNT_SIGN_OUT_CONFIRM, ACCOUNT_DELETE_ERASE, ACCOUNT_DELETE_CONFIRM,
-        ACCOUNT_REAUTH_PASSWORD, ACCOUNT_REAUTH_CONFIRM, ACCOUNT_ERROR,
+        ACCOUNT_REAUTH_PASSWORD, ACCOUNT_REAUTH_CONFIRM, ACCOUNT_ERROR, PROFILE_HEADER, PROFILE_EDIT,
         SETTINGS_FAKE_USER, SETTINGS_FAKE_USER_VERIFIED
     ) +
         listOf("new", "some", "returning", "consistent").map(::profileLevel) +

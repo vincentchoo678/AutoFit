@@ -1,12 +1,13 @@
 package com.autofit.presentation.profile
 
-import com.autofit.presentation.common.format.plural
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -28,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.autofit.BuildConfig
+import com.autofit.domain.auth.AuthUser
 import com.autofit.domain.model.Equipment
 import com.autofit.domain.model.ExperienceLevel
 import com.autofit.domain.model.HealthConnectAvailability
@@ -36,10 +42,10 @@ import com.autofit.domain.model.TrainingLocation
 import com.autofit.domain.model.UserProfile
 import com.autofit.domain.repository.ProfileRepository
 import com.autofit.domain.repository.RhrDataSource
-import com.autofit.presentation.common.ui.AppCard
+import com.autofit.presentation.auth.InitialsAvatar
+import com.autofit.presentation.common.TestTags
 import com.autofit.presentation.common.ui.ScreenHeader
 import com.autofit.presentation.common.ui.SectionDivider
-import com.autofit.presentation.common.ui.TextAction
 import com.autofit.presentation.theme.AutoFitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,17 +103,29 @@ fun ProfileHubScreen(
     onOpenSettings: () -> Unit = {},
     onOpenImport: () -> Unit = {},
     modifier: Modifier = Modifier,
-    /** google-signin: Profile hub > Account (name, email, Sign out, Delete account). */
-    accountSection: @Composable () -> Unit = {}
+    /** The signed-in user (identity header); null hides the header and Sign out. */
+    user: AuthUser? = null,
+    onOpenAccount: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    /** The account dialogs (Sign out confirm), drawn over the hub. */
+    accountDialogs: @Composable () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refreshHealthConnect()
         onPauseOrDispose { }
     }
-    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings, onOpenImport, accountSection)
+    accountDialogs()
+    ProfileHubContent(
+        state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier,
+        onOpenLibrary, onOpenSettings, onOpenImport, user, onOpenAccount, onSignOut
+    )
 }
 
+/**
+ * Profile hub (profile-today-polish §2.1), organised like a standard app profile: who you are first, then TRAINING / DATA / APP
+ * sections of plain rows (one visual system, no boxed cards), Sign out at the bottom. Delete account lives on the Account screen.
+ */
 @Composable
 fun ProfileHubContent(
     state: ProfileHubUiState,
@@ -120,7 +138,9 @@ fun ProfileHubContent(
     onOpenLibrary: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenImport: () -> Unit = {},
-    accountSection: @Composable () -> Unit = {}
+    user: AuthUser? = null,
+    onOpenAccount: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -128,36 +148,41 @@ fun ProfileHubContent(
     ) {
         ScreenHeader(title = "Profile")
 
-        AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Training profile", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextAction("Edit", onClick = onEditProfile)
-            }
-            val profile = state.profile
-            if (profile != null) {
-                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    InfoLine("Experience", profile.experienceLevel.label())
-                    InfoLine("Goal", profile.primaryGoal.label())
-                    InfoLine("Training days", "${plural(profile.daysPerWeek, "day", "days")} a week")
-                    InfoLine("Equipment", equipmentText(profile))
-                }
-            }
-        }
+        if (user != null) ProfileIdentityHeader(user, onOpenAccount)
 
-        accountSection()
-
-        Column {
-            HubRow("Health Connect", state.healthConnectStatus, onOpenHealthConnect)
+        HubSection("Training") {
+            HubRow(
+                "Training profile",
+                state.profile?.let(::trainingSummary),
+                onEditProfile,
+                Modifier.testTag(TestTags.PROFILE_EDIT).semantics { contentDescription = "Edit training profile" }
+            )
             SectionDivider()
             HubRow("Body measurements", null, onOpenMeasurements)
             SectionDivider()
             HubRow("Exercise library", null, onOpenLibrary)
+        }
+
+        HubSection("Data") {
+            HubRow("Health Connect", state.healthConnectStatus, onOpenHealthConnect)
             SectionDivider()
             HubRow("Import workout history", null, onOpenImport)
-            SectionDivider()
+        }
+
+        HubSection("App") {
             HubRow("Settings", null, onOpenSettings)
             SectionDivider()
             HubRow("How AutoFit uses AI", null, onOpenHowAi)
+        }
+
+        if (user != null) {
+            // Plain text colour, not red: signing out keeps every workout on the phone (same confirm dialog as before).
+            Text(
+                "Sign out",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onSignOut)
+                    .padding(vertical = 12.dp).testTag(TestTags.ACCOUNT_SIGN_OUT)
+            )
         }
 
         Text(
@@ -169,22 +194,62 @@ fun ProfileHubContent(
     }
 }
 
+/** Initials, name and email; one tap target that opens the Account screen. */
 @Composable
-private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+fun ProfileIdentityHeader(user: AuthUser, onOpenAccount: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onOpenAccount).padding(vertical = 8.dp)
+            .testTag(TestTags.PROFILE_HEADER),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InitialsAvatar(initials(user.displayName, user.email))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(identityTitle(user.displayName, user.email), style = MaterialTheme.typography.titleMedium)
+            Text(
+                user.email.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AutoFitTheme.colors.TextSecondary,
+                modifier = Modifier.testTag(TestTags.ACCOUNT_EMAIL)
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AutoFitTheme.colors.TextSecondary)
     }
 }
 
 @Composable
-private fun HubRow(title: String, status: String?, onClick: () -> Unit) {
+private fun HubSection(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = AutoFitTheme.colors.TextSecondary,
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
+        content()
+    }
+}
+
+@Composable
+private fun HubRow(title: String, status: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (status != null) Text(status, style = MaterialTheme.typography.bodyMedium, color = AutoFitTheme.colors.TextSecondary)
+        if (status == null) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        } else {
+            // The title keeps its width; the status takes what is left, right-aligned next to the chevron.
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AutoFitTheme.colors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(start = 12.dp)
+            )
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = AutoFitTheme.colors.TextSecondary)
     }
 }
@@ -201,14 +266,6 @@ internal fun equipmentText(profile: UserProfile): String {
     return if (profile.hasPool) "$base, pool" else base
 }
 
-private fun ExperienceLevel.label() = label
-
-private fun TrainingGoal.label() = when (this) {
-    TrainingGoal.HYPERTROPHY -> "Hypertrophy"
-    TrainingGoal.STRENGTH -> "Strength"
-    TrainingGoal.GENERAL_FITNESS -> "General fitness"
-}
-
 @Preview(showBackground = true, heightDp = 700)
 @Composable
 private fun ProfileHubPreview() {
@@ -218,7 +275,8 @@ private fun ProfileHubPreview() {
                 UserProfile(ExperienceLevel.CONSISTENT, TrainingGoal.STRENGTH, 4, TrainingLocation.HOME, setOf(Equipment.DUMBBELLS, Equipment.BENCH)),
                 "Connected"
             ),
-            "1.0", {}, {}, {}, {}
+            "1.0", {}, {}, {}, {},
+            user = AuthUser("u", "Test user", "test.user@autofit.debug")
         )
     }
 }
