@@ -4,7 +4,9 @@
 appId: com.autofitmy
 ---
 - runFlow: open-profile.yaml
-- tapOn: "Edit"
+# profile-today-polish: the Training profile row opens Edit profile (the old "Edit" text button is gone).
+- tapOn:
+    id: "profile_edit"
 - waitForAnimationToEnd
 - tapOn:
     id: "profile_level_${LEVEL}"

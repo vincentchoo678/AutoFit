@@ -20,23 +20,27 @@ appId: com.autofitmy
 # ---- 1. Start (passes the gate with the debug test user when needed)
 - runFlow: common/launch-today.yaml
 
-# ---- 2. Account card on Profile
+# ---- 2. Identity header on Profile; Sign out and Delete account on the Account screen (profile-today-polish moved them)
 - runFlow: common/open-profile.yaml
 - assertVisible:
     id: "account_email"
 - assertVisible: "test.user@autofit.debug"
+- assertNotVisible: "Delete account"
+- tapOn:
+    id: "profile_header"
+- waitForAnimationToEnd
 - assertVisible:
     id: "account_sign_out"
 - assertVisible:
     id: "account_delete"
 - takeScreenshot: google-signin-01-profile-account
 
-# ---- 3. Sign out -> Sign-in screen
+# ---- 3. Sign out (from the Account screen) -> Sign-in screen
 - tapOn:
     id: "account_sign_out"
 - waitForAnimationToEnd
 - assertVisible: ".*stay on this phone.*"
-# The dialog is its own window; AccountSection sets testTagsAsResourceId on its nodes so the id is visible to Maestro.
+# The dialog is its own window; AccountDialogs sets testTagsAsResourceId on its nodes so the id is visible to Maestro.
 - tapOn:
     id: "account_sign_out_confirm"
 - waitForAnimationToEnd

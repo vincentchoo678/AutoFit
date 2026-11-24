@@ -1,0 +1,72 @@
+# profile-today-polish owner checklist (docs/profile-today-polish-spec.md §5).
+#  1. Today: "See details", "Choose another day", "Start an empty workout" visible (now with chevrons).
+#  2. Profile: the email near the top, TRAINING / DATA / APP section headers, no "Delete account" on the hub.
+#  3. Tap the header: Account screen with "Delete account". Back.
+#  4. Tap Training profile: Edit profile opens. Back.
+#  5. Scroll down: "Sign out" below "How AutoFit uses AI".
+# Starts from AutoFit_Fresh's current data (no clearState); AutoFit_Fresh has a routine, so Up next is shown.
+tags:
+  - spec
+  - profile-today-polish
+appId: com.autofitmy
+---
+# ---- 1. Today
+- runFlow: common/launch-today.yaml
+- assertVisible: "See details"
+- scrollUntilVisible:
+    element: "Choose another day"
+    direction: DOWN
+- assertVisible: "Choose another day"
+- scrollUntilVisible:
+    element:
+      id: "today_start_empty"
+    direction: DOWN
+- assertVisible: "Start an empty workout"
+- takeScreenshot: docs/reports/screens/profile-today-polish/01-today
+
+# ---- 2. Profile hub
+- runFlow: common/open-profile.yaml
+- assertVisible: "test.user@autofit.debug"
+- assertVisible:
+    id: "profile_header"
+- assertVisible: "TRAINING"
+- assertVisible: "DATA"
+- assertNotVisible: "Delete account"
+- takeScreenshot: docs/reports/screens/profile-today-polish/02-profile-hub
+
+# ---- 3. Header -> Account screen
+- tapOn:
+    id: "profile_header"
+- waitForAnimationToEnd
+- assertVisible: "Account"
+- assertVisible: "Signed in with .*"
+- assertVisible:
+    id: "account_delete"
+- takeScreenshot: docs/reports/screens/profile-today-polish/03-account
+- pressKey: Back
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Training profile"
+    timeout: 10000
+
+# ---- 4. Training profile -> Edit profile
+- tapOn:
+    id: "profile_edit"
+- waitForAnimationToEnd
+- assertVisible: "Edit profile"
+- pressKey: Back
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Training profile"
+    timeout: 10000
+
+# ---- 5. Sign out at the bottom, below the APP rows
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- assertVisible: "APP"
+- assertVisible: "How AutoFit uses AI"
+- assertVisible: "Sign out"
+- takeScreenshot: docs/reports/screens/profile-today-polish/04-profile-bottom
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

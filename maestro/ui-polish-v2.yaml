@@ -95,7 +95,8 @@ appId: com.autofitmy
 
 # ---- Profile edit (rule 14): one title, "Edit profile"
 - runFlow: common/open-profile.yaml
-- tapOn: "Edit"
+- tapOn:
+    id: "profile_edit"
 - waitForAnimationToEnd
 - assertVisible: "Edit profile"
 - assertNotVisible: "Your profile"

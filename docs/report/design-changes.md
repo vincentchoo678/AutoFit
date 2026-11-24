@@ -591,7 +591,8 @@ study; the report must justify each one or cite a source.
   cards with an icon by kind (trend up, goal met, tip).
 - **Choices beyond the spec:** a new `profile_edit` tag (the hub's "Edit" had no tag; no id renamed); the Up next caption uses `TextBody`
   because `TextSecondary` is ~4.2:1 on the card surface; the Streak insight ("weeks in a row on target") counts as a goal met; the Account
-  screen keeps the bottom bar like How AutoFit uses AI. Numbered 36 because api-proxy took 35.
+  screen keeps the bottom bar like How AutoFit uses AI; the hub no longer lists the training goal (the spec's summary is
+  experience, days and equipment; the goal stays in Edit profile). Numbered 36 because api-proxy took 35.
 - **Why:** match platform conventions (Material 3 profile patterns) so the screens read at a glance; layout and wording only.
 - **Supervisor approval:** tell the supervisor. No training rule, readiness, prescription, data or schema change.
 
