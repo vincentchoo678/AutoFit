@@ -60,7 +60,12 @@ class AuthViewModel(
         when {
             !looksLikeEmail(email) -> fail(AuthError.INVALID_EMAIL)
             s.password.isEmpty() -> fail(AuthError.INVALID_CREDENTIALS)
-            else -> run { (repo.signInWithEmail(email, s.password) as? AuthResult.Failure)?.let { fail(it.error) } }
+            else -> run {
+                when (val result = repo.signInWithEmail(email, s.password)) {
+                    is AuthResult.Success -> clearPassword()
+                    is AuthResult.Failure -> fail(result.error)
+                }
+            }
         }
     }
 
@@ -74,7 +79,10 @@ class AuthViewModel(
             else -> run {
                 when (val result = repo.createAccount(email, s.password)) {
                     // The gate now shows Verify your email; send the link straight away (Resend is there if this fails).
-                    is AuthResult.Success -> repo.sendEmailVerification()
+                    is AuthResult.Success -> {
+                        clearPassword()
+                        repo.sendEmailVerification()
+                    }
                     is AuthResult.Failure -> fail(result.error)
                 }
             }
@@ -123,6 +131,9 @@ class AuthViewModel(
             }
         }
     }
+
+    // The password is not kept in memory once it has been used successfully.
+    private fun clearPassword() = _state.update { it.copy(password = "") }
 
     private fun fail(error: AuthError) = _state.update {
         it.copy(error = authErrorText(error), passwordRuleError = it.passwordRuleError || error == AuthError.WEAK_PASSWORD)

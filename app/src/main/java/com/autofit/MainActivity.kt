@@ -23,6 +23,8 @@ import com.autofit.domain.settings.AppSettings
 import com.autofit.presentation.common.LocalSimplifiedMode
 import com.autofit.domain.settings.resolveDark
 import com.autofit.presentation.navigation.AutoFitNavHost
+import com.autofit.presentation.auth.AuthGateHost
+import androidx.compose.foundation.layout.Box
 import com.autofit.presentation.theme.AutoFitTheme
 import com.autofit.presentation.theme.DarkPalette
 import com.autofit.presentation.theme.LightPalette
@@ -73,7 +75,17 @@ class MainActivity : ComponentActivity() {
                 AutoFitTheme(theme) {
                     // Once at the root: every testTag below becomes an Android resource id for Maestro `id:` selectors.
                     Scaffold(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { innerPadding ->
-                        AutoFitNavHost(modifier = Modifier.padding(innerPadding))
+                        // google-signin: the sign-in gate sits in front of the whole app shell (spec §2, addendum A2).
+                        Box(Modifier.padding(innerPadding)) {
+                            AuthGateHost(
+                                authRepository = app.authRepository,
+                                googleIdToken = app.googleSignInLauncher::getIdToken,
+                                // Debug builds only: "continue as test user" (the switch is null in release).
+                                fakeSignIn = app.fakeAuthSwitch?.let { sw -> { sw.setEmailVerified(true); sw.setEnabled(true) } }
+                            ) {
+                                AutoFitNavHost()
+                            }
+                        }
                     }
                 }
             }

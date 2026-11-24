@@ -96,14 +96,16 @@ fun ProfileHubScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenImport: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** google-signin: Profile hub > Account (name, email, Sign out, Delete account). */
+    accountSection: @Composable () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refreshHealthConnect()
         onPauseOrDispose { }
     }
-    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings, onOpenImport)
+    ProfileHubContent(state, BuildConfig.VERSION_NAME, onEditProfile, onOpenHealthConnect, onOpenMeasurements, onOpenHowAi, modifier, onOpenLibrary, onOpenSettings, onOpenImport, accountSection)
 }
 
 @Composable
@@ -117,7 +119,8 @@ fun ProfileHubContent(
     modifier: Modifier = Modifier,
     onOpenLibrary: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenImport: () -> Unit = {}
+    onOpenImport: () -> Unit = {},
+    accountSection: @Composable () -> Unit = {}
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -140,6 +143,8 @@ fun ProfileHubContent(
                 }
             }
         }
+
+        accountSection()
 
         Column {
             HubRow("Health Connect", state.healthConnectStatus, onOpenHealthConnect)

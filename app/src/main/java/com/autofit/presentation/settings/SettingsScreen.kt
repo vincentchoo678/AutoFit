@@ -198,7 +198,13 @@ class SettingsViewModel(
 }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Debug builds only (null in release): the fake test-user switches, see DebugAccountSection. */
+    debugAccount: (@Composable () -> Unit)? = null
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val demo by viewModel.demo.collectAsStateWithLifecycle()
     val aiEval by viewModel.aiEval.collectAsStateWithLifecycle()
@@ -223,6 +229,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, modifier: M
             onMachineStep = viewModel::setMachineStep,
             notificationsBlocked = notificationsBlocked,
             demo = demo,
+            debugAccount = debugAccount,
             // Debug builds only: the log exists only there.
             onExportAiUsage = (context.applicationContext as? com.autofit.AutoFitApplication)?.aiUsageLog
                 ?.takeIf { com.autofit.BuildConfig.DEBUG }
@@ -277,6 +284,8 @@ fun SettingsContent(
     onOpenNotificationSettings: () -> Unit = {},
     /** Non-null only in debug builds: shares the AI token log. */
     onExportAiUsage: (() -> Unit)? = null,
+    /** Non-null only in debug builds: the fake test-user switches. */
+    debugAccount: (@Composable () -> Unit)? = null,
     /** Non-null only in debug builds: shares the prescription accuracy CSV. */
     onExportAccuracy: (() -> Unit)? = null,
     /** Non-null only in debug builds: the Demo mode section. */
@@ -460,6 +469,10 @@ fun SettingsContent(
         if (demo != null) {
             SectionDivider()
             DemoModeSection(demo)
+        }
+        if (debugAccount != null) {
+            SectionDivider()
+            debugAccount()
         }
     }
 }

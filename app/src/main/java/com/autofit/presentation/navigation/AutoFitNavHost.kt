@@ -346,7 +346,13 @@ fun AutoFitNavHost(
                 onOpenHowAi = { navController.navigate(AutoFitRoutes.HOW_AI) },
                 onOpenLibrary = { navController.navigate(AutoFitRoutes.LIBRARY) },
                 onOpenSettings = { navController.navigate(AutoFitRoutes.SETTINGS) },
-                onOpenImport = { navController.navigate(AutoFitRoutes.IMPORT) }
+                onOpenImport = { navController.navigate(AutoFitRoutes.IMPORT) },
+                accountSection = {
+                    val accountVm: com.autofit.presentation.auth.AccountViewModel = viewModel(
+                        factory = com.autofit.presentation.auth.AccountViewModel.Factory(application.authRepository, application.localDataEraser)
+                    )
+                    com.autofit.presentation.auth.AccountSection(accountVm, application.googleSignInLauncher::getIdToken)
+                }
             )
         }
 
@@ -442,7 +448,19 @@ fun AutoFitNavHost(
                     evaluationWriter = application.aiEvaluationWriter
                 )
             )
-            SettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+            // Debug builds only (the switch is null in release): fake test-user switches for tests, Maestro and demos.
+            val fakeSwitch = application.fakeAuthSwitch
+            SettingsScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                debugAccount = fakeSwitch?.let { sw ->
+                    {
+                        val on by sw.enabled.collectAsStateWithLifecycle()
+                        val verified by sw.emailVerified.collectAsStateWithLifecycle()
+                        com.autofit.presentation.settings.DebugAccountSection(on, verified, sw::setEnabled, sw::setEmailVerified)
+                    }
+                }
+            )
         }
 
         composable(AutoFitRoutes.LIBRARY) {

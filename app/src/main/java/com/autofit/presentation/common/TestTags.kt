@@ -68,6 +68,42 @@ object TestTags {
     const val SETTINGS_SHOW_RIR = "settings_show_rir"
     const val SETTINGS_ASK_CHECKIN = "settings_ask_checkin"
 
+    // ---- Account (google-signin): Sign in, Create account, Verify your email, Profile hub > Account
+    const val SIGNIN_GOOGLE = "signin_google"
+    const val SIGNIN_EMAIL = "signin_email"
+    const val SIGNIN_PASSWORD = "signin_password"
+    const val SIGNIN_SUBMIT = "signin_submit"
+    const val SIGNIN_FORGOT = "signin_forgot"
+    const val SIGNIN_CREATE = "signin_create"
+    const val SIGNIN_PRIVACY = "signin_privacy"
+    const val SIGNIN_TERMS = "signin_terms"
+    /** Debug builds only. */
+    const val SIGNIN_DEBUG_FAKE_USER = "signin_debug_fake_user"
+    const val AUTH_ERROR = "auth_error"
+    const val AUTH_INFO = "auth_info"
+    const val CREATE_EMAIL = "create_email"
+    const val CREATE_PASSWORD = "create_password"
+    const val CREATE_PASSWORD_RULE = "create_password_rule"
+    const val CREATE_SUBMIT = "create_submit"
+    const val CREATE_BACK_TO_SIGNIN = "create_back_to_signin"
+    const val VERIFY_EMAIL_ADDRESS = "verify_email_address"
+    const val VERIFY_CHECK = "verify_check"
+    const val VERIFY_RESEND = "verify_resend"
+    const val VERIFY_MESSAGE = "verify_message"
+    const val VERIFY_SIGN_OUT = "verify_sign_out"
+    const val ACCOUNT_EMAIL = "account_email"
+    const val ACCOUNT_SIGN_OUT = "account_sign_out"
+    const val ACCOUNT_DELETE = "account_delete"
+    const val ACCOUNT_SIGN_OUT_CONFIRM = "account_sign_out_confirm"
+    const val ACCOUNT_DELETE_ERASE = "account_delete_erase"
+    const val ACCOUNT_DELETE_CONFIRM = "account_delete_confirm"
+    const val ACCOUNT_REAUTH_PASSWORD = "account_reauth_password"
+    const val ACCOUNT_REAUTH_CONFIRM = "account_reauth_confirm"
+    const val ACCOUNT_ERROR = "account_error"
+    /** Settings > Demo mode, debug builds only. */
+    const val SETTINGS_FAKE_USER = "settings_fake_user"
+    const val SETTINGS_FAKE_USER_VERIFIED = "settings_fake_user_verified"
+
     // ---- Routine editor: the options button of one exercise card, keyed by its name (names are unique in a day).
     fun routineExerciseOptions(exerciseName: String): String =
         "routine_options_" + exerciseName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
@@ -84,7 +120,14 @@ object TestTags {
         TODAY_READINESS, TODAY_READINESS_HEADLINE, TODAY_UPNEXT, TODAY_START_UPNEXT, TODAY_START_EMPTY,
         READINESS_HEADLINE, READINESS_DELOAD_CARD, READINESS_PRIMARY,
         NAV_TODAY, NAV_ROUTINE, NAV_HISTORY, NAV_PROFILE,
-        PROFILE_SAVE, SETTINGS_SHOW_RIR, SETTINGS_ASK_CHECKIN
+        PROFILE_SAVE, SETTINGS_SHOW_RIR, SETTINGS_ASK_CHECKIN,
+        SIGNIN_GOOGLE, SIGNIN_EMAIL, SIGNIN_PASSWORD, SIGNIN_SUBMIT, SIGNIN_FORGOT, SIGNIN_CREATE, SIGNIN_PRIVACY, SIGNIN_TERMS,
+        SIGNIN_DEBUG_FAKE_USER, AUTH_ERROR, AUTH_INFO,
+        CREATE_EMAIL, CREATE_PASSWORD, CREATE_PASSWORD_RULE, CREATE_SUBMIT, CREATE_BACK_TO_SIGNIN,
+        VERIFY_EMAIL_ADDRESS, VERIFY_CHECK, VERIFY_RESEND, VERIFY_MESSAGE, VERIFY_SIGN_OUT,
+        ACCOUNT_EMAIL, ACCOUNT_SIGN_OUT, ACCOUNT_DELETE, ACCOUNT_SIGN_OUT_CONFIRM, ACCOUNT_DELETE_ERASE, ACCOUNT_DELETE_CONFIRM,
+        ACCOUNT_REAUTH_PASSWORD, ACCOUNT_REAUTH_CONFIRM, ACCOUNT_ERROR,
+        SETTINGS_FAKE_USER, SETTINGS_FAKE_USER_VERIFIED
     ) +
         listOf("new", "some", "returning", "consistent").map(::profileLevel) +
         listOf("off", "green", "yellow", "red", "deload").map(::demo) +
