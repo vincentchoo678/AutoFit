@@ -3,6 +3,8 @@
 
     <!-- Cloud AI calls (routine generation, exercise swaps). Without this every request fails. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- google-signin: checks for a connection before opening the Google account picker (offline message). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Short vibration when a rest timer ends. -->
     <uses-permission android:name="android.permission.VIBRATE" />

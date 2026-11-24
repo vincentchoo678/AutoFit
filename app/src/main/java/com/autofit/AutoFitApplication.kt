@@ -90,6 +90,22 @@ class AutoFitApplication : Application() {
         }
     }
 
+    // ---- Account (google-signin spec). Firebase holds only the account; local training data is never uploaded.
+
+    /** Debug builds only (null in release): the fake signed-in user for tests, Maestro and demo mode (addendum A4). */
+    val fakeAuthSwitch: com.autofit.data.auth.FakeAuthSwitch? by lazy {
+        if (BuildConfig.DEBUG) com.autofit.data.auth.SharedPreferencesFakeAuthSwitch(this) else null
+    }
+
+    val authRepository: com.autofit.domain.auth.AuthRepository by lazy {
+        val firebase = com.autofit.data.auth.FirebaseAuthRepository()
+        fakeAuthSwitch?.let { com.autofit.data.auth.DebugSwitchingAuthRepository(firebase, it) } ?: firebase
+    }
+
+    val googleSignInLauncher: com.autofit.data.auth.GoogleSignInLauncher by lazy { com.autofit.data.auth.GoogleSignInLauncher() }
+
+    val localDataEraser: com.autofit.domain.auth.LocalDataEraser by lazy { com.autofit.data.auth.AndroidLocalDataEraser(this) }
+
     /** Settings > Demo mode preview table (debug UI only; reads, never saves). */
     val loadScenarioPreview: com.autofit.domain.readiness.LoadScenarioPreviewUseCase by lazy {
         com.autofit.domain.readiness.LoadScenarioPreviewUseCase(
