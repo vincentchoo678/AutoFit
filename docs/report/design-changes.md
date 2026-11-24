@@ -557,3 +557,24 @@ study; the report must justify each one or cite a source.
 - **Local-first stays true:** signing in uploads nothing; Firebase holds only the account (security audit, update 24 Nov, row G1).
 - **Why:** the lecturer requires an account system (security marks); the API proxy and circles will verify the Firebase ID token.
 - **Supervisor approval:** **Yes** (new scope: accounts and a cloud identity provider). Summary row 34 to add after rows 29-33 are merged.
+
+## 35. API key moved behind a proxy: release builds carry no Claude key (spec `docs/api-proxy-spec.md`, owner 24 Nov)
+
+- **Proposal said:** the app calls the Anthropic API directly; the key ships in the APK via `BuildConfig` (accepted FYP trade-off).
+- **Built:** a Cloudflare Worker (`backend/proxy/`, TypeScript) at `api.autofitmy.com`. The app sends the SAME Messages API request with
+  `Authorization: Bearer <Firebase ID token>` instead of a key. The Worker verifies the token (Google's public keys, RS256, audience and
+  issuer = the Firebase project, not expired, verified email), checks a closed-beta tester list (KV `TESTERS`), allows only the app's two
+  models, `max_tokens` <= 8192, no streaming or tools, bodies <= 200 KB, and a monthly budget per user (60 calls / 600,000 input tokens,
+  KV `USAGE`), then forwards to Anthropic with the key held as a Worker secret and returns the reply unchanged. It logs only route,
+  status, a uid hash prefix and token counts. Android: `AiTransport` (Proxy by default; Direct only for a debug build with
+  `USE_DIRECT_KEY=true`), one forced token refresh on a proxy 401, and three new messages: "Please sign in again.", "AutoFit is in a closed
+  beta. Email hello@autofitmy.com to join.", "You've used this month's AI routines. Your workouts still adapt as normal."
+- **Choices beyond the spec:** two new `AiFailureReason` values, `NOT_A_TESTER` and `MONTHLY_LIMIT` (owner Q2 A), so each refusal has
+  its own wording and the AI evaluation run stops on them like AUTH; a release build uses the proxy even if a key were compiled in by
+  mistake; Google's keys are cached for the Cache-Control max-age with a small local fetcher (jose's remote key set ignores that header).
+- **Unchanged:** the hybrid boundary (the proxy adds no AI logic, maths or data), token pruning (same request body, tested), the
+  hallucination guardrail, schema validation, cache-first swaps and model strings.
+- **Why:** anyone with the APK could extract the key and spend the owner's credits; required before outside testers (closed beta) and
+  any iOS build. Supersedes the "API key ships in the APK" trade-off once the owner deploys the Worker (security audit row 9, update below).
+- **Supervisor approval:** tell the supervisor (security improvement; new cloud component, no new data leaves the phone).
+

@@ -38,7 +38,9 @@ the locally chosen candidates), and (c) later, if approved, a bounded adherence 
   APKs with `adb install -r`, then `adb shell am instrument -w com.autofit.test/androidx.test.runner.AndroidJUnitRunner`.
   **Never a Gradle `connected*` task** (it uninstalls the app and wipes emulator data). `adb` is not on PATH by default:
   `$env:Path += ";$env:LOCALAPPDATA\Android\Sdk\platform-tools"`.
-- API key: `CLAUDE_API_KEY` in `local.properties` (gitignored) -> `BuildConfig`; ships in the APK (accepted FYP trade-off, in the report).
+- API key (api-proxy, 24 Nov): AI calls go to the Cloudflare Worker `backend/proxy/` at `AI_BASE_URL` (default `https://api.autofitmy.com`)
+  with the user's Firebase ID token; the Worker adds the Anthropic key server-side. Release builds contain NO key. `CLAUDE_API_KEY` in
+  `local.properties` (gitignored) is compiled in only for a debug build that also sets `USE_DIRECT_KEY=true` (owner testing, evaluation).
   Model strings in `ClaudeAiClient.kt` are owner-maintained. `docs/private/` (owner's Strong CSV) is gitignored and never read by Claude Code.
 - Workflow: specs written in a Claude chat (Senior Android Architect role) -> local Claude Code `/implement-spec docs/<name>-spec.md` (plan mode,
   build + tests, report in `docs/reports/`, no commit) -> owner reviews, tests on the Pixel 8 emulator (API 37) without uninstalling, commits.

@@ -34,16 +34,21 @@ Payloads are pruned per job (for example the last two completed workouts, compre
 - Android Studio with Android Gradle Plugin 9 support (current stable), JDK 17.
 - Android 8.0 or newer (API 26; Health Connect's minimum).
 - Health Connect is optional. Without it, readiness uses RIR only.
-- A Claude API key for routine generation and swaps (the rest of the app works without it).
+- For routine generation and swaps: the AutoFit API proxy (`backend/proxy/`, a Cloudflare Worker that holds the Claude API key), or for
+  local testing a Claude API key of your own (the rest of the app works without either).
 
 ## Setup
 1. Clone the repository and open it in Android Studio.
-2. Create `local.properties` in the project root (it is gitignored and must never be committed) and add:
+2. AI calls go to the proxy at `https://api.autofitmy.com` with the signed-in user's Firebase ID token; the proxy holds the key, so
+   release builds contain no Claude API key. Deploying the proxy: `backend/proxy/README.md`.
+3. Optional, debug builds only: to call Anthropic directly with your own key, create `local.properties` in the project root (it is
+   gitignored and must never be committed) and add:
    ```
    CLAUDE_API_KEY=your-key-here
+   USE_DIRECT_KEY=true
    ```
-   Android Studio adds `sdk.dir` there itself.
-3. Set a monthly spending limit for the key in the Anthropic Console. The key is compiled into the APK (`BuildConfig`), so anyone with the APK can extract it. This is an accepted trade-off for this project; rotate the key after demos.
+   The key is then compiled into the DEBUG APK only, so set a monthly spending limit on it in the Anthropic Console and never share
+   that APK. `AI_BASE_URL=...` in the same file points the app at another proxy. Android Studio adds `sdk.dir` there itself.
 
 ## Build and test
 Windows, from the project root:

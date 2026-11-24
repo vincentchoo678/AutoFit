@@ -71,4 +71,113 @@ never run in Maestro). Review: spec-reviewer on opus + pr-review-toolkit test-co
   after you merge; you paste it only into `npx wrangler secret put ANTHROPIC_API_KEY`, never into a file or this chat.
 
 ## 2. Changes
-(after "go")
+
+### 2.1 Request flow
+```
+App (signed in)                          api.autofitmy.com (backend/proxy, Cloudflare Worker)            Anthropic
+ClaudeAiClient, AiTransport.Proxy
+  idToken(false) -> AuthResult
+    Failure(OFFLINE) -> NETWORK, no call
+    Failure(other)   -> AUTH, no call
+  POST /v1/messages ------------------->  1 verify Firebase ID token (RS256, aud, iss, exp, sub,
+  Authorization: Bearer <ID token>          email_verified; Google keys cached per max-age)   -> 401 token_invalid
+  same body as the direct mode                                    keys unavailable            -> 503 auth_unavailable
+                                          2 TESTERS has the email?                            -> 403 not_a_tester
+                                          3 body: model allowed, max_tokens <= 8192,
+                                            no stream, no tools, <= 200 KB                    -> 400 request_not_allowed
+                                          4 USAGE <uid>:<yyyy-mm> < 60 calls, < 600,000 input -> 429 monthly_limit
+                                            (KV read fails                                    -> 503 storage_unavailable)
+                                          5 forward, x-api-key = Worker secret ------------------------->  /v1/messages
+  <------------------------------------   6 status + body unchanged  <-----------------------------------
+                                            2xx: USAGE += tokens, +1 call (unreachable -> 502 upstream_unreachable)
+  401 token_invalid -> idToken(true), ONE retry; still 401 -> AUTH "Please sign in again."
+  403 not_a_tester -> NOT_A_TESTER  "AutoFit is in a closed beta. Email hello@autofitmy.com to join."
+  429 monthly_limit -> MONTHLY_LIMIT "You've used this month's AI routines. Your workouts still adapt as normal."
+  400 request_not_allowed -> INVALID_RESPONSE; 5xx -> SERVER; other 429 -> RATE_LIMITED (busy text, unchanged)
+```
+
+### 2.2 Files
+- Worker (new, `backend/proxy/`): `src/index.ts` (routes, order of checks, forwarding, usage, logging), `src/auth.ts` (jose `jwtVerify`,
+  `cachedRemoteKeys` honouring Cache-Control, `KeyFetchError`), `src/validate.ts` (pure: body checks, budget, UTC month key, config
+  parsing), `wrangler.toml` (custom domain `api.autofitmy.com`, KV placeholders, vars, no secrets), `package.json` + lock (jose; dev:
+  vitest, typescript, wrangler), `tsconfig.json`, `.gitignore`, `README.md` (flow, limits, deploy checklist, tester add/remove/list),
+  `test/{auth,validate,index}.test.ts`, `test/helpers.ts`.
+- Android: `app/build.gradle.kts` (`AI_BASE_URL`, `USE_DIRECT_KEY`, key only in the debug opt-in), `data/ai/AiTransport.kt` (new:
+  `Direct` / `Proxy`, `selectAiTransport`), `data/ai/ClaudeAiClient.kt` (`transport` replaces `apiKey`; `buildRequest`, one refresh on
+  `token_invalid`, offline token -> NETWORK, cancellation rethrown; request body, schema fallback, parsing and model strings unchanged),
+  `data/ai/AiErrorMapping.kt` (`mapHttpError`, `isProxyTokenInvalid`), `domain/model/AiOutcome.kt` (`NOT_A_TESTER`, `MONTHLY_LIMIT`),
+  `presentation/common/AiErrorMessages.kt` (3 texts), `domain/evaluation/RunAiEvaluationUseCase.kt` + `EvalModels.kt` (stop on the two
+  new reasons), `domain/common/AutoFitConstants.kt` (comment only: 8192 cross-reference), `AutoFitApplication.kt` (wiring).
+- Tests: `ProxyTransportTest.kt` (new, 25), `BuildConfigKeyTest.kt` (new, 3), `AiErrorMessagesTest.kt` (+2), `RunAiEvaluationTest.kt` (+1).
+- Docs: `docs/report/design-changes.md` DC 35, `docs/reports/security-audit.md` (update section P1-P5), `docs/PROJECT_STATE.md`,
+  `README.md` setup, `docs/report/ch5-notes/api-proxy.md`.
+
+### 2.3 Limits chosen
+60 AI calls and 600,000 input tokens per user per UTC month (spec defaults; a routine is 1-3 calls, a swap is 1). max_tokens <= 8192
+(= `AI_MAX_TOKENS_ROUTINE`), body <= 200 KB, the two model strings from `ClaudeAiClient.kt` only. The Anthropic workspace spend limit
+(owner, deploy step 1) is the hard ceiling; KV is eventually consistent, so two parallel calls can overshoot a limit slightly.
+
+### 2.4 Choices beyond the spec
+- Two new `AiFailureReason` values (owner Q2 A).
+- A release build never selects the direct key, even if one were compiled in (`selectAiTransport` needs `isDebug`).
+- The forced refresh runs only for the proxy's own `401 {"error":"token_invalid"}`, not for any 401: an Anthropic 401 passed through
+  (bad Worker secret) cannot be fixed by a new user token (silent-failure review #2, app side only; the Worker still returns upstream
+  status unchanged as the spec says). Such a 401 still shows "Please sign in again."; it is an owner misconfiguration caught by deploy
+  step 7.
+- Offline while fetching or refreshing the token -> NETWORK (offline text), not AUTH (silent-failure #1).
+- Worker answers not in the spec: `503 auth_unavailable` (Google keys unreachable; still fails closed), `503 storage_unavailable` (KV read
+  failed), `502 upstream_unreachable`. The app maps all of them to SERVER. A failed usage write still returns the paid reply and is logged.
+- Every successful reply counts one call even without a `usage` block; an unreadable usage record is logged and counted from zero again
+  (documented fail-open, tested).
+- Google keys cached for the Cache-Control max-age by a small local fetcher (jose's remote key set ignores that header).
+- Oversized bodies are refused on `Content-Length` before being read (checkBody still measures the real bytes).
+- `request_not_allowed` stays INVALID_RESPONSE as the spec says (silent-failure #6 suggested SERVER; not taken).
+
+### 2.5 Pre-approved test edits (CLAUDE.md §8)
+- `app/src/test/java/com/autofit/data/ai/ClaudeAiClientTest.kt:83` and `:111`: `apiKey = "test-key"` -> `transport = AiTransport.Direct("test-key")`.
+  Signature-only (the constructor parameter the spec replaces).
+- No assertion on the old AUTH text existed; the new AUTH text is from spec §2: "401 after refresh -> AUTH ("Please sign in again.")".
+
+## 3. Gates (real output, filtered)
+
+| Gate | Result |
+|---|---|
+| Build + unit `.\gradlew.bat assembleDebug testDebugUnitTest` | green; **1728 tests, 0 failed** (master 1697, **+31**) on 83c5396 |
+| Worker `npx vitest run` (backend/proxy) | `Test Files 3 passed (3)`, `Tests 46 passed (46)`; no network |
+| Worker `npx tsc --noEmit` | clean |
+| Worker `npx wrangler deploy --dry-run` | bundles: `Total Upload: 38.13 KiB / gzip: 10.58 KiB`; bindings TESTERS, USAGE (placeholder ids), vars as in wrangler.toml; nothing deployed, no login |
+| androidTest `fresh-test.ps1 -Class com.autofit.ui.SmokeTest` (AutoFit_Fresh) | `OK (57 tests)`, `PASS: 57 tests` (log `docs/reports/test-runs/2026-11-24_1906-SmokeTest.txt`). No spec class: nothing on screen changes except error text, and the proxy is not deployed |
+| Release BuildConfig | `CLAUDE_API_KEY = ""`, `USE_DIRECT_KEY = false`, `AI_BASE_URL = "https://api.autofitmy.com"` |
+| Release APK scan (`assembleRelease`, unzip, `grep -rla -F sk-ant-`) | **0 files** contain `sk-ant-`; `api.autofitmy.com` present. Control: the debug APK (owner's local.properties has `USE_DIRECT_KEY=true`) does contain it, so the scan works. Value never printed |
+| Maestro (no spec flow: no owner checklist, AI is never run in Maestro) | debug build installed with `adb -s emulator-5554 install -r` (AutoFit_Fresh by AVD name). One flow at a time, foreground: smoke-today PASS, smoke-checkin PASS (179 s), smoke-readiness-matrix PASS (378 s). smoke-history: **stopped by Claude Code for low system memory** (not a test failure; 1.8 GB free of 16 GB); Gradle daemons stopped, owner notified |
+
+## 4. Review
+- Round 1 (24 Nov ~19:20): spec-reviewer (opus) FIX-NEEDED (1 must-fix: release key test; 3 should-fix: report, README, docs; 8 notes),
+  pr-test-analyzer (1 critical: build-key guard; 6 improvements), silent-failure-hunter (3 high, 4 medium). Handled in 83c5396:
+  - release key: `BuildConfigKeyTest` (gradle wiring + BuildConfig consistency) and the release dex scan above;
+  - offline token -> NETWORK; retry only on `token_invalid`; cancellation rethrown; tests for retry failures (IOException -> NETWORK,
+    403 after refresh -> NOT_A_TESTER), offline before/after, upstream 401 not retried;
+  - Worker: 503 auth_unavailable (Google keys) and storage_unavailable (KV read), 502 on unreadable upstream body, usage write failure
+    still returns the reply, every 2xx counts a call, corrupt usage logged; tests for each, logs checked on 401/403/400/429, HS256
+    algorithm confusion; Content-Length early reject;
+  - docs: README, PROJECT_STATE, security-audit update, EvalModels comment, 8192 cross-reference;
+  - not taken: Worker remapping upstream 401/403 (spec says unchanged; app-side retry fix only), `request_not_allowed` -> SERVER (spec
+    says INVALID_RESPONSE), FQN style in AutoFitApplication (matches the file), `docs/reports/current-routine-prompt.md` (dated snapshot,
+    already stale before this spec).
+- Round 2: see below.
+
+## 5. Could not verify
+- The proxy against the real Cloudflare/Google/Anthropic services (not deployed; owner deploy checklist, `backend/proxy/README.md`).
+- A real signed-in AI call in proxy mode on a device (needs the deployed proxy and a tester entry).
+- Remaining smoke flows after smoke-history (low memory); per the owner's rule (24 Nov memory note) the full suite runs at the end of
+  the day, and only smoke-swap-offline is also on the AI path.
+
+## 6. KMP rules line
+Domain changes are pure Kotlin (`AiFailureReason` values, evaluation stop set); no android.*/androidx.* in domain.
+
+## 7. Write-up
+- design-changes: **DC 35** added to `docs/report/design-changes.md` (API key moved behind a proxy). profile-today-polish (queued next)
+  names DC 35 in its spec, so it takes **DC 36**.
+- security audit: "Update 24 Nov, api-proxy" (P1-P5) in `docs/reports/security-audit.md`; row 9 / 3a fixed in source, closes after deploy.
+- Owner after merge: deploy checklist `backend/proxy/README.md` steps 1-9 (new Anthropic key with spend limit, KV ids, secret, deploy,
+  testers, health check, revoke the old key, then CLAUDE.md §4/§5). hello@autofitmy.com forwarding (Cloudflare Email Routing).

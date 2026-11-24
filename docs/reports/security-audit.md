@@ -66,3 +66,14 @@ Spec `docs/google-signin-spec.md` + addendum (owner, 24 Nov). New: authenticatio
 | G7 | Debug bypass | The fake test user exists only when `BuildConfig.DEBUG` (`AutoFitApplication.fakeAuthSwitch` is null in release, so `DebugSwitchingAuthRepository` is never built and the Sign-in screen shows no debug button). **Re-check in the next release-APK audit** (row 2a/2b style: `DebugSwitchingAuthRepository`, `SharedPreferencesFakeAuthSwitch` should be removed by R8) | |
 | G8 | Backup | The Firebase session lives in SharedPreferences, already excluded from cloud backup (`backup_rules.xml`, `data_extraction_rules.xml`, `domain="sharedpref" path="."`). No rule change | |
 | G9 | Release audit row 3b will now find `AIza` | Expected: the google-services plugin writes the Firebase Android API key (`google_api_key`) into resources. It identifies the Firebase project and is not a secret by Firebase's design; restrict it to the Android app (package + SHA-1) in Google Cloud console. **Owner action** | `app/build/generated/res/processDebugGoogleServices` |
+
+## Update 24 Nov, api-proxy (source review + release BuildConfig; deploy pending)
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| P1 | Row 9 / 3a "API key inside the APK" | **Fixed in source** (closes once the owner deploys the Worker and revokes the old key): release builds compile `CLAUDE_API_KEY = ""`; a debug build carries the key only with `USE_DIRECT_KEY=true`; a release build never selects the direct transport | `app/build.gradle.kts` (defaultConfig + debug block), `data/ai/AiTransport.kt` `selectAiTransport`, `ProxyTransportTest.releaseBuild_alwaysUsesTheProxy_evenIfAKeyAndTheFlagWereSet`; release dex scan in `docs/reports/api-proxy-report.md` |
+| P2 | Proxy auth | Firebase ID token verified (RS256, aud, iss, exp, sub, email_verified); any failure 401; tester allowlist 403; fails closed when Google's keys cannot be fetched | `backend/proxy/src/auth.ts`, `test/auth.test.ts`, `test/index.test.ts` |
+| P3 | Abuse limits | allowed models only, max_tokens <= 8192, no stream/tools, body <= 200 KB, 60 calls and 600,000 input tokens per user per UTC month; Anthropic workspace spend limit is the hard ceiling | `backend/proxy/src/validate.ts`, `wrangler.toml` |
+| P4 | Proxy logging | route, status, sha256(uid) first 8 hex chars, token counts only; never bodies, tokens, emails or the key | `backend/proxy/src/index.ts` `logLine`; test `never logs bodies, tokens, emails, the uid or the key` |
+| P5 | Old key | Still valid in APKs built before this change. **Owner action:** revoke it after deploy (`backend/proxy/README.md` step 8) | |
+
