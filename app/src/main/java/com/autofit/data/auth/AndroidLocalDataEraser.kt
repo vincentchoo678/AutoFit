@@ -22,6 +22,7 @@ class AndroidLocalDataEraser(private val context: Context) : LocalDataEraser {
         context.databaseList().forEach { context.deleteDatabase(it) }
         File(context.applicationInfo.dataDir, "shared_prefs").listFiles()?.forEach { context.deleteSharedPreferences(it.nameWithoutExtension) }
         context.filesDir.deleteRecursively()
+        context.noBackupFilesDir.deleteRecursively()
         context.cacheDir.deleteRecursively()
         Process.killProcess(Process.myPid())
     }

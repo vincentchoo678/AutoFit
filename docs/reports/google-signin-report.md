@@ -1,7 +1,7 @@
 # Report: google-signin
 
 stacked on: master (3462e30)
-Branch: `spec/google-signin`. Status: **built, gates green, review round 2 pending** (see §7).
+Branch: `spec/google-signin`. Status: **built, gates green, review round 2 findings fixed** (see §6-§7).
 Spec: `docs/google-signin-spec.md` + "Addendum (owner, 24 Nov)" (A1 Email/Password, A2 email verification, A3 package and tooling,
 A4 debug gate, A5 password re-auth). Plan-review: yes; the owner said "go" on 24 Nov with Q1 A, Q2 yes, Q3 yes, Q4 yes and added
 A2 (email verification required).
@@ -80,8 +80,8 @@ hash. No workout, readiness, heart-rate, measurement or routine data; signing in
 
 ## 6. Gate output (real)
 
-1. Build + unit (523b3fa, after review fixes): `assembleDebug testDebugUnitTest` green. **1696 tests, 0 failures** (baseline 1606,
-   **+90**). Before the fixes (4e93313): 1671 (+65).
+1. Build + unit (final, after review round 2): `assembleDebug testDebugUnitTest` green. **1697 tests, 0 failures** (baseline 1606,
+   **+91**). After round 1 (523b3fa): 1696; before the fixes (4e93313): 1671 (+65).
 2. Failing tests first (8048650): `27 tests completed, 26 failed` (`kotlin.NotImplementedError`); the one passing test was the rule-text constant.
 3. androidTest via fresh-test on AutoFit_Fresh: `SignInFlowTest` **OK (5 tests)** (`docs/reports/test-runs/2026-11-24_1228-SignInFlowTest.txt`),
    `AccountSectionTest` **OK (3 tests)** (`2026-11-24_1228-AccountSectionTest.txt`).
@@ -119,7 +119,13 @@ Round 1 (spec-reviewer opus, pr-test-analyzer, silent-failure-hunter), all fixed
 - maestro-tester agent instructions now say `appId com.autofitmy` (addendum A3).
 - Not taken: logging Firebase `errorCode` in debug (the project rule is exception class only).
 
-Round 2: pending (spec-reviewer opus on 523b3fa).
+Round 2 (spec-reviewer opus on 523b3fa): all 12 round-1 items confirmed fixed; new findings fixed:
+- should-fix: Delete's Google re-auth with GOOGLE_UNAVAILABLE gave "use your email" advice on Profile > Account -> own wording in
+  `accountErrorText` (+ AuthErrorTextTest row, `AccountViewModelTest.recentLogin_googleUnavailable_noEmailAdvice`).
+- should-fix: wording added beyond the A1 table now listed in §8 for the owner.
+- should-fix: ch5 note numbers updated.
+- note: GATE keeps the first-run rule for the (unreachable) SIGN_IN/VERIFY_EMAIL branches; erase fallback also clears
+  `noBackupFilesDir` and is listed under §9; a full `regression.ps1 -Quick` re-run on the final commit (§6 item 5b).
 
 ## 8. Choices beyond the spec
 
@@ -131,12 +137,19 @@ Round 2: pending (spec-reviewer opus on 523b3fa).
 - Erase uses `ActivityManager.clearApplicationUserData()` (closes the app), with a manual fallback.
 - The debug fake user's email-verified switch is in Settings > Demo mode (A4), and Verify -> Sign out is handled by `launch-today.yaml`.
 - AutoFit_Fresh test data copied into the new package (§6 device note).
+- **Wording added beyond the addendum A1 table (owner to approve or reject):** "That's a different Google account. Pick the one you
+  signed in with." (Delete re-auth with another Google account) and "Google sign-in isn't available on this phone. Use your email
+  instead." (no Google provider/account on the phone; the table would say "Sign-in didn't work. Try again.", which a retry cannot fix).
+  On signed-in screens: "You're offline. Try again when you're connected.", "That password is wrong.", "That didn't work. Try again.",
+  "Couldn't delete the account. Try again.", and "Google sign-in isn't available on this phone, so the account can't be confirmed. Try
+  again later." If rejected, map them back to the table's texts in `AuthErrorText.kt`.
 
 ## 9. Could not verify
 
 - A real Google sign-in and a real Email/Password sign-up, verification email, reset email and account deletion (need the owner's
   Google account, inbox and the debug SHA-1 in Firebase). Owner check: sign in once on AutoFit_Fresh with Google and with a test email.
 - `FirebaseAuthRepository` network calls and the `reloadUser()` -> `observe()` update (only the fakes are tested).
+- The erase fallback in `AndroidLocalDataEraser` (manual delete when the system wipe refuses): untested; the system wipe is the normal path.
 - The Firebase session file name in SharedPreferences (needs a real sign-in) - backup exclusion covers all of sharedpref anyway.
 - Monkey (`regression.ps1 -Full`): with nobody signed in, monkey may tap "Continue with Google" or the Privacy/Terms links (network,
   browser). Not run per spec; it runs only in the autopilot FINAL.

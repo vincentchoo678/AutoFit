@@ -33,6 +33,8 @@ fun accountErrorText(error: AuthError): String? = when (error) {
     AuthError.OFFLINE -> "You're offline. Try again when you're connected."
     AuthError.INVALID_CREDENTIALS -> "That password is wrong."
     AuthError.UNKNOWN -> "That didn't work. Try again."
+    // Delete's Google re-auth: the account may have no password, so "use your email" would be wrong advice here.
+    AuthError.GOOGLE_UNAVAILABLE -> "Google sign-in isn't available on this phone, so the account can't be confirmed. Try again later."
     else -> authErrorText(error)
 }
 

@@ -146,6 +146,18 @@ class AccountViewModelTest {
         assertEquals(ReauthKind.GOOGLE, v.state.value.reauth)
     }
 
+    @Test fun recentLogin_googleUnavailable_noEmailAdvice() {
+        val repo = FakeAuthRepository(FakeAuthRepository.GOOGLE_USER)
+        repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)
+        val v = vm(repo)
+        v.askDelete()
+        v.confirmDelete()
+        v.onGoogleReauthResult(AuthResult.Failure(AuthError.GOOGLE_UNAVAILABLE))
+        assertEquals("Google sign-in isn't available on this phone, so the account can't be confirmed. Try again later.", v.state.value.error)
+        assertNull(v.state.value.reauth)
+        assertEquals(0, eraser.erased)
+    }
+
     @Test fun recentLogin_wrongGoogleAccount() {
         val repo = FakeAuthRepository(FakeAuthRepository.GOOGLE_USER)
         repo.deleteResults += AuthResult.Failure(AuthError.RECENT_LOGIN_REQUIRED)

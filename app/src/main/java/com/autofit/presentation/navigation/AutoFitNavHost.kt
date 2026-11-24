@@ -535,9 +535,12 @@ fun AutoFitNavHost(
                     // google-signin: the same start decision the tests pin (domain/auth/AuthGate.kt). Sign in and Verify your
                     // email never reach this point: AuthGateHost shows them before this NavHost exists.
                     val auth = application.authRepository.currentUser()?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut
-                    val target = when (decideStart(auth, hasProfile = state !is ProfileLoadState.Missing)) {
+                    val firstRun = state is ProfileLoadState.Missing
+                    val target = when (decideStart(auth, hasProfile = !firstRun)) {
                         StartDestination.PROFILE -> AutoFitRoutes.PROFILE
-                        StartDestination.TODAY, StartDestination.SIGN_IN, StartDestination.VERIFY_EMAIL -> AutoFitRoutes.TODAY
+                        StartDestination.TODAY -> AutoFitRoutes.TODAY
+                        // Never expected here; keep the first-run rule anyway so profile setup can never be skipped.
+                        StartDestination.SIGN_IN, StartDestination.VERIFY_EMAIL -> if (firstRun) AutoFitRoutes.PROFILE else AutoFitRoutes.TODAY
                     }
                     navController.navigate(target) {
                         // Clearing the gate means system back from first-run setup exits the app.

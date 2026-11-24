@@ -30,6 +30,10 @@ class AuthErrorTextTest {
         assertEquals("That didn't work. Try again.", accountErrorText(AuthError.UNKNOWN))
         assertEquals(authErrorText(AuthError.TOO_MANY_ATTEMPTS), accountErrorText(AuthError.TOO_MANY_ATTEMPTS))
         assertNull(accountErrorText(AuthError.CANCELLED))
+        assertEquals(
+            "Google sign-in isn't available on this phone, so the account can't be confirmed. Try again later.",
+            accountErrorText(AuthError.GOOGLE_UNAVAILABLE)
+        )
     }
 
     @Test fun cancelled_showsNothing() = assertNull(authErrorText(AuthError.CANCELLED))
