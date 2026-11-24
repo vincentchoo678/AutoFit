@@ -578,3 +578,20 @@ study; the report must justify each one or cite a source.
   any iOS build. Supersedes the "API key ships in the APK" trade-off once the owner deploys the Worker (security audit row 9, update below).
 - **Supervisor approval:** tell the supervisor (security improvement; new cloud component, no new data leaves the phone).
 
+## 36. Profile hub and Today reorganised after a design review (spec `docs/profile-today-polish-spec.md`, owner 24 Nov)
+
+- **Before:** Profile had the account in a boxed card mid-screen, two visual systems (cards, then a flat list), six rows with no headers and
+  a red "Delete account" on the main screen. On Today, "See details", "Choose another day" and "Start an empty workout" read as plain text,
+  the light-theme Up next card was solid black (heavier than the readiness card), and insights were bullet dots in grey boxes.
+- **Built:** Profile opens with an identity header (initials circle, name, email; tap -> new Account screen), then TRAINING / DATA / APP
+  sections of plain rows (Training profile shows "Consistent · 3 days · Full gym" and opens Edit profile), Sign out at the bottom. The
+  Account screen shows the provider ("Signed in with Google / email"), Sign out, and Delete account last in the error colour; the dialogs and
+  `AccountViewModel` are unchanged. Today: those three text actions get a trailing chevron and a 48 dp target (`TextAction(showChevron)`,
+  opt-in), the light Up next card uses the card surface with dark text and the Ink button (dark theme unchanged), and insights are small
+  cards with an icon by kind (trend up, goal met, tip).
+- **Choices beyond the spec:** a new `profile_edit` tag (the hub's "Edit" had no tag; no id renamed); the Up next caption uses `TextBody`
+  because `TextSecondary` is ~4.2:1 on the card surface; the Streak insight ("weeks in a row on target") counts as a goal met; the Account
+  screen keeps the bottom bar like How AutoFit uses AI. Numbered 36 because api-proxy took 35.
+- **Why:** match platform conventions (Material 3 profile patterns) so the screens read at a glance; layout and wording only.
+- **Supervisor approval:** tell the supervisor. No training rule, readiness, prescription, data or schema change.
+

@@ -61,7 +61,15 @@ Routines keeps all your routines; one is active. You can generate, build, edit, 
 
 `[screenshot: routines]`  `[screenshot: routine editor]`
 
-## 7. Settings
+## 7. Profile and account
+Profile opens with who you are (initials, name and email); tap it to open Account, which shows how you signed in, Sign out and, at the
+bottom, Delete account. Below the header the rows are grouped: TRAINING (Training profile, to edit experience, goal, days and equipment;
+Body measurements; Exercise library), DATA (Health Connect, Import workout history) and APP (Settings, How AutoFit uses AI). Sign out is
+also at the bottom of Profile; your workouts stay on the phone.
+
+`[screenshot: profile]`  `[screenshot: account]`
+
+## 8. Settings
 Warm-up sets, barbell weight and your plates, default rest times, rest notifications, light or dark theme and "Show RIR (advanced)" for beginners who want to log effort numbers.
 
 `[screenshot: settings]`

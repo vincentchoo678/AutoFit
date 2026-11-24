@@ -109,7 +109,8 @@ Migrations since v8: 8->9 cardio (`trackingType`, `hasPool`, nullable `rirAchiev
 
 ## 6. What is built (screens)
 Profile setup and hub (experience, goal, days, Gym / Home + equipment incl. cardio machines and pool, age, gender, daily activity; Import workout
-history; How AutoFit uses AI); Readiness (automatic, HC connect, "Based on", effort-only mode for beginners); Today (resume card, readiness,
+history; How AutoFit uses AI; since profile-today-polish (24 Nov): identity header, TRAINING / DATA / APP sections, Sign out at the
+bottom); Account (name, email, provider, Sign out, Delete account); Readiness (automatic, HC connect, "Based on", effort-only mode for beginners); Today (resume card, readiness,
 Up next, week circles, insights, workouts-per-week chart, Body card, recent PBs); Routines (active + others, Generate with AI / Build my own /
 Duplicate, routine home grid, editor with gentle reminders); Workout (sets, rest timers and notification, warm-ups, plates, swap sheet, cardio
 block, remove exercise, Easy / Good / Hard for beginners); Summary (flex card, effort summary, completion animation); History (cards, calendar,
