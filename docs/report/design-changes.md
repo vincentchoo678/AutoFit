@@ -540,3 +540,20 @@ study; the report must justify each one or cite a source.
   beginner progression (CLAUDE.md §4), so "Holding loads" would be untrue there. The headline is the same for everyone.
 - **Why:** "Moderate fatigue" claimed a body state the app had no evidence for; the rule is unchanged, only its wording is honest now.
 - **Supervisor approval:** tell the supervisor. Wording only; no prescription, readiness decision, schema or AI change.
+
+## 34. Accounts: Google and Email/Password sign-in with Firebase (spec `docs/google-signin-spec.md` + addendum, owner 24 Nov)
+
+- **Proposal said:** no accounts; the app is local-only.
+- **Built:** a sign-in gate in front of the whole app shell (`presentation/auth/AuthGateHost`). Signed out -> Sign in (Continue with
+  Google via Credential Manager, or email and password; Create account; Forgot password); a password account with an unverified email ->
+  Verify your email (Resend with a 60 s cooldown, I've verified, Sign out); otherwise the app opens and a first run still goes to profile
+  setup (`domain/auth/AuthGate.kt`: `authGate`, `decideStart`). Profile > Account shows name and email with Sign out and Delete account
+  (re-authentication when Firebase asks; "Erase data on this phone" unchecked by default). The password rule "At least 8 characters,
+  including a number." is always shown under the password field on Create account, checked locally before any call, and Firebase's policy
+  error maps to "Use at least 8 characters, including a number." `applicationId` is now `com.autofitmy` (namespace unchanged).
+- **Choices beyond the spec:** Firebase BoM 34.19.0 and googleid 1.2.0 instead of the newest releases (BoM 35.x and googleid 1.2.1 are
+  compiled with Kotlin 2.4, which the built-in Kotlin 2.2 compiler cannot read); the Verify-screen cooldown starts when the screen opens;
+  "Erase data on this phone" uses the system wipe (`ActivityManager.clearApplicationUserData`), which also closes the app.
+- **Local-first stays true:** signing in uploads nothing; Firebase holds only the account (security audit, update 24 Nov, row G1).
+- **Why:** the lecturer requires an account system (security marks); the API proxy and circles will verify the Firebase ID token.
+- **Supervisor approval:** **Yes** (new scope: accounts and a cloud identity provider). Summary row 34 to add after rows 29-33 are merged.
