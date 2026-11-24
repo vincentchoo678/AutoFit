@@ -526,6 +526,8 @@ study; the report must justify each one or cite a source.
   weights are the same (the hold copied the reference); marking hold sessions as non-deload would be a follow-up decision.
 - **Test changed (spec §0):** `BeginnerRedHoldTest.case13` "re-bases and cuts as today" (REDUCE_LOAD 31.25 kg) -> "re-bases and holds"
   (MAINTAIN 36.25 kg x 8, BEGINNER_RED_HOLD).
+- **Owner acceptance (24 Nov):** the owner accepted this change and the `BeginnerRedHoldTest.case13` change above, which was auto-decided
+  during the overnight run (CLAUDE.md §8); merged into master at `be6c86e`.
 - **Why:** a deload is planned recovery; compounding it punishes the user for following the plan.
 - **Supervisor approval:** tell the supervisor. No schema, AI or payload change.
 
