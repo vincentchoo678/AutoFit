@@ -1,0 +1,170 @@
+# google-signin (spec docs/google-signin-spec.md, incl. the 24 Nov addendum A1-A5), owner checklist:
+#  1. Start via common/launch-today.yaml (debug fake test user passes the gate). Land on Today.
+#  2. Profile: Account card shows test.user@autofit.debug with Sign out and Delete account.
+#  3. Sign out -> confirm dialog (workouts stay on this phone) -> Sign-in screen with its fields and buttons.
+#     Google, Privacy and Terms are shown but NOT tapped.
+#  4. Create account: password rule visible; weak password "abcdefgh" blocked locally (still on Create account,
+#     rule still visible, nothing sent). Back to Sign in.
+#  5. "Debug: continue as test user" -> Today.
+#  6. Settings > Debug account: "Test user's email verified" OFF -> Verify your email screen (address, disabled
+#     Resend with countdown, I've verified, Sign out). I've verified -> "Not verified yet..." and the screen stays.
+#  7. Sign out -> Sign-in -> debug test user button -> Today (verified again), so later flows start clean.
+# Deviations: none. Debug build only, no Google or Firebase call (no Google/Privacy/Terms tap, no real password sent).
+# Fragile: Settings is reached by the text "Settings" and the "Debug account" section by scrolling to its text.
+# Step 6 restarts the app (stopApp, launchApp; no data is cleared) so the Resend countdown is shown as on a first open.
+tags:
+  - spec
+  - google-signin
+appId: com.autofitmy
+---
+# ---- 1. Start (passes the gate with the debug test user when needed)
+- runFlow: common/launch-today.yaml
+
+# ---- 2. Account card on Profile
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "account_email"
+- assertVisible: "test.user@autofit.debug"
+- assertVisible:
+    id: "account_sign_out"
+- assertVisible:
+    id: "account_delete"
+- takeScreenshot: google-signin-01-profile-account
+
+# ---- 3. Sign out -> Sign-in screen
+- tapOn:
+    id: "account_sign_out"
+- waitForAnimationToEnd
+- assertVisible: ".*stay on this phone.*"
+# The dialog is its own window; AccountSection sets testTagsAsResourceId on its nodes so the id is visible to Maestro.
+- tapOn:
+    id: "account_sign_out_confirm"
+- waitForAnimationToEnd
+- assertVisible: "Sign in to save your account and use AI features"
+- assertVisible:
+    id: "signin_google"
+- assertVisible:
+    id: "signin_email"
+- assertVisible:
+    id: "signin_password"
+- assertVisible:
+    id: "signin_create"
+- assertVisible:
+    id: "signin_privacy"
+- takeScreenshot: google-signin-02-signin-screen
+
+# ---- 4. Create account: local password rule blocks a weak password, nothing is sent
+- tapOn:
+    id: "signin_create"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "create_password_rule"
+- tapOn:
+    id: "create_email"
+- inputText: "sam@example.com"
+- tapOn:
+    id: "create_password"
+- inputText: "abcdefgh"
+- hideKeyboard
+- tapOn:
+    id: "create_submit"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "create_password_rule"
+- assertVisible:
+    id: "create_submit"
+- assertNotVisible: "Verify your email"
+- takeScreenshot: google-signin-03-create-weak-password-blocked
+- tapOn:
+    id: "create_back_to_signin"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "signin_debug_fake_user"
+
+# ---- 5. Debug fake test user -> Today
+- scrollUntilVisible:
+    element:
+      id: "signin_debug_fake_user"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "signin_debug_fake_user"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+
+# ---- 6. Unverified email: Verify your email screen
+- tapOn: "Settings"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Debug account"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "settings_fake_user_verified"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "settings_fake_user_verified"
+# No Back press: the gate moves the app to Verify your email on its own. A Back here would leave the app on Home.
+- waitForAnimationToEnd
+# The Resend cooldown counts from the last email sent (it starts when the screen first opens after Create account).
+# Turning the debug switch sends nothing, so restart the app: a new process opens the screen as a first open would.
+- stopApp
+- launchApp
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "verify_email_address"
+    timeout: 20000
+- assertVisible: "Verify your email"
+- assertVisible: "test.user@autofit.debug"
+- assertVisible:
+    id: "verify_check"
+- assertVisible:
+    id: "verify_resend"
+- assertVisible:
+    id: "verify_sign_out"
+- assertVisible: "Resend in .*"
+- tapOn:
+    id: "verify_check"
+- waitForAnimationToEnd
+- assertVisible:
+    id: "verify_message"
+- assertVisible: "Not verified yet.*"
+- assertVisible:
+    id: "verify_email_address"
+- takeScreenshot: google-signin-04-verify-email-not-yet
+
+# ---- 7. Sign out -> Sign-in -> debug test user (sets the email verified again) -> Today
+- tapOn:
+    id: "verify_sign_out"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: "signin_debug_fake_user"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "signin_debug_fake_user"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "signin_debug_fake_user"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 20000
+- tapOn:
+    id: "nav_today"
+- waitForAnimationToEnd
+- takeScreenshot: google-signin-05-back-on-today
+
+# ---- End: no crash dialogs
+- assertNotVisible: ".*keeps stopping.*"
+- assertNotVisible: ".*isn't responding.*"

@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +50,7 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
             containerColor = AutoFitTheme.colors.Surface,
             title = { Text("Sign out?") },
             text = { Text("Your workouts stay on this phone. AI features and circles need you to sign in again.") },
-            confirmButton = { TextAction("Sign out", vm::confirmSignOut, Modifier.testTag(TestTags.ACCOUNT_SIGN_OUT_CONFIRM)) },
+            confirmButton = { TextAction("Sign out", vm::confirmSignOut, Modifier.dialogTag(TestTags.ACCOUNT_SIGN_OUT_CONFIRM)) },
             dismissButton = { TextAction("Cancel", vm::dismiss) }
         )
     }
@@ -71,14 +73,14 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
                         Checkbox(
                             checked = dialog.eraseLocalData,
                             onCheckedChange = vm::setEraseLocalData,
-                            modifier = Modifier.testTag(TestTags.ACCOUNT_DELETE_ERASE)
+                            modifier = Modifier.dialogTag(TestTags.ACCOUNT_DELETE_ERASE)
                         )
                         Text("Erase data on this phone")
                     }
                 }
             },
             confirmButton = {
-                TextAction("Delete", vm::confirmDelete, Modifier.testTag(TestTags.ACCOUNT_DELETE_CONFIRM), color = AutoFitTheme.colors.Fatigued)
+                TextAction("Delete", vm::confirmDelete, Modifier.dialogTag(TestTags.ACCOUNT_DELETE_CONFIRM), color = AutoFitTheme.colors.Fatigued)
             },
             dismissButton = { TextAction("Cancel", vm::dismiss) }
         )
@@ -99,7 +101,7 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
                         label = { Text("Password") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth().testTag(TestTags.ACCOUNT_REAUTH_PASSWORD)
+                        modifier = Modifier.fillMaxWidth().dialogTag(TestTags.ACCOUNT_REAUTH_PASSWORD)
                     )
                     state.error?.let { Text(it, color = AutoFitTheme.colors.Fatigued, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -108,7 +110,7 @@ fun AccountSection(vm: AccountViewModel, googleIdToken: GoogleIdTokenSource) {
                 TextAction(
                     "Delete account",
                     { vm.reauthWithPassword(password) },
-                    Modifier.testTag(TestTags.ACCOUNT_REAUTH_CONFIRM),
+                    Modifier.dialogTag(TestTags.ACCOUNT_REAUTH_CONFIRM),
                     enabled = password.isNotEmpty() && !state.busy,
                     color = AutoFitTheme.colors.Fatigued
                 )
@@ -143,3 +145,7 @@ fun AccountCard(state: AccountUiState, onSignOut: () -> Unit, onDelete: () -> Un
         }
     }
 }
+
+// A dialog is its own window, so the root testTagsAsResourceId flag does not reach it (same as Sheet.kt): set it per node.
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun Modifier.dialogTag(tag: String): Modifier = semantics { testTagsAsResourceId = true }.testTag(tag)
