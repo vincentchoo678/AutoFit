@@ -13,4 +13,4 @@
 2026-11-23 17:05 | set-demo-fix | SHIP spec/set-demo-fix (stacked on spec/evidence-pack) | maestro smoke-readiness-matrix PASS x2, no app change | SHIP
 2026-11-23 23:46 | post-deload | SHIP spec/post-deload (stacked on master) | unit 1588 (+22), androidTest ✓, maestro ✓, review CLEAN (r2), auto-decided | SHIP
 2026-11-24 01:02 | ui-polish-v2 | STOP: AutoFit_Fresh froze (adb unresponsive) after regression -Quick was killed for low memory; all other gates green, smoke-workout-log-finish unverified | Stage 4 verify | STOP
-2026-11-24 10:30 | google-signin | STOP: plan-review yes, plan written; waiting for owner go + Q1 (Email/Password not in spec), Q2 (package switch), Q3 (debug gate bypass), Q4 (password re-auth) | Stage 1 plan | STOP
+2026-11-24 10:27 | google-signin | STOP: plan-review yes, plan written; waiting for owner go + Q1 (Email/Password not in spec), Q2 (package switch), Q3 (debug gate bypass), Q4 (password re-auth) | Stage 1 plan | STOP

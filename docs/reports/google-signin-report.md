@@ -3,7 +3,7 @@
 stacked on: master (3462e30)
 Status: **PLAN, waiting for the owner's "go"** (queue row `plan-review: yes`). Nothing is built yet.
 Preflight 24 Nov 10:24: `PREFLIGHT: PASS` (git clean on master, baseline assembleDebug + testDebugUnitTest green; run with
-`-NoDevice` because no emulator was running. The plan needs no device; building and verifying does).
+`-NoDevice` because no emulator was running. 10:28: AutoFit_Fresh running alone, preflight device check PASS).
 
 ## 0. Owner decisions needed before "go"
 
