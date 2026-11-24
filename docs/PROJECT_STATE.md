@@ -146,7 +146,8 @@ workout-refinements, loadable-weights, rest-notification, dark-mode, quality-tes
 ## 8. Known gaps and limitations (for the report)
 1. Bodyweight progression is rep-based only; no progression to harder variations.
 2. Health Connect verified with seeded data only, not a real wearable. Two workouts on one day share one readiness row.
-3. The API key ships in the APK. Back during generation may still let the HTTP call finish (and be billed).
+3. Release builds carry no API key (api-proxy, 24 Nov); a debug APK has it only with `USE_DIRECT_KEY=true`, and the old key stays valid
+   until the owner revokes it (proxy deploy step 8). Back during generation may still let the HTTP call finish (and be billed).
 4. HTTP error mapping (429 / 529 / timeouts) is unit-tested only. One emulator (Pixel 8, API 37) for all instrumented tests.
 5. Muscle groups are broad (Arms, Legs), so swap lists can mix them. Library lacks some gym staples (e.g. Chest Dip, Back Extension).
 6. Imported custom exercises are never sent to the AI, so imported history only partly informs generation.

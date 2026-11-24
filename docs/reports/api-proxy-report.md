@@ -54,7 +54,8 @@ never run in Maestro). Review: spec-reviewer on opus + pr-review-toolkit test-co
 - After merge, a debug build with `CLAUDE_API_KEY` but no `USE_DIRECT_KEY=true` goes through the proxy; before the proxy is deployed,
   AI calls then fail with NETWORK/AUTH. Owner action: add `USE_DIRECT_KEY=true` to local.properties to keep testing as today.
 - The debug fake user (Maestro, demo) has no Firebase token, so AI fails with AUTH in proxy mode. Same fix (`USE_DIRECT_KEY=true`).
-- A 401 from Anthropic itself (bad Worker secret) also triggers the one token refresh, then AUTH. Harmless; noted.
+- A 401 from Anthropic itself (bad Worker secret) ends as AUTH ("Please sign in again."). Fixed in round 1: it no longer triggers the
+  token refresh (retry only on `token_invalid`).
 - KV is eventually consistent: a small budget overshoot is possible (accepted in the spec).
 
 ### 1.5 Questions for the owner (answer with "go" plus letters; defaults in bold)
@@ -142,8 +143,8 @@ ClaudeAiClient, AiTransport.Proxy
 
 | Gate | Result |
 |---|---|
-| Build + unit `.\gradlew.bat assembleDebug testDebugUnitTest` | green; **1728 tests, 0 failed** (master 1697, **+31**) on 83c5396 |
-| Worker `npx vitest run` (backend/proxy) | `Test Files 3 passed (3)`, `Tests 46 passed (46)`; no network |
+| Build + unit `.\gradlew.bat assembleDebug testDebugUnitTest` | `BUILD SUCCESSFUL in 3m 8s`; JUnit XML: **1728 tests, 0 failed** (master 1697, **+31**) on the round-2 tree |
+| Worker `npx vitest run` (backend/proxy) | `Test Files 3 passed (3)`, `Tests 47 passed (47)` (round 2); no network |
 | Worker `npx tsc --noEmit` | clean |
 | Worker `npx wrangler deploy --dry-run` | bundles: `Total Upload: 38.13 KiB / gzip: 10.58 KiB`; bindings TESTERS, USAGE (placeholder ids), vars as in wrangler.toml; nothing deployed, no login |
 | androidTest `fresh-test.ps1 -Class com.autofit.ui.SmokeTest` (AutoFit_Fresh) | `OK (57 tests)`, `PASS: 57 tests` (log `docs/reports/test-runs/2026-11-24_1906-SmokeTest.txt`). No spec class: nothing on screen changes except error text, and the proxy is not deployed |
@@ -164,7 +165,10 @@ ClaudeAiClient, AiTransport.Proxy
   - not taken: Worker remapping upstream 401/403 (spec says unchanged; app-side retry fix only), `request_not_allowed` -> SERVER (spec
     says INVALID_RESPONSE), FQN style in AutoFitApplication (matches the file), `docs/reports/current-routine-prompt.md` (dated snapshot,
     already stale before this spec).
-- Round 2: see below.
+- Round 2 (opus): FIX-NEEDED, 1 should-fix + 5 notes, all fixed: PROJECT_STATE known-gaps item 3 (no longer "ships in the APK");
+  `ClaudeAiClient` peeks only at a proxy 401 and closes the response if the peek throws; `auth.ts` comment (503, not 401);
+  Content-Length early-reject test; risk 1.4 marked fixed; this section and the quoted Gradle line. Re-run: vitest 47/47, unit 1728/0.
+  Fix loop ends here (2 rounds); no open findings.
 
 ## 5. Could not verify
 - The proxy against the real Cloudflare/Google/Anthropic services (not deployed; owner deploy checklist, `backend/proxy/README.md`).

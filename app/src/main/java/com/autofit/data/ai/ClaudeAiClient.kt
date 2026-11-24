@@ -140,8 +140,14 @@ class ClaudeAiClient(
             }
             var startNanos = System.nanoTime()
             val firstResponse = httpClient.newCall(firstRequest).execute()
-            val retryWithFreshToken = transport is AiTransport.Proxy &&
-                isProxyTokenInvalid(firstResponse.code, firstResponse.peekBody(PEEK_BYTES).string())
+            // Peek only at a proxy 401 (cheap, leaves the body readable); close the response if even that read fails.
+            val retryWithFreshToken = transport is AiTransport.Proxy && firstResponse.code == 401 &&
+                try {
+                    isProxyTokenInvalid(firstResponse.code, firstResponse.peekBody(PEEK_BYTES).string())
+                } catch (e: IOException) {
+                    firstResponse.close()
+                    throw e
+                }
             val finalResponse = if (retryWithFreshToken) {
                 // The ID token can expire between Firebase's own refreshes: fetch a fresh one and try ONCE more (spec §2).
                 firstResponse.close()

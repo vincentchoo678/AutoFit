@@ -17,7 +17,7 @@ export interface VerifiedUser {
 
 /**
  * Google's public keys, cached for as long as Google's Cache-Control says. A failed fetch throws, so verification
- * fails closed (401), never open.
+ * fails closed (the caller answers 503 auth_unavailable), never open.
  */
 export function cachedRemoteKeys(
   url: string,

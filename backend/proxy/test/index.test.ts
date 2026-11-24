@@ -133,6 +133,23 @@ describe('POST /v1/messages', () => {
     expect(upstreamCalls).toHaveLength(0);
   });
 
+  it('refuses a declared Content-Length over 200 KB before reading the body', async () => {
+    const res = await handler.fetch(
+      {
+        url: URL_MSG,
+        method: 'POST',
+        headers: new Headers({ authorization: `Bearer ${await keys.sign(goodClaims())}`, 'content-length': '204801' }),
+        text: async () => {
+          throw new Error('body must not be read');
+        },
+      } as unknown as Request,
+      env,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'request_not_allowed' });
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
   it('counts calls and tokens per uid and month after a successful reply', async () => {
     const token = await keys.sign(goodClaims());
     await post(token);
