@@ -74,3 +74,49 @@ Report to `docs/reports/google-signin-report.md`.
 Build, unit and instrumented tests, real counts, do not commit. Report: dependency versions, AGP 9 compatibility result, files,
 the gate flow (text diagram), what data Firebase holds, and a **Write-up** for design-changes.md plus a security-audit update
 (new: authentication via Google/Firebase; local data never uploaded).
+
+## Addendum (owner, 24 Nov)
+
+Owner decisions on the plan in `docs/reports/google-signin-report.md` §0 (24 Nov): Q1 A, Q2 yes, Q3 yes, Q4 yes. This addendum is
+part of the spec; where it differs from the sections above, it wins.
+
+**A1. Email/Password accounts (Firebase Email/Password is ON, email enumeration protection ON).**
+- The Sign-in screen also has Email and Password fields, "Sign in", "Forgot password?" and "Create account".
+- **Create account** screen: Email, Password, and under the password field, always visible:
+  "At least 8 characters, including a number." Firebase enforces the same policy (min 8 characters + at least one number).
+  A local check with the same rule runs before any network call and shows that line in the error colour. Firebase stays the
+  authority: its policy error maps to "Use at least 8 characters, including a number."
+- Forgot password sends the Firebase reset email. The reply never says whether the email exists:
+  "If an account exists for that email, we sent a reset link."
+- Error messages:
+
+| Cause | Message |
+|---|---|
+| password policy / weak password | "Use at least 8 characters, including a number." |
+| email already used (Create account) | "An account with this email already exists. Sign in instead." |
+| wrong email or password | "Email or password is wrong." |
+| badly formed email | "Enter a valid email address." |
+| too many attempts | "Too many tries. Wait a minute and try again." |
+| no network | "You're offline. Connect once to sign in." |
+| cancelled (Google) | no message |
+| anything else | "Sign-in didn't work. Try again." |
+
+- Policy numbers live in `AutoFitConstants`.
+
+**A2. Email verification is required for Email/Password accounts** (security marks; api-proxy rejects `email_verified=false`).
+- After Create account, the app sends the verification email and shows a **Verify your email** screen: the address, **Resend**
+  (60 s cooldown), **I've verified** (reloads the user from Firebase, then re-checks), and **Sign out**.
+- The app stays on that screen until the email is verified. Google accounts skip it (Google emails are verified).
+- Gate decision: SignedOut -> SIGN_IN; SignedIn + email not verified -> VERIFY_EMAIL; SignedIn + verified + no profile -> PROFILE
+  (first-run setup); otherwise TODAY.
+- The debug fake user can be set unverified, so tests and the Maestro flow can show the Verify screen without Firebase.
+
+**A3. Package name and tooling (Q2).** `applicationId` becomes `com.autofitmy` (namespace stays `com.autofit`). Every script and
+Maestro flow that targets the app uses the new id, EXCEPT `scripts\backup-real.ps1`, which stays on `com.autofit` (real data).
+
+**A4. Getting past the gate in debug builds (Q3).** Debug builds only: the Sign-in screen shows "Debug: continue as test user",
+which turns on the fake signed-in user (saved in prefs). Settings > Demo mode has the matching switches (fake user on/off, fake
+email verified on/off). `maestro/common/launch-today.yaml` taps the button when it is visible. Release builds never show it.
+
+**A5. Delete account for Email/Password users (Q4).** When Firebase asks for a recent login, a "Confirm your password" dialog
+re-authenticates, then the account is deleted. Google users re-run the Google flow (as in §2).
