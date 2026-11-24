@@ -19,13 +19,29 @@ appId: com.autofitmy
       - tapOn:
           id: "verify_sign_out"
       - waitForAnimationToEnd
+# The debug button is the last item of a scrolling column, often below the fold: detect the Sign-in screen by its intro
+# line (always on screen), scroll to the button, tap it by id, and fall back to its text.
 - runFlow:
     when:
-      visible:
-        id: "signin_debug_fake_user"
+      visible: "Sign in to save your account and use AI features"
     commands:
-      - tapOn:
-          id: "signin_debug_fake_user"
+      - scrollUntilVisible:
+          element:
+            text: "Debug: continue as test user"
+          direction: DOWN
+          timeout: 10000
+      - runFlow:
+          when:
+            visible:
+              id: "signin_debug_fake_user"
+          commands:
+            - tapOn:
+                id: "signin_debug_fake_user"
+      - runFlow:
+          when:
+            visible: "Debug: continue as test user"
+          commands:
+            - tapOn: "Debug: continue as test user"
       - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Today"

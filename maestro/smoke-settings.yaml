@@ -9,9 +9,11 @@ tags:
 appId: com.autofitmy
 ---
 - runFlow: common/launch-today.yaml
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Settings"
 - waitForAnimationToEnd
 

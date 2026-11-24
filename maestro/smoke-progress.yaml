@@ -33,9 +33,7 @@ appId: com.autofitmy
 - waitForAnimationToEnd
 
 # ---- Library > exercise > Open progress
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 - tapOn: "Exercise library"
 - waitForAnimationToEnd
 - tapOn: "Search"

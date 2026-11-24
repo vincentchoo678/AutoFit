@@ -21,9 +21,7 @@ appId: com.autofitmy
 - runFlow: common/launch-today.yaml
 
 # ---- 2. Account card on Profile
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 - assertVisible:
     id: "account_email"
 - assertVisible: "test.user@autofit.debug"
@@ -94,11 +92,13 @@ appId: com.autofitmy
 - extendedWaitUntil:
     visible: "Today"
     timeout: 20000
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 
 # ---- 6. Unverified email: Verify your email screen
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:

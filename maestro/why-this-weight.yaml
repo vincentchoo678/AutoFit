@@ -21,9 +21,7 @@ appId: com.autofitmy
     file: common/set-profile.yaml
     env:
       LEVEL: "consistent"
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 - assertVisible: "Consistent"
 - tapOn:
     id: "nav_today"

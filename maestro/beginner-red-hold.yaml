@@ -31,9 +31,7 @@ env:
     file: common/set-profile.yaml
     env:
       LEVEL: "some"
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 - assertVisible: "Some.*"
 - tapOn:
     id: "nav_today"

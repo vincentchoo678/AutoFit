@@ -94,9 +94,7 @@ appId: com.autofitmy
 - waitForAnimationToEnd
 
 # ---- Profile edit (rule 14): one title, "Edit profile"
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
 - tapOn: "Edit"
 - waitForAnimationToEnd
 - assertVisible: "Edit profile"

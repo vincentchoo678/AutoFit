@@ -1,9 +1,11 @@
 # Helper for common/set-demo.yaml (one selection pass): Profile -> Settings -> tap demo_<SCENARIO> -> back to Today.
 appId: com.autofitmy
 ---
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: open-profile.yaml
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:

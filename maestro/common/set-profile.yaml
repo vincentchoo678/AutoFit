@@ -3,9 +3,7 @@
 # Ends on Today. Assumes the app is on a main tab (run common/launch-today.yaml first).
 appId: com.autofitmy
 ---
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: open-profile.yaml
 - tapOn: "Edit"
 - waitForAnimationToEnd
 - tapOn:

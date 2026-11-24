@@ -1,0 +1,19 @@
+# Subflow: open the Profile tab and wait for the Profile hub.
+# Why (google-signin, 24 Nov): a Profile tab tap right after a cold start was seen leaving Today on screen, so every flow
+# that then tapped "Edit" or "Settings" failed. Tap again once if the hub is not there, then wait for it explicitly.
+# The Account card (google-signin) sits between "Training profile" and the hub rows, so callers scroll to "Settings".
+appId: com.autofitmy
+---
+- tapOn:
+    id: "nav_profile"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: "Training profile"
+    commands:
+      - tapOn:
+          id: "nav_profile"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Training profile"
+    timeout: 10000

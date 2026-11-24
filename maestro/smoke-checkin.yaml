@@ -14,9 +14,11 @@ appId: com.autofitmy
     file: common/set-demo.yaml
     env:
       SCENARIO: "off"
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -60,9 +62,11 @@ appId: com.autofitmy
 - waitForAnimationToEnd
 
 # ---- Restore the switch to on
-- tapOn:
-    id: "nav_profile"
-- waitForAnimationToEnd
+- runFlow: common/open-profile.yaml
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Settings"
 - waitForAnimationToEnd
 - scrollUntilVisible:
