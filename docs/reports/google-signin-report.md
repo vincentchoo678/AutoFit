@@ -180,3 +180,28 @@ Design-changes entry written: `docs/report/design-changes.md` §34 (summary row 
 3. Restrict the Firebase Android API key (`google_api_key`) to package `com.autofitmy` + SHA-1 in Google Cloud console (audit G9).
 4. Add the release keystore SHA-1 (and later Play App Signing SHA-1) in Firebase.
 5. Supervisor: design change 34 (accounts) needs approval.
+
+## 11. Follow-up 24 Nov afternoon: Maestro could not pass the gate / reach Profile (owner report)
+
+Owner report: from the signed-out state `launch-today.yaml` never signed in (id `signin_debug_fake_user` not found), and with the
+debug user signed in several flows failed on the Profile tab ("Element not found: Edit" / "Settings", `account_email` not visible).
+
+Findings on AutoFit_Fresh (build c21936d):
+- Signed out, the Sign-in screen exposes every id (`maestro hierarchy`: `signin_google` ... `signin_debug_fake_user` at
+  [252,1723][828,1849], on screen). The root `testTagsAsResourceId` already covered these screens; the flag is now also set on the
+  auth screens' own root (`AuthColumn`) so they never depend on where they are hosted. Whether the id was missing in the old build
+  could not be confirmed (the root flag covered it there too).
+- `launch-today.yaml` now detects the Sign-in screen by its intro line (always on screen), scrolls to the debug button, taps it by
+  id and falls back to its text "Debug: continue as test user".
+- Profile tab: once, right after a cold start, a tap on `nav_profile` (Maestro, and a direct `adb input tap`) left Today on screen;
+  three later cold starts opened Profile normally, with Edit, the Account card and Settings all on screen (the Account card does not
+  push them below the fold on 1080x2400). No app cause found (no crash; the bottom bar is hidden on the start gate, so a gate race is
+  ruled out). The first reproduction came right after another Maestro session had been stopped on the same emulator, so a second
+  driver may have been involved. Flow fix: new `maestro/common/open-profile.yaml` (tap, re-tap once if "Training profile" is not
+  shown, then wait for it), used by every flow that opens Profile (9 files); `scrollUntilVisible "Settings"` before every Settings tap.
+- Results from the signed-out state: `google-signin.yaml` PASS, `smoke-today.yaml` PASS. Full suite, one flow at a time, after one
+  sign-out: beginner-red-hold, done-as-planned, google-signin, post-deload, smoke-beginner-no-jargon, smoke-checkin, smoke-history,
+  smoke-plates, smoke-progress, smoke-readiness-matrix **all PASS (10 of 18)**; the run was then stopped by Claude Code for low
+  system memory. **Not run:** smoke-rotation, smoke-routine-editor, smoke-settings, smoke-swap-offline, smoke-today (passed
+  separately above), smoke-workout-log-finish, ui-polish-v2, why-this-weight.
+- Unit tests 1697 green on c21936d.
