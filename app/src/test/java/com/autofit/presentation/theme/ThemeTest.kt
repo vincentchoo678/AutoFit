@@ -89,6 +89,15 @@ class ThemeTest {
         assertTrue(ratio(p.InkCardCaption, p.InkCard) >= 4.5)
     }
 
+    // profile-today-polish §3 row 11: every Up next text colour, light and dark, at least 4.5:1 on its card / button.
+    @Test fun upNextCard_textIsAtLeast4_5_inBothThemes() {
+        listOf(LightPalette, DarkPalette).forEach { p ->
+            val c = com.autofit.presentation.today.upNextColors(p)
+            listOf(c.title, c.secondary, c.caption).forEach { assertTrue("dark=${p.isDark}", ratio(it, c.card) >= 4.5) }
+            assertTrue("button text dark=${p.isDark}", ratio(c.onButton, c.button) >= 4.5)
+        }
+    }
+
     // Non-text UI (a filled circle / bar and the check on it) needs 3:1.
     @Test fun doneToken_hasAtLeast3to1_againstTheSurface_andTheCheckOnIt_inBothThemes() {
         listOf(LightPalette, DarkPalette).forEach { p ->

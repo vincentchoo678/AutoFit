@@ -72,6 +72,9 @@ fun SecondaryButton(
     }
 }
 
+/** Test tag of the optional TextAction chevron (profile-today-polish §2.3). */
+const val TEXT_ACTION_CHEVRON = "text_action_chevron"
+
 /** Bold Ink text button. */
 @Composable
 fun TextAction(
@@ -79,7 +82,8 @@ fun TextAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = AutoFitTheme.colors.Ink
+    color: Color = AutoFitTheme.colors.Ink,
+    showChevron: Boolean = false
 ) {
     TextButton(
         onClick = onClick,
