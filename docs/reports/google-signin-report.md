@@ -1,7 +1,7 @@
 # Report: google-signin
 
 stacked on: master (3462e30)
-Branch: `spec/google-signin`. Status: **built, gates green, review round 2 findings fixed** (see §6-§7).
+Branch: `spec/google-signin`. Status: **review (ship card printed)**: every gate green on the final commit 17f034f; review round 2 findings fixed (see §6-§7).
 Spec: `docs/google-signin-spec.md` + "Addendum (owner, 24 Nov)" (A1 Email/Password, A2 email verification, A3 package and tooling,
 A4 debug gate, A5 password re-auth). Plan-review: yes; the owner said "go" on 24 Nov with Q1 A, Q2 yes, Q3 yes, Q4 yes and added
 A2 (email verification required).
@@ -91,6 +91,9 @@ hash. No workout, readiness, heart-rate, measurement or routine data; signing in
 5. Smoke: `regression.ps1 -Quick` on 4e93313: build PASS, unit PASS (1671), Maestro **11 of 12** (`docs/reports/test-runs/maestro-2026-11-24_1126.xml`).
    The failure, `smoke-beginner-no-jargon` ("Element not found: nav_today"), was Edit profile staying open after Save, a screen this
    spec does not change; **re-run on 523b3fa: PASS** -> flaky. `smoke-today` PASS on 523b3fa.
+5b. **Final commit 17f034f**: `regression.ps1 -Quick` -> `Unit tests: PASS (1697)`, `Maestro: PASS (12 flows)`, `REGRESSION: PASS`
+   (`docs/reports/test-runs/maestro-2026-11-24_1245.xml`); then fresh-test `SignInFlowTest` OK (5 tests), `AccountSectionTest`
+   OK (3 tests), and `maestro/google-signin.yaml` PASS.
 6. Docs: spec addendum, security audit update, design-changes §34, ch5 note.
 
 Device note: the package switch made `com.autofitmy` a new, empty app on AutoFit_Fresh. To keep the smoke flows' state (profile,
