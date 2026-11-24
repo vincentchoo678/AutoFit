@@ -7,4 +7,14 @@ import com.autofit.domain.auth.AuthError
  * FirebaseAuthRepository maps exception TYPES first (network, too many requests, password policy) and falls back to this.
  * With email enumeration protection ON, a wrong password and an unknown email both arrive as INVALID_LOGIN_CREDENTIALS.
  */
-fun mapFirebaseAuthErrorCode(errorCode: String?): AuthError = TODO()
+fun mapFirebaseAuthErrorCode(errorCode: String?): AuthError = when (errorCode) {
+    "ERROR_WEAK_PASSWORD", "ERROR_PASSWORD_DOES_NOT_MEET_REQUIREMENTS", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> AuthError.WEAK_PASSWORD
+    "ERROR_EMAIL_ALREADY_IN_USE", "ERROR_CREDENTIAL_ALREADY_IN_USE" -> AuthError.EMAIL_IN_USE
+    "ERROR_INVALID_CREDENTIAL", "INVALID_LOGIN_CREDENTIALS", "ERROR_INVALID_LOGIN_CREDENTIALS",
+    "ERROR_WRONG_PASSWORD", "ERROR_USER_NOT_FOUND" -> AuthError.INVALID_CREDENTIALS
+    "ERROR_INVALID_EMAIL" -> AuthError.INVALID_EMAIL
+    "ERROR_TOO_MANY_REQUESTS" -> AuthError.TOO_MANY_ATTEMPTS
+    "ERROR_REQUIRES_RECENT_LOGIN" -> AuthError.RECENT_LOGIN_REQUIRED
+    "ERROR_NETWORK_REQUEST_FAILED" -> AuthError.OFFLINE
+    else -> AuthError.UNKNOWN
+}
