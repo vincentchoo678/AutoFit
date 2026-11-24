@@ -204,4 +204,9 @@ Findings on AutoFit_Fresh (build c21936d):
   smoke-plates, smoke-progress, smoke-readiness-matrix **all PASS (10 of 18)**; the run was then stopped by Claude Code for low
   system memory. **Not run:** smoke-rotation, smoke-routine-editor, smoke-settings, smoke-swap-offline, smoke-today (passed
   separately above), smoke-workout-log-finish, ui-polish-v2, why-this-weight.
+- Remaining 7, 24 Nov 17:10-18:12, one foreground `maestro test` per flow, after a fresh sign-out (Sign-in screen confirmed; only
+  the idle Maestro MCP server was running, no other Maestro run): smoke-rotation **PASS** (signed in via `signin_debug_fake_user`),
+  smoke-routine-editor **PASS** (warning only: optional "Keep current routine" not shown), smoke-settings **PASS**,
+  smoke-swap-offline **PASS**, smoke-workout-log-finish **PASS**, ui-polish-v2 **PASS**, why-this-weight **PASS**.
+- **All 18 flows pass** on c21936d from the signed-out state (10 in the first run + smoke-today separately + these 7).
 - Unit tests 1697 green on c21936d.
