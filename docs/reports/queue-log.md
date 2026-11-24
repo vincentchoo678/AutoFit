@@ -16,4 +16,4 @@
 2026-11-24 10:27 | google-signin | STOP: plan-review yes, plan written; waiting for owner go + Q1 (Email/Password not in spec), Q2 (package switch), Q3 (debug gate bypass), Q4 (password re-auth) | Stage 1 plan | STOP
 2026-11-24 13:20 | google-signin | SHIP spec/google-signin (stacked on master) | unit 1697 (+91), androidTest ✓, maestro ✓, review FINDINGS fixed (r2, opus) | SHIP
 2026-11-24 18:12 | google-signin | SHIP spec/google-signin (stacked on master) | unit 1697, maestro 18/18 from signed-out (gate + open-profile flow fixes, c21936d), review FINDINGS fixed (r2) | SHIP
-2026-11-24 20:05 | api-proxy | SHIP spec/api-proxy (stacked on spec/queue-profile-today-polish) | unit 1728 (+31), vitest 47, androidTest ✓ (SmokeTest 57/57), maestro ✓ partial (3 smoke PASS; smoke-history killed by low memory), review FINDINGS fixed (r2, opus) | SHIP
+2026-11-24 19:41 | api-proxy | SHIP spec/api-proxy (stacked on spec/queue-profile-today-polish) | unit 1728 (+31), vitest 47, androidTest ✓ (SmokeTest 57/57), maestro ✓ partial (3 smoke PASS; smoke-history killed by low memory), review FINDINGS fixed (r2, opus) | SHIP
