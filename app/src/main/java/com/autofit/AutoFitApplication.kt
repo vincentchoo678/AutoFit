@@ -207,9 +207,21 @@ class AutoFitApplication : Application() {
     }
 
     // --- Cloud AI layer ---
-    // ClaudeAiClient reads BuildConfig.CLAUDE_API_KEY internally (see its
-    // own doc comment for the required build.gradle / local.properties setup).
-    private val aiClient by lazy { ClaudeAiClient(transport = com.autofit.data.ai.AiTransport.Direct(BuildConfig.CLAUDE_API_KEY)) }
+    // api-proxy spec §2: the proxy with the user's Firebase ID token, unless a debug build opts into the direct key
+    // (USE_DIRECT_KEY=true in local.properties). No token (signed out, debug fake user) means no call.
+    private val aiClient by lazy {
+        ClaudeAiClient(
+            transport = com.autofit.data.ai.selectAiTransport(
+                isDebug = BuildConfig.DEBUG,
+                useDirectKey = BuildConfig.USE_DIRECT_KEY,
+                apiKey = BuildConfig.CLAUDE_API_KEY,
+                baseUrl = BuildConfig.AI_BASE_URL,
+                idToken = { forceRefresh ->
+                    (authRepository.idToken(forceRefresh) as? com.autofit.domain.auth.AuthResult.Success)?.value
+                }
+            )
+        )
+    }
 
     /** NFR-02 token log: debug builds only (null in release, so nothing is ever written there). */
     val aiUsageLog: com.autofit.data.ai.AiUsageLog? by lazy {

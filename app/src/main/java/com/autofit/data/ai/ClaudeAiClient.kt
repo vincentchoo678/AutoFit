@@ -36,11 +36,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.time.Duration
 
 /**
- * Calls the Anthropic Messages API directly from the phone (no backend proxy), for the two cloud jobs only:
- * routine generation and exercise substitution. Every answer is parsed into the DTOs or failed whole.
+ * Sends the Anthropic Messages API request for the two cloud jobs only: routine generation and exercise substitution.
+ * Every answer is parsed into the DTOs or failed whole.
  *
- * The API key ships in the APK via BuildConfig: an accepted FYP trade-off, noted in the report. A production
- * release would move the call behind a server so the key never leaves it.
+ * api-proxy spec: by default the request goes to the AutoFit proxy (backend/proxy) with the user's Firebase ID token, and the
+ * proxy adds the key server-side, so release builds carry no Anthropic key. [AiTransport.Direct] is for owner testing only.
  */
 class ClaudeAiClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -130,16 +130,21 @@ class ClaudeAiClient(
                 }
             }
 
-            val request = Request.Builder()
-                .url(ANTHROPIC_MESSAGES_URL)
-                .addHeader("x-api-key", (transport as? AiTransport.Direct)?.apiKey ?: TODO("api-proxy"))
-                .addHeader("anthropic-version", ANTHROPIC_API_VERSION)
-                .addHeader("content-type", "application/json")
-                .post(requestBodyJson.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            val startNanos = System.nanoTime()
-            httpClient.newCall(request).execute().use { response ->
+            val bodyText = requestBodyJson.toString()
+            val firstRequest = buildRequest(bodyText, forceRefresh = false) ?: return@withContext notSignedIn()
+            var startNanos = System.nanoTime()
+            val firstResponse = httpClient.newCall(firstRequest).execute()
+            val finalResponse = if (firstResponse.code == 401 && transport is AiTransport.Proxy) {
+                // The ID token can expire between Firebase's own refreshes: fetch a fresh one and try ONCE more (spec §2).
+                firstResponse.close()
+                log("HTTP 401 from the proxy: retrying once with a refreshed sign-in token")
+                val retry = buildRequest(bodyText, forceRefresh = true) ?: return@withContext notSignedIn()
+                startNanos = System.nanoTime()
+                httpClient.newCall(retry).execute()
+            } else {
+                firstResponse
+            }
+            finalResponse.use { response ->
                 if (!response.isSuccessful) {
                     // The API error text (e.g. "Schema is too complex") is useful and safe: no headers, no key.
                     val errorBody = response.body?.string()
@@ -148,7 +153,7 @@ class ClaudeAiClient(
                     val detail = errorDetail(errorBody)
                     log("HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "")
                     return@withContext AiOutcome.Failure(
-                        mapHttpStatus(response.code), "HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "",
+                        mapHttpError(response.code, errorBody), "HTTP ${response.code}" + if (detail.isNotEmpty()) ": $detail" else "",
                         usage = timedUsage(null)
                     )
                 }
@@ -208,6 +213,31 @@ class ClaudeAiClient(
             log("AI request failed: ${e.javaClass.simpleName}: ${e.message}")
             AiOutcome.Failure(AiFailureReason.UNKNOWN, e.javaClass.simpleName)
         }
+    }
+
+    /**
+     * The same body for both transports; only the URL and the credential differ. Proxy mode sends the Firebase ID token and
+     * never an API key. Null when the proxy needs a token and there is none (signed out): the caller then makes no call.
+     */
+    private suspend fun buildRequest(bodyText: String, forceRefresh: Boolean): Request? {
+        val builder = Request.Builder()
+        when (transport) {
+            is AiTransport.Direct -> builder.url(ANTHROPIC_MESSAGES_URL).addHeader("x-api-key", transport.apiKey)
+            is AiTransport.Proxy -> {
+                val token = transport.idToken(forceRefresh) ?: return null
+                builder.url(transport.baseUrl.trimEnd('/') + PROXY_MESSAGES_PATH).addHeader("Authorization", "Bearer $token")
+            }
+        }
+        return builder
+            .addHeader("anthropic-version", ANTHROPIC_API_VERSION)
+            .addHeader("content-type", "application/json")
+            .post(bodyText.toRequestBody("application/json".toMediaType()))
+            .build()
+    }
+
+    private fun notSignedIn(): AiOutcome.Failure {
+        log("No sign-in token: AI request not sent")
+        return AiOutcome.Failure(AiFailureReason.AUTH, "Not signed in")
     }
 
     /** DEBUG-only diagnostics. Logs response data only: never the key, request headers or request body. */
@@ -282,6 +312,8 @@ class ClaudeAiClient(
     companion object {
         private const val TAG = "ClaudeAiClient"
         private const val ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
+        /** Appended to BuildConfig.AI_BASE_URL (the Cloudflare Worker, backend/proxy). */
+        private const val PROXY_MESSAGES_PATH = "/v1/messages"
 
         // Verify against current Anthropic API docs before shipping — this
         // header value can change independently of the client library.

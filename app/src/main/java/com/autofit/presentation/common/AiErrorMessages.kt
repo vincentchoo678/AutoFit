@@ -7,9 +7,9 @@ fun AiFailureReason.userMessage(): String = when (this) {
     AiFailureReason.NETWORK -> "You're offline or the AI can't be reached. Check your connection and try again."
     AiFailureReason.TIMEOUT -> "The AI took too long to answer. Try again."
     AiFailureReason.RATE_LIMITED -> "The AI service is busy right now. Wait a minute and try again."
-    AiFailureReason.AUTH -> "The AI service isn't set up correctly. Everything else in AutoFit still works offline."
-    AiFailureReason.NOT_A_TESTER -> TODO("api-proxy")
-    AiFailureReason.MONTHLY_LIMIT -> TODO("api-proxy")
+    AiFailureReason.AUTH -> "Please sign in again."
+    AiFailureReason.NOT_A_TESTER -> "AutoFit is in a closed beta. Email hello@autofitmy.com to join."
+    AiFailureReason.MONTHLY_LIMIT -> "You've used this month's AI routines. Your workouts still adapt as normal."
     AiFailureReason.SERVER -> "The AI service is having problems. Try again later."
     AiFailureReason.INVALID_RESPONSE -> "The AI's answer couldn't be read. Try again."
     AiFailureReason.HALLUCINATED_EXERCISE ->

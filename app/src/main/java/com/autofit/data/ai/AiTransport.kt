@@ -15,4 +15,7 @@ fun selectAiTransport(
     apiKey: String,
     baseUrl: String,
     idToken: suspend (forceRefresh: Boolean) -> String?
-): AiTransport = TODO("api-proxy")
+): AiTransport =
+    // Release builds always use the proxy, even if a key were compiled in by mistake: the key must never be used from an APK
+    // that leaves the owner's hands.
+    if (isDebug && useDirectKey && apiKey.isNotBlank()) AiTransport.Direct(apiKey) else AiTransport.Proxy(baseUrl, idToken)

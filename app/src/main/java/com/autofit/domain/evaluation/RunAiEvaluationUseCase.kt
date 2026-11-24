@@ -49,7 +49,7 @@ class RunAiEvaluationUseCase(
                 onRow(row)
 
                 val reason = (trace.outcome as? AiOutcome.Failure)?.reason
-                if (reason == AiFailureReason.AUTH || reason == AiFailureReason.RATE_LIMITED) {
+                if (reason != null && reason in STOP_REASONS) {
                     return EvalResult(rows, total, stoppedReason = reason.name)
                 }
             }
@@ -88,3 +88,8 @@ class RunAiEvaluationUseCase(
         )
     }
 }
+
+/** Failures that would repeat on every later call (bad credential, not a tester, rate or monthly limit): stop the run. */
+private val STOP_REASONS = setOf(
+    AiFailureReason.AUTH, AiFailureReason.RATE_LIMITED, AiFailureReason.NOT_A_TESTER, AiFailureReason.MONTHLY_LIMIT
+)

@@ -11,11 +11,16 @@ plugins {
 
 // Claude API key: read from local.properties (gitignored), never hardcoded.
 // local.properties line:  CLAUDE_API_KEY=sk-ant-...
+// api-proxy spec §2: the key is compiled in ONLY for a debug build that also sets USE_DIRECT_KEY=true (owner testing,
+// evaluation scripts). Every other build, and every release build, calls the proxy at AI_BASE_URL and carries no key.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
 val claudeApiKey: String = localProperties.getProperty("CLAUDE_API_KEY", "")
+val useDirectKey: Boolean = localProperties.getProperty("USE_DIRECT_KEY", "false").trim().equals("true", ignoreCase = true)
+val aiBaseUrl: String = localProperties.getProperty("AI_BASE_URL", "https://api.autofitmy.com").trim()
+fun quoted(value: String) = "\"${value.replace("\"", "\\\"")}\""
 
 android {
     namespace = "com.autofit"
@@ -34,8 +39,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // FYP trade-off: the key ships inside the APK. Document this in the report's limitations.
-        buildConfigField("String", "CLAUDE_API_KEY", "\"${claudeApiKey.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "AI_BASE_URL", quoted(aiBaseUrl))
+        // Empty unless the debug block below fills it: a release APK never contains an Anthropic key.
+        buildConfigField("String", "CLAUDE_API_KEY", quoted(""))
+        buildConfigField("boolean", "USE_DIRECT_KEY", "false")
     }
 
     // Release signing is optional: only when all four values exist (local.properties or environment) is the APK signed.
@@ -63,6 +70,10 @@ android {
         debug {
             // JaCoCo is built into AGP (no plugin): `createDebugUnitTestCoverageReport` writes the unit-test coverage report.
             enableUnitTestCoverage = true
+            if (useDirectKey && claudeApiKey.isNotBlank()) {
+                buildConfigField("String", "CLAUDE_API_KEY", quoted(claudeApiKey))
+                buildConfigField("boolean", "USE_DIRECT_KEY", "true")
+            }
         }
         release {
             // R8 + resource shrinking ON. Keep rules for the reflective parts are in proguard-rules.pro.

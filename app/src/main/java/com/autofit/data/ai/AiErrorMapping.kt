@@ -1,6 +1,10 @@
 package com.autofit.data.ai
 
 import com.autofit.domain.model.AiFailureReason
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -14,7 +18,27 @@ fun mapAiException(t: Throwable): AiFailureReason = when (t) {
     else -> AiFailureReason.UNKNOWN
 }
 
-fun mapHttpError(code: Int, body: String?): AiFailureReason = TODO("api-proxy")
+/**
+ * The proxy answers its own refusals as `{"error":"<code>"}` (a string); Anthropic's errors carry an object there, so they
+ * fall through to [mapHttpStatus]. A proxy code only counts on the status the proxy sends it with.
+ */
+fun mapHttpError(code: Int, body: String?): AiFailureReason = when (code to proxyErrorCode(body)) {
+    403 to "not_a_tester" -> AiFailureReason.NOT_A_TESTER
+    429 to "monthly_limit" -> AiFailureReason.MONTHLY_LIMIT
+    400 to "request_not_allowed" -> AiFailureReason.INVALID_RESPONSE
+    else -> mapHttpStatus(code)
+}
+
+private fun proxyErrorCode(body: String?): String? {
+    if (body.isNullOrBlank()) return null
+    return try {
+        (Json.parseToJsonElement(body).jsonObject["error"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    } catch (e: SerializationException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null // valid JSON that is not an object
+    }
+}
 
 fun mapHttpStatus(code: Int): AiFailureReason = when (code) {
     429 -> AiFailureReason.RATE_LIMITED
