@@ -1,136 +1,166 @@
 # Report: google-signin
 
 stacked on: master (3462e30)
-Status: **PLAN, waiting for the owner's "go"** (queue row `plan-review: yes`). Nothing is built yet.
-Preflight 24 Nov 10:24: `PREFLIGHT: PASS` (git clean on master, baseline assembleDebug + testDebugUnitTest green; run with
-`-NoDevice` because no emulator was running. 10:28: AutoFit_Fresh running alone, preflight device check PASS).
+Branch: `spec/google-signin`. Status: **built, gates green, review round 2 pending** (see §7).
+Spec: `docs/google-signin-spec.md` + "Addendum (owner, 24 Nov)" (A1 Email/Password, A2 email verification, A3 package and tooling,
+A4 debug gate, A5 password re-auth). Plan-review: yes; the owner said "go" on 24 Nov with Q1 A, Q2 yes, Q3 yes, Q4 yes and added
+A2 (email verification required).
 
-## 0. Owner decisions needed before "go"
+## 0. Owner decisions (answered 24 Nov)
 
-**Q1. Email/Password is not in the spec.** `docs/google-signin-spec.md` (last changed in 293801e) covers Google only, and its §6 is
-"Verification and report". The queue gate talks about "Email/Password ON, enumeration protection ON, password policy and templates
-(google-signin-spec §6)", so a newer spec version was probably never saved to the repo. The owner's chat message on 24 Nov adds:
-password policy min 8 characters + at least one number, rule shown under the password field on **Create account**, policy error
-mapped to a plain message. Options:
-- **A (recommended):** build the Google flow from the spec PLUS the Email/Password part in §2.2 of this plan (Sign in, Create
-  account, Forgot password, the error table). The plan becomes the source for that part; I add it to the spec as a dated
-  "Addendum (owner, 24 Nov)" so the reviewer checks against it.
-- B: the owner saves the newer spec to `docs/google-signin-spec.md` first, then says "go".
-- C: Google only now; Email/Password becomes its own spec later.
+- Q1 Email/Password not in the original spec -> **A**: built from the plan; written into the spec as the addendum (25d1a90).
+- Q2 Package switch to `com.autofitmy` -> **yes**; `scripts\backup-real.ps1` stays on `com.autofit`.
+- Q3 Debug "continue as test user" on the Sign-in screen + Settings switches -> **yes**.
+- Q4 Password re-auth dialog before Delete account -> **yes**.
+- Added by the owner: email verification REQUIRED for Email/Password accounts (Verify your email screen; gate VERIFY_EMAIL).
 
-**Q2. Package name switch (`com.autofit` -> `com.autofitmy`, spec D1).** There is no in-app AutoFit backup/restore (only the Strong
-CSV import). After this ships, the debug app on any emulator is a NEW, empty app; the Pixel_8 real data stays in the old
-`com.autofit` app and does **not** move over. The owner should run `scripts\backup-real.ps1` (I never touch Pixel_8) before
-installing the new build there. I will also update the package name in everything that targets the app (list in §3, part 7)
-except `scripts\backup-real.ps1`, which I leave on `com.autofit` until the owner says so, because it guards the real data.
-OK? (Alternative: keep `com.autofit` for now; then the Firebase Android app must be registered again under `com.autofit`.)
+## 1. What I checked first (spec §0 "plan first")
 
-**Q3. How tests and Maestro get past the gate.** The spec asks for a debug "AuthGate: fake signed-in user" switch. The gate sits in
-front of Settings, so a switch only in Settings cannot be reached from a fresh install. Proposal: in DEBUG builds only, the Sign-in
-screen shows a small "Debug: continue as test user" text button (TestTag `signin_debug_fake_user`) that turns on the fake user
-(saved in prefs); Settings > Demo mode gets the matching switch to turn it off again. `maestro/common/launch-today.yaml` taps it
-when visible (`runFlow: when: visible`), so the existing 25 flows need no other change. Release builds never show it
-(`BuildConfig.DEBUG`). OK?
+- App start: `AutoFitNavHost` starts at `GATE`, which waits for the profile and goes to profile setup (first run) or Today.
+- Small settings: SharedPreferences stores in `data/settings/`.
+- Backup: `backup_rules.xml` and `data_extraction_rules.xml` exclude `domain="sharedpref" path="."` from cloud backup, so the Firebase
+  session (stored in SharedPreferences) is excluded too. No rule change. Not confirmed on a device: no real account signed in on
+  AutoFit_Fresh, so Firebase never wrote its store file there (only `debug_fake_auth.xml` and the existing `autofit_*` files exist).
+- AI call sites (read only, nothing changed): `ClaudeAiClient`, `ClaudeSwapAiService`, `CloudAiRepositoryImpl`. The gate is in front of
+  the whole app, so every AI call comes after sign-in. `AuthRepository.idToken()` is ready for the api-proxy spec.
+- `app/google-services.json`: present, package `com.autofitmy`, web OAuth client present, gitignored (not committed).
 
-**Q4. Delete account for Email/Password users.** Firebase may ask for a recent login. Google users re-run the Google flow (spec);
-password users get a "Confirm your password" dialog, then delete. OK?
+## 2. Dependencies and the AGP 9 check
 
-## 1. What I checked (spec §0 "plan first")
-
-- App start: `AutoFitNavHost` starts at `AutoFitRoutes.GATE` (line 293); the gate (line 508) waits for the profile and goes to
-  `PROFILE` (first run) or `TODAY`. The sign-in check goes in front of that decision: SignedOut -> `SIGN_IN`; SignedIn -> the
-  existing profile decision, unchanged.
-- Small settings: SharedPreferences stores in `data/settings/` (`SharedPreferencesSettingsRepository` etc.).
-- Backup: `backup_rules.xml` and `data_extraction_rules.xml` already exclude `domain="sharedpref" path="."` from cloud backup.
-  The Firebase Auth session lives in SharedPreferences (`com.google.firebase.auth.api.Store...`), so it is already excluded. No
-  new rule needed; I will confirm the file name on the emulator after the first sign-in and note it in this report.
-- AI call sites (read only, nothing in `data/ai/` changes): `ClaudeAiClient` / `ClaudeSwapAiService` / `CloudAiRepositoryImpl`,
-  wired in `AutoFitApplication`. Sign-in happens before the app shell, so every AI call already comes after sign-in. The proxy
-  spec (api-proxy) will use `AuthRepository.idToken()`; this spec only provides it.
-- `app/google-services.json` is present, `package_name` = `com.autofitmy`, it has a web OAuth client (client_type 3), and it is in
-  `.gitignore`.
-- AGP 9.3.3, Kotlin 2.2.10, compileSdk 37. Existing instrumented tests use `createComposeRule()` on single screens (none starts
-  `MainActivity`), so the gate does not break them.
-
-## 2. Behaviour to build
-
-### 2.1 Google (from the spec, unchanged)
-Gate, Sign-in screen (logo, one line, Continue with Google, Privacy/Terms links), Credential Manager `GetGoogleIdOption`
-(authorized accounts first, then all) -> fallback `GetSignInWithGoogleOption` -> Firebase `signInWithCredential`. Errors: cancelled
-= no message; offline = "You're offline. Connect once to sign in."; other = "Sign-in didn't work. Try again." Debug log: exception
-class only. Profile hub "Account": name, email, Sign out (confirm), Delete account (confirm, "Erase data on this phone" unchecked).
-
-### 2.2 Email/Password (Q1 option A; owner chat 24 Nov)
-- Sign-in screen also gets Email + Password fields, "Sign in", "Forgot password?" and "Create account".
-- **Create account** screen: Email, Password, and under the password field, always visible:
-  **"At least 8 characters, including a number."** The button stays enabled; on tap a local check (same rule) shows the line in
-  the error colour before any network call. Firebase stays the authority: its policy error maps to the same plain message.
-- Forgot password: `sendPasswordResetEmail`; with enumeration protection ON the reply is always
-  "If an account exists for that email, we sent a reset link." (never says whether the email exists).
-- Error table (domain `AuthError` -> text in `presentation/auth/AuthErrorText.kt`, like `ReasonText.kt`):
-
-| Cause (Firebase) | AuthError | Message |
+| Dependency | Version | Note |
 |---|---|---|
-| password policy / weak password (`ERROR_WEAK_PASSWORD`, `PASSWORD_DOES_NOT_MEET_REQUIREMENTS`) | `WEAK_PASSWORD` | "Use at least 8 characters, including a number." |
-| email already used (`ERROR_EMAIL_ALREADY_IN_USE`, create only) | `EMAIL_IN_USE` | "An account with this email already exists. Sign in instead." |
-| wrong email or password (`ERROR_INVALID_CREDENTIAL`, `INVALID_LOGIN_CREDENTIALS`, wrong password, user not found) | `INVALID_CREDENTIALS` | "Email or password is wrong." |
-| badly formed email (`ERROR_INVALID_EMAIL`) | `INVALID_EMAIL` | "Enter a valid email address." |
-| too many attempts (`ERROR_TOO_MANY_REQUESTS`) | `TOO_MANY_ATTEMPTS` | "Too many tries. Wait a minute and try again." |
-| no network (`FirebaseNetworkException`) | `OFFLINE` | "You're offline. Connect once to sign in." |
-| recent login needed (`ERROR_REQUIRES_RECENT_LOGIN`) | `RECENT_LOGIN_REQUIRED` | (no text: triggers the re-auth step) |
-| user cancelled (Credential Manager) | `CANCELLED` | (no message) |
-| anything else | `UNKNOWN` | "Sign-in didn't work. Try again." |
+| Google Services Gradle plugin | 4.6.0 | **Works with AGP 9.3.3 built-in Kotlin**: generates `default_web_client_id`, `google_app_id`, `project_id` etc. |
+| Firebase BoM / firebase-auth | 34.19.0 / 24.2.0 | BoM 35.x (auth 25.0.0) has Kotlin metadata 2.4.0; the built-in Kotlin 2.2 compiler reads up to 2.3, so the build failed. 34.19.0 is the newest that compiles. |
+| androidx.credentials (+ play-services-auth) | 1.6.0 | newest stable (1.7.0 is alpha) |
+| googleid | 1.2.0 | 1.2.1 has Kotlin metadata 2.4.0 (same reason) |
 
-- Policy numbers go in `AutoFitConstants` (`PASSWORD_MIN_LENGTH = 8`, `PASSWORD_REQUIRES_DIGIT = true`), per CLAUDE.md §4.
-- Email verification is not required to sign in (not asked for); noted as an open item.
+No existing dependency was downgraded or changed. firebase-auth 24.2.0 has no password-policy exception class, so the server's
+`PASSWORD_DOES_NOT_MEET_REQUIREMENTS` is detected from the error message as a fallback (`FirebaseAuthErrorMapper`).
 
-## 3. Files and order (one commit per green part)
+## 3. Gate flow
 
-1. **Gradle + AGP 9 check.** `libs.versions.toml`: Google Services plugin, Firebase BoM + `firebase-auth`, `androidx.credentials`,
-   `credentials-play-services-auth`, `googleid` (current stable, checked with Context7/maven at build time, versions recorded here).
-   Apply `com.google.gms.google-services`; `applicationId = "com.autofitmy"` (namespace unchanged). Build. **If the plugin fails
-   on AGP 9 built-in Kotlin: STOP and report options** (spec §0); no downgrades.
-2. **Domain** `domain/auth/`: `AuthUser`, `AuthState`, `AuthResult<T>` (sealed Success / Failure(AuthError)), `AuthError` enum,
-   `AuthRepository` port (spec §3 + `signInWithEmail`, `createAccount`, `sendPasswordReset`, `reauthenticateWithPassword`),
-   `PasswordPolicy` (pure check), `AuthGateDecision` (SignedOut -> SIGN_IN; SignedIn + profile missing -> PROFILE; else TODAY),
-   `DeleteAccountDialogState` (erase default false).
-3. **Data** `data/auth/`: `FirebaseAuthRepository`, `FirebaseAuthErrorMapper` (exhaustive mapping by error code string, so it is
-   JVM-testable without Firebase classes), `GoogleSignInLauncher` (Credential Manager, takes an Activity, returns `AuthResult`),
-   `FakeAuthRepository` + `SharedPreferencesFakeAuthStore` (debug switch). Wiring in `AutoFitApplication` (debug fake when the
-   switch is on). Never store or log tokens.
-4. **Presentation** `presentation/auth/`: `SignInScreen`, `CreateAccountScreen`, `AuthViewModel` (`StateFlow<AuthUiState>`),
-   `AuthErrorText.kt`; `AutoFitNavHost` routes `SIGN_IN`, `CREATE_ACCOUNT` and the gate change; new TestTags.
-5. **Profile hub "Account" section** + Sign out / Delete account dialogs (+ password re-auth dialog, Q4). Settings > Demo mode:
-   fake-user switch (debug only).
-6. **Tests** (below).
-7. **Package name in tooling** (Q2): `appId` in the 25 `maestro/*.yaml` files, `fresh-test.ps1` (`com.autofitmy.test` runner and
-   the uninstall hint), `monkey-check.ps1`, `perf-check.ps1`, `release-smoke.ps1`; `maestro/common/launch-today.yaml` taps the
-   debug fake-user button when visible (Q3). `backup-real.ps1` unchanged (owner's call).
-8. Docs: report, design-changes entry, security-audit update (Google/Firebase auth; local data never uploaded; what Firebase holds:
-   uid, email, display name, photo URL, provider, password hash for email accounts), ch5 note.
+```
+App start
+  └─ AuthGateHost (MainActivity, in front of the whole app shell)
+       ├─ SignedOut ............................ Sign in  ──(Create account)──> Create account
+       │                                           │  Continue with Google / email+password / Forgot password
+       │                                           │  [debug] continue as test user
+       ├─ SignedIn, password account, unverified  Verify your email (Resend 60 s, I've verified, Sign out)
+       └─ SignedIn (Google, or verified email) . AutoFitNavHost
+                                                    └─ GATE: decideStart(auth, hasProfile)
+                                                         ├─ no profile -> Profile setup (first run)
+                                                         └─ profile    -> Today
+Profile > Account: Sign out -> SignedOut (local data stays). Delete account -> SignedOut (+ erase only if ticked).
+```
 
-## 4. Tests
+## 4. Changes (files)
 
-- JVM (fakes, no network): `AuthGateDecisionTest` (signed out -> SIGN_IN; signed in -> TODAY; signed in + no profile -> PROFILE;
-  sign-out -> SIGN_IN), `PasswordPolicyTest` (`abcdefgh` fails, `abcdefg1` passes, `abc1` fails, 8 digits passes, empty fails),
-  `FirebaseAuthErrorMapperTest` (every row of the table, unknown code -> UNKNOWN), `AuthErrorTextTest` (exact strings, CANCELLED
-  -> null), `AuthViewModelTest` (create account with a weak password shows the rule and never calls the repository; offline maps to
-  the offline line; cancel shows nothing), `DeleteAccountDialogTest` (erase off by default; erase on calls the local wipe;
-  RECENT_LOGIN_REQUIRED -> re-auth step).
-- Instrumented (fresh-test): `SignInFlowTest`: fake signed-out repo -> Sign-in screen with the Google button, email fields and the
-  Create account link; Create account shows the password rule text; fake signed-in -> app start reaches Today/Profile setup.
-- Maestro `maestro/google-signin.yaml` (owner checklist): debug fake-user path only (no real Google or Firebase call), Account
-  section visible, Sign out returns to Sign-in. Smoke: whole suite (`regression.ps1 -Quick`), since navigation, TestTags and the
-  package name change.
+- Gradle: `gradle/libs.versions.toml`, `build.gradle.kts`, `app/build.gradle.kts` (plugin, deps, `applicationId = "com.autofitmy"`,
+  namespace unchanged). Manifest: `ACCESS_NETWORK_STATE` (offline check before the account picker).
+- Domain `domain/auth/`: `AuthModels.kt` (AuthUser, AuthState, AuthError, AuthResult), `AuthRepository.kt` (port + `LocalDataEraser`),
+  `AuthGate.kt` (`authGate`, `decideStart`), `PasswordPolicy.kt`. Constants in `AutoFitConstants` (`PASSWORD_MIN_LENGTH = 8`,
+  `PASSWORD_REQUIRES_DIGIT`, `EMAIL_VERIFY_RESEND_COOLDOWN_SECONDS = 60`).
+- Data `data/auth/`: `FirebaseAuthRepository` (StateFlow updated by the listener and by reload; clears Credential Manager state on
+  sign-out/delete), `FirebaseAuthErrorMapper`, `GoogleSignInLauncher` (+ testable `firstGoogleIdToken`), `FakeAuthRepository.kt`
+  (FakeAuthSwitch, InMemory/SharedPreferences switch, `DebugSwitchingAuthRepository`), `AndroidLocalDataEraser`. Wiring in
+  `AutoFitApplication` (`fakeAuthSwitch` null in release).
+- Presentation `presentation/auth/`: `AuthScreens.kt` (AuthGateHost, Sign in, Create account, Verify your email), `AccountSection.kt`,
+  `AuthViewModel`, `VerifyEmailViewModel`, `AccountViewModel`, `AuthErrorText.kt`. `MainActivity` (gate), `AutoFitNavHost` (Account
+  section in Profile, debug switches in Settings, GATE uses `decideStart`), `ProfileHubScreen` (slot), `SettingsScreen` (slot),
+  `settings/DebugAccountSection.kt`, `TestTags` (34 new ids).
+- Tooling: `appId: com.autofitmy` in all 25 Maestro flow files; `maestro/common/launch-today.yaml` passes the gate (Verify -> Sign
+  out; Sign in -> debug test user); `fresh-test.ps1` (`com.autofitmy.test` runner), `monkey-check.ps1`, `perf-check.ps1`
+  (`com.autofitmy/com.autofit.MainActivity`), `release-smoke.ps1`; `.claude/agents/maestro-tester.md` appId. `backup-real.ps1` unchanged.
+- Docs: spec addendum, `docs/reports/security-audit.md` (update 24 Nov, rows G1-G9), `docs/report/design-changes.md` §34, ch5 note.
 
-## 5. Risks
+## 5. What Firebase holds
 
-- Google Services plugin vs AGP 9 (part 1 STOP rule).
-- Real Google sign-in cannot be automated; it needs the owner on the emulator with a Google account and the debug SHA-1
-  registered in Firebase. Listed under "could not verify" unless the owner tries it.
-- One account per email (Firebase default): the same email via Google and via password becomes one account; Google sign-in can
-  replace an unverified password provider. Noted for the write-up.
-- The package switch empties AutoFit_Fresh; smoke flows set up their state through the UI already, but the first full suite run
-  after the switch may show setup-order issues.
-- Firebase may later need App Check; out of scope.
-- HIGH-RISK review (plan-review yes): spec-reviewer with model opus + pr-review-toolkit test-coverage and silent-failure agents.
+uid, email, display name, photo URL, sign-in provider, email-verified flag and, for Email/Password accounts, Firebase's own password
+hash. No workout, readiness, heart-rate, measurement or routine data; signing in uploads nothing (no Firestore/Storage dependency).
+
+## 6. Gate output (real)
+
+1. Build + unit (523b3fa, after review fixes): `assembleDebug testDebugUnitTest` green. **1696 tests, 0 failures** (baseline 1606,
+   **+90**). Before the fixes (4e93313): 1671 (+65).
+2. Failing tests first (8048650): `27 tests completed, 26 failed` (`kotlin.NotImplementedError`); the one passing test was the rule-text constant.
+3. androidTest via fresh-test on AutoFit_Fresh: `SignInFlowTest` **OK (5 tests)** (`docs/reports/test-runs/2026-11-24_1228-SignInFlowTest.txt`),
+   `AccountSectionTest` **OK (3 tests)** (`2026-11-24_1228-AccountSectionTest.txt`).
+4. Maestro `maestro/google-signin.yaml`: **PASS** (after the fixes, 12:29). The maestro-tester's first runs failed on two real app
+   issues, both fixed: dialog test tags were not exposed to Maestro (dialogs are separate windows; `dialogTag` in AccountSection), and
+   the Resend countdown is only shown on a first open of the screen (the flow restarts the app before that check).
+5. Smoke: `regression.ps1 -Quick` on 4e93313: build PASS, unit PASS (1671), Maestro **11 of 12** (`docs/reports/test-runs/maestro-2026-11-24_1126.xml`).
+   The failure, `smoke-beginner-no-jargon` ("Element not found: nav_today"), was Edit profile staying open after Save, a screen this
+   spec does not change; **re-run on 523b3fa: PASS** -> flaky. `smoke-today` PASS on 523b3fa.
+6. Docs: spec addendum, security audit update, design-changes §34, ch5 note.
+
+Device note: the package switch made `com.autofitmy` a new, empty app on AutoFit_Fresh. To keep the smoke flows' state (profile,
+routines, history), the test data of the old `com.autofit` app (`autofit.db` + 4 `autofit_*` prefs) was copied into the new app with
+`run-as` on AutoFit_Fresh only (11:01). Pixel_8 was never touched.
+
+## 7. Review
+
+Round 1 (spec-reviewer opus, pr-test-analyzer, silent-failure-hunter), all fixed in 523b3fa unless noted:
+- must-fix: Google re-auth for Delete could get stuck silently -> `googleReauthFailed` clears the step and shows the message; Delete
+  retries the Google flow (4 new AccountViewModel tests).
+- must-fix: the report was still the plan -> this report, queue row, ch5 note.
+- Busy stuck after rotation during the Google picker -> CancellationException resets busy (Sign in and Account).
+- Auto-select removed (not in the spec); Credential Manager state cleared on sign-out and delete, so another Google account can be chosen.
+- Security audit G4 corrected: Create account does reveal an existing email (owner's table); Sign in and Forgot password do not.
+- Firebase's policy error message now shows on Create account (it was hidden behind the red rule line).
+- `decideStart` now drives the real GATE.
+- Wording per screen (`accountErrorText`): no "sign in" phrases on Verify/Account; wrong Google account and "Google not available"
+  have their own messages (new AuthError WRONG_ACCOUNT, GOOGLE_UNAVAILABLE).
+- A cancelled Firebase Task maps to a failure instead of silently cancelling the coroutine (screens stayed busy).
+- Erase: if the system wipe refuses, the app deletes its databases, preferences and files itself and closes.
+- Re-auth password in `remember`, not the saved-state Bundle; rule text built from the constants; ASCII digits only; `run` -> `launchBusy`.
+- Tests added: DebugSwitchingAuthRepositoryTest (fake user never reaches the real account; no token), FirebaseMappingTest
+  (Robolectric: exception type order, user mismatch, provider rule), GoogleFallbackTest, AccountSectionTest (instrumented), more
+  AuthViewModel/AccountViewModel cases.
+- maestro-tester agent instructions now say `appId com.autofitmy` (addendum A3).
+- Not taken: logging Firebase `errorCode` in debug (the project rule is exception class only).
+
+Round 2: pending (spec-reviewer opus on 523b3fa).
+
+## 8. Choices beyond the spec
+
+- Firebase BoM 34.19.0 / googleid 1.2.0 (Kotlin metadata, §2).
+- The gate is a wrapper in MainActivity (`AuthGateHost`), not NavHost routes: signing out anywhere lands on Sign in and signing in
+  rebuilds the NavHost from GATE, with no back-stack handling.
+- Verify your email: the cooldown starts when the screen opens (an email was just sent by Create account); a failed first send is not
+  shown on Create account (Resend is there).
+- Erase uses `ActivityManager.clearApplicationUserData()` (closes the app), with a manual fallback.
+- The debug fake user's email-verified switch is in Settings > Demo mode (A4), and Verify -> Sign out is handled by `launch-today.yaml`.
+- AutoFit_Fresh test data copied into the new package (§6 device note).
+
+## 9. Could not verify
+
+- A real Google sign-in and a real Email/Password sign-up, verification email, reset email and account deletion (need the owner's
+  Google account, inbox and the debug SHA-1 in Firebase). Owner check: sign in once on AutoFit_Fresh with Google and with a test email.
+- `FirebaseAuthRepository` network calls and the `reloadUser()` -> `observe()` update (only the fakes are tested).
+- The Firebase session file name in SharedPreferences (needs a real sign-in) - backup exclusion covers all of sharedpref anyway.
+- Monkey (`regression.ps1 -Full`): with nobody signed in, monkey may tap "Continue with Google" or the Privacy/Terms links (network,
+  browser). Not run per spec; it runs only in the autopilot FINAL.
+
+## 10. KMP rules
+
+Domain stays pure Kotlin (`domain/auth` imports only Flow and AutoFitConstants); Firebase and Credential Manager are in `data/auth`
+only; ViewModels depend on the domain port; the Activity hand-off is a lambda passed from MainActivity/NavHost.
+
+## Pre-approved test edits
+
+None on existing tests. (Wording assertions changed in this branch's own new tests during the review fixes:
+`VerifyEmailViewModelTest.iveVerified_offline`, `AccountViewModelTest.delete_failed_neverErases`,
+`AccountViewModelTest.recentLogin_wrongPassword_staysOnTheReauthStep`, for the new signed-in wording.)
+
+## Write-up
+
+Design-changes entry written: `docs/report/design-changes.md` §34 (summary row 34 to add after rows 29-33 on
+`spec/design-changes-summary-29-33` are merged). Security audit: `docs/reports/security-audit.md`, "Update 24 Nov, google-signin" (G1-G9).
+
+## Owner actions
+
+1. Back up Pixel_8 real data with `scripts\backup-real.ps1` before installing this build there (new package; data does not move).
+2. Try a real Google sign-in and an email sign-up on AutoFit_Fresh (verification email arrives, I've verified opens the app).
+3. Restrict the Firebase Android API key (`google_api_key`) to package `com.autofitmy` + SHA-1 in Google Cloud console (audit G9).
+4. Add the release keystore SHA-1 (and later Play App Signing SHA-1) in Firebase.
+5. Supervisor: design change 34 (accounts) needs approval.
