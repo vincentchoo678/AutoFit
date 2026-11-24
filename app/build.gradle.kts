@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
     id("io.github.takahirom.roborazzi")
 }
 
@@ -23,7 +24,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.autofit"
+        // google-signin spec D1: Firebase is registered under com.autofitmy. namespace (R, BuildConfig package) stays com.autofit.
+        applicationId = "com.autofitmy"
         // 26 is Health Connect's minimum, and it also makes java.time available without desugaring.
         minSdk = 26
         targetSdk = 36
@@ -147,6 +149,13 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // --- Account (google-signin spec): Firebase Auth holds only the account; no training data is uploaded ---
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     // --- Tests ---
     testImplementation("junit:junit:4.13.2")
