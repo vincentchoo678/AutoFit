@@ -534,4 +534,10 @@ object AutoFitConstants {
 
     // Swap: most candidate names offered to the AI / the "pick from a list" fallback
     const val MAX_SWAP_CANDIDATES = 20
+
+    // ---- Account (google-signin spec addendum A1/A2). Must match the Firebase console password policy.
+    const val PASSWORD_MIN_LENGTH = 8
+    const val PASSWORD_REQUIRES_DIGIT = true
+    /** Verify your email: seconds before Resend can be tapped again. */
+    const val EMAIL_VERIFY_RESEND_COOLDOWN_SECONDS = 60
 }
